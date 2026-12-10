@@ -176,7 +176,7 @@ function renderManage(){
   const d=deckOf(state.deck),words=state.words;
   html(`<div class="head"><h1>Bộ từ</h1>${button('new-deck','+ Bộ mới',true)}</div>
   <div class="layout"><div id="deck-list" class="stack">${state.decks.map(x=>`<button class="deckbtn ${d?.id===x.id?'active':''}" data-deck="${esc(x.id)}">${esc(x.name)}<small>${x.published?'Đang mở':'Bản nháp'}</small></button>`).join('')||'<small>Chưa có bộ từ.</small>'}</div>
-  <div>${d?`<div class="row between"><div><h2>${esc(d.name)}</h2><small>${words.length} từ · ${d.published?'Đang mở':'Bản nháp'}</small></div><div class="row">${button('rename-deck',icons.edit,false,'aria-label="Đổi tên"')}${button('publish-deck',d.published?'Ẩn bộ':'Mở bộ',!d.published)}${button('bulk-add','Nhập hàng loạt')}${button('add-word','+ Thêm từ',true)}</div></div>
+  <div>${d?`<div class="row between"><div><h2>${esc(d.name)}</h2><small>${words.length} từ · ${d.published?'Đang mở':'Bản nháp'}</small></div><div class="row">${button('rename-deck',icons.edit,false,'aria-label="Đổi tên"')}${button('publish-deck',d.published?'Ẩn bộ':'Mở bộ',!d.published)}${button('delete-deck','Xóa bộ',false,'style="color:#b42345;border-color:#efc0cb"')}${button('bulk-add','Nhập hàng loạt')}${button('add-word','+ Thêm từ',true)}</div></div>
   <input id="search-words" placeholder="Tìm từ hoặc nghĩa..." style="margin-top:18px"><div id="word-list" class="wordlist"></div>`:'<p class="muted">Tạo bộ từ để bắt đầu.</p>'}</div></div>`);
   bind('new-deck',()=>modal('Bộ từ mới',field('name','Tên bộ từ','','text','required maxlength="160"'),async f=>{
     const name=clean(f.get('name'));if(!name)throw Error('Nhập tên bộ từ.');
@@ -190,6 +190,15 @@ function renderManage(){
     if(d.published&&!confirm('Ẩn bộ từ khỏi học sinh? Kết quả cũ vẫn được giữ.'))return;
     requireOK(await db.from('ev_decks').update({published:!d.published}).eq('id',d.id));await navigate('manage',false);
   }));
+  bind('delete-deck',()=>modal('Xóa bộ từ',`<p>Bộ <strong>${esc(d.name)}</strong>, toàn bộ từ vựng và kết quả học sinh liên quan sẽ bị xóa vĩnh viễn.</p><p>Nhập <strong>XÓA</strong> để xác nhận.</p>`+field('confirm','Xác nhận','','text','required autocomplete="off"'),async f=>{
+    if(!state.admin)throw Error('Chỉ giáo viên mới có quyền xóa bộ từ.');
+    if(clean(f.get('confirm'))!=='XÓA')throw Error('Nhập đúng XÓA để xác nhận.');
+    const res=await db.rpc('ev_delete_deck',{p_deck:d.id});
+    if(res.error?.code==='PGRST202')throw Error('Cần chạy delete-deck.sql trong Supabase trước khi xóa.');
+    requireOK(res);
+    state.deck=null;if(state.reportDeck===d.id)state.reportDeck='';
+    await navigate('manage',false);notice('Đã xóa bộ từ và kết quả liên quan.');
+  },'Xóa vĩnh viễn'));
   bind('add-word',()=>wordModal(d,null));
   bind('bulk-add',()=>modal('Nhập hàng loạt',`<label><span class="label">Tiếng Anh → Nghĩa → IPA (tùy chọn)</span><textarea name="text" required placeholder="impression&#9;ấn tượng&#9;/ɪmˈpreʃən/&#10;reliable&#9;đáng tin cậy"></textarea></label><small>Mỗi dòng một từ, phân cách các cột bằng Tab. Bỏ qua từ tiếng Anh trùng.</small>`,async f=>{
     const existing=new Set(words.map(w=>key(w.english)));const rows=[];let invalid=0;
