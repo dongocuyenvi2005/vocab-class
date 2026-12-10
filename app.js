@@ -184,7 +184,7 @@ function renderCards(){
   if(!w){notice('Bộ từ trống.');return;}
   html(`<div class="study"><div class="head"><div><h1>Thẻ ghi nhớ</h1><small>${esc(deckOf(state.deck)?.name||'')} · ${esc(state.learner)}</small></div><small>Đã xem ${seen}/${total} thẻ</small></div>
   <div class="progress" role="progressbar" aria-label="Thẻ đã xem" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${seen}"><div style="width:${seen/total*100}%"></div></div>
-  <button class="cardflip" id="flip" aria-label="Lật thẻ" type="button"><span class="term">${esc(state.flipped?w.meaning:w.english)}</span>${!state.flipped&&w.ipa?`<span class="ipa">${esc(w.ipa)}</span>`:''}<span class="hint">Bấm để lật thẻ</span></button>
+  <button class="cardflip" id="flip" aria-label="Lật thẻ" type="button"><span class="term">${esc(state.flipped?w.meaning:w.english)}</span>${!state.flipped&&w.ipa?`<span class="ipa">${esc(w.ipa)}</span>`:''}${state.flipped&&(w.synonyms||w.antonyms)?`<span class="lexical-links">${w.synonyms?`<span class="lexical-item"><b>Synonyms · Đồng nghĩa</b><span>${esc(w.synonyms)}</span></span>`:""}${w.antonyms?`<span class="lexical-item opposite"><b>Antonyms · Trái nghĩa</b><span>${esc(w.antonyms)}</span></span>`:""}</span>`:""}<span class="hint">Bấm để lật thẻ</span></button>
   <div class="study-actions"><div class="row">${button('prev-card','←',false,state.index===0?'disabled':'')}${button('speak-card',icons.audio,false,'aria-label="Phát âm"')}<strong>${state.index+1} / ${total}</strong>${button('next-card','→',false,state.index===total-1?'disabled':'')}</div>
   ${button('quiz-start','Làm kiểm tra →',true)}</div>
   <small style="display:block;margin-top:12px">Lật những thẻ cần ôn hoặc chuyển sang kiểm tra bất cứ lúc nào.</small></div>`);
@@ -260,14 +260,16 @@ function renderManage(){
     await navigate('manage',false);notice('Đã xóa bộ từ và kết quả liên quan.');
   },'Xóa vĩnh viễn'));
   bind('add-word',()=>wordModal(d,null));
-  bind('bulk-add',()=>modal('Nhập hàng loạt',`<label><span class="label">Tiếng Anh → Nghĩa → IPA (tùy chọn) → Nhóm nghĩa (tùy chọn)</span><textarea name="text" required placeholder="impression&#9;ấn tượng&#9;/ɪmˈpreʃən/&#10;reliable&#9;đáng tin cậy"></textarea></label><small>Mỗi dòng một từ, phân cách bằng Tab. Cột 4: đặt cùng mã nhóm cho các từ dễ nhầm nghĩa (ví dụ: fame). Bỏ qua từ tiếng Anh trùng.</small>`,async f=>{
+  bind('bulk-add',()=>modal('Nhập hàng loạt',`<label><span class="label">Tiếng Anh → Nghĩa → IPA → Synonyms → Antonyms → Nhóm nghĩa (tùy chọn)</span><textarea name="text" required placeholder="reliable&#9;đáng tin cậy&#9;/rɪˈlaɪəbəl/&#9;dependable, trustworthy&#9;unreliable&#9;reliability"></textarea></label><small>Mỗi dòng một từ, phân cách bằng Tab. Để trống mục không có; phân cách các từ đồng nghĩa/trái nghĩa bằng dấu phẩy. Format cũ 2–4 cột vẫn dùng được (4 cột: cột cuối là nhóm nghĩa). Format mới dùng 5–6 cột. Từ trùng được bỏ qua; muốn bổ sung vào từ cũ, dùng nút Sửa.</small>`,async f=>{
     const existing=new Set(words.map(w=>key(w.english)));const rows=[];let invalid=0;
     for(const line of String(f.get('text')).split(/\r?\n/)){
       if(!line.trim())continue;
-      const [en,vi,ipa='',group='']=line.split('\t').map(s=>s.trim());
-      if(!en||!vi||en.length>250||vi.length>500||ipa.length>150||group.length>100){invalid++;continue;}
+      const cols=line.split('\t').map(s=>s.trim());
+      const [en,vi,ipa='']=cols;
+      const [syn='',ant='',group='']=cols.length>=5?cols.slice(3):['','',cols[3]||''];
+      if(!en||!vi||en.length>250||vi.length>500||ipa.length>150||group.length>100||syn.length>500||ant.length>500||cols.length>6){invalid++;continue;}
       if(existing.has(key(en)))continue;existing.add(key(en));
-      rows.push({deck_id:d.id,english:en,meaning:vi,ipa,...(group?{synonym_group:group}:{})});
+      rows.push({deck_id:d.id,english:en,meaning:vi,ipa,...(group?{synonym_group:group}:{}),...(syn?{synonyms:syn}:{}),...(ant?{antonyms:ant}:{})});
     }
     if(invalid)throw Error(`${invalid} dòng sai định dạng hoặc quá dài. Sửa trước khi lưu.`);
     if(!rows.length)throw Error('Không có từ mới hợp lệ.');
@@ -278,8 +280,8 @@ function renderManage(){
   renderWordList('',d);
 }
 function renderWordList(query,d){
-  const term=key(query),words=state.words.filter(w=>!term||key(`${w.english} ${w.meaning} ${w.ipa}`).includes(term));
-  $('word-list').innerHTML=words.map(w=>`<div class="word"><div class="wordtext"><strong>${esc(w.english)}</strong>${w.ipa?`<small>${esc(w.ipa)}</small> · `:''}<span>${esc(w.meaning)}</span>${w.synonym_group?` <small>· Nhóm: ${esc(w.synonym_group)}</small>`:''}</div><div class="word-actions"><button class="iconbtn" data-speak="${esc(w.id)}" aria-label="Phát âm">${icons.audio}</button><button class="iconbtn" data-edit="${esc(w.id)}" aria-label="Sửa">${icons.edit}</button><button class="iconbtn" data-delete="${esc(w.id)}" aria-label="Xóa">${icons.trash}</button></div></div>`).join('')||'<div class="word"><small>Không có từ.</small></div>';
+  const term=key(query),words=state.words.filter(w=>!term||key(`${w.english} ${w.meaning} ${w.ipa} ${w.synonyms||''} ${w.antonyms||''}`).includes(term));
+  $('word-list').innerHTML=words.map(w=>`<div class="word"><div class="wordtext"><strong>${esc(w.english)}</strong>${w.ipa?`<small>${esc(w.ipa)}</small> · `:''}<span>${esc(w.meaning)}</span>${w.synonym_group?` <small>· Nhóm: ${esc(w.synonym_group)}</small>`:''}${w.synonyms?`<small class="word-lex syn">Synonyms: ${esc(w.synonyms)}</small>`:''}${w.antonyms?`<small class="word-lex ant">Antonyms: ${esc(w.antonyms)}</small>`:''}</div><div class="word-actions"><button class="iconbtn" data-speak="${esc(w.id)}" aria-label="Phát âm">${icons.audio}</button><button class="iconbtn" data-edit="${esc(w.id)}" aria-label="Sửa">${icons.edit}</button><button class="iconbtn" data-delete="${esc(w.id)}" aria-label="Xóa">${icons.trash}</button></div></div>`).join('')||'<div class="word"><small>Không có từ.</small></div>';
   const find=id=>state.words.find(w=>w.id===id);
   document.querySelectorAll('[data-speak]').forEach(b=>b.onclick=()=>speak(find(b.dataset.speak).english));
   document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>wordModal(d,find(b.dataset.edit)));
@@ -289,9 +291,10 @@ function renderWordList(query,d){
   }));
 }
 function wordModal(d,w){
-  modal(w?'Sửa từ':'Thêm từ',field('english','Tiếng Anh',w?.english||'','text','required maxlength="250"')+field('meaning','Nghĩa tiếng Việt',w?.meaning||'','text','required maxlength="500"')+field('ipa','IPA (tùy chọn)',w?.ipa||'','text','maxlength="150"')+field('synonym_group','Nhóm nghĩa (tùy chọn)',w?.synonym_group||'','text','maxlength="100" placeholder="Ví dụ: fame"'),async f=>{
+  modal(w?'Sửa từ':'Thêm từ',field('english','Tiếng Anh',w?.english||'','text','required maxlength="250"')+field('meaning','Nghĩa tiếng Việt',w?.meaning||'','text','required maxlength="500"')+field('ipa','IPA (tùy chọn)',w?.ipa||'','text','maxlength="150"')+field('synonyms','Synonyms – Từ đồng nghĩa',w?.synonyms||'','text','maxlength="500" placeholder="Ví dụ: famous, renowned"')+field('antonyms','Antonyms – Từ trái nghĩa',w?.antonyms||'','text','maxlength="500" placeholder="Ví dụ: unknown"')+field('synonym_group','Nhóm nghĩa (tùy chọn)',w?.synonym_group||'','text','maxlength="100" placeholder="Ví dụ: fame"'),async f=>{
     const row={english:clean(f.get('english')),meaning:clean(f.get('meaning')),ipa:clean(f.get('ipa'))};
     const group=clean(f.get('synonym_group'));if(group||Object.hasOwn(w||{},'synonym_group'))row.synonym_group=group;
+    for(const k of ['synonyms','antonyms']){const v=clean(f.get(k));if(v||Object.hasOwn(w||{},k))row[k]=v;}
     if(!row.english||!row.meaning)throw Error('Nhập từ và nghĩa.');
     if(w)requireOK(await db.from('ev_words').update(row).eq('id',w.id));
     else requireOK(await db.from('ev_words').insert({...row,deck_id:d.id}));
