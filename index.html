@@ -164,6 +164,21 @@ h2,.wordtext strong,.cardflip .term{font-weight:700}
 .lexical-item b{font-size:12px;font-weight:700}.wordtext .word-lex{display:block;margin-top:3px}.word-lex.syn{color:#14765d}.word-lex.ant{color:#b43f59}
 
 .cardflip{touch-action:pan-y pinch-zoom;-webkit-tap-highlight-color:transparent}
+
+/* Directional flashcard motion: whole-card turnover and slide, not just text. */
+.cardflip.card-back,.cardflip.card-back:hover:not(:disabled){background:linear-gradient(145deg,#fff 5%,#e8f9f3 72%,#dcefe9);border-color:#bfe5d7;color:#164d42;box-shadow:0 14px 32px #237c6218,0 4px 0 #cfe7dd}
+.cardflip.card-back .hint{background:#ffffffb8;border-color:#cce8db;color:#49776d}
+.cardflip .term,.cardflip .ipa{animation:none}
+.cardflip.motion-next{animation:card-enter-next 250ms cubic-bezier(.18,.75,.25,1) both}
+.cardflip.motion-prev{animation:card-enter-prev 250ms cubic-bezier(.18,.75,.25,1) both}
+.cardflip.motion-flip-front{animation:card-turn-front 250ms cubic-bezier(.14,.72,.28,1) both}
+.cardflip.motion-flip-back{animation:card-turn-back 250ms cubic-bezier(.14,.72,.28,1) both}
+@keyframes card-enter-next{from{transform:translateX(105px) rotate(4deg) scale(.94);opacity:0}70%{transform:translateX(-5px) rotate(-.4deg) scale(1);opacity:1}to{transform:translateX(0) rotate(0) scale(1);opacity:1}}
+@keyframes card-enter-prev{from{transform:translateX(-105px) rotate(-4deg) scale(.94);opacity:0}70%{transform:translateX(5px) rotate(.4deg) scale(1);opacity:1}to{transform:translateX(0) rotate(0) scale(1);opacity:1}}
+@keyframes card-turn-front{from{transform:perspective(1000px) rotateY(-88deg) scale(.98);opacity:.78}to{transform:perspective(1000px) rotateY(0) scale(1);opacity:1}}
+@keyframes card-turn-back{from{transform:perspective(1000px) rotateY(88deg) scale(.98);opacity:.78}to{transform:perspective(1000px) rotateY(0) scale(1);opacity:1}}
+.study{overflow-x:clip}
+@media(prefers-reduced-motion:reduce){.cardflip{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
@@ -183,5 +198,5 @@ h2,.wordtext strong,.cardflip .term{font-weight:700}
 <dialog id="modal"><form id="modal-form" class="stack"><div class="row between"><h2 id="modal-title"></h2><button type="button" id="modal-close" aria-label="Đóng" class="iconbtn">✕</button></div><div id="modal-body" class="stack"></div><div id="modal-error" class="error" role="alert"></div><div class="row" style="justify-content:flex-end"><button type="button" id="modal-cancel">Hủy</button><button class="primary" type="submit" id="modal-submit">Lưu</button></div></form></dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
-<script src="app.js?v=8-card-gestures"></script>
+<script src="app.js?v=9-card-motion"></script>
 </body></html>
