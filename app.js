@@ -162,11 +162,11 @@ function renderHome(){
   ${saved?`<div class="panel narrow" style="margin-bottom:18px"><strong>Lượt học đã lưu</strong><p>${esc(saved.learner)} · ${esc(deckOf(saved.deck)?.name||"Bộ từ")} · ${saved.screen==="cards"?`Đã xem ${saved.seen.length}/${saved.studyWords.length} thẻ`:saved.screen==="quiz"?`Đã trả lời ${saved.answers.filter(x=>x!==null).length}/15 câu`:"Chưa đạt"}</p><div class="row">${button("resume-study","Tiếp tục học",true)}${button("discard-study","Bỏ lượt đã lưu")}</div></div>`:""}
   ${published.length?`<div class="narrow stack"><form id="start-form" class="stack panel"><label><span class="label">Họ và tên</span><input id="student-name" name="name" required maxlength="100" minlength="2" placeholder="Nhập họ và tên" value="${esc(state.learner)}" autocomplete="name"></label>
   <label><span class="label">Bộ từ</span><select name="deck" id="study-deck" required><option value="" disabled ${deckOf(state.deck)?.published?'':'selected'}>Chọn bộ từ</option>${published.map(d=>`<option value="${esc(d.id)}" ${d.id===state.deck?'selected':''}>${esc(d.name)}</option>`).join('')}</select></label>
-  <button type="submit" class="primary">Bắt đầu học</button></form></div>`:'<p class="muted">Chưa có bộ từ nào được mở.</p>'}`);
+  <div class="row"><button type="submit" class="primary" name="mode" value="cards">Học Flashcard</button><button type="submit" name="mode" value="quiz">Kiểm tra ngay →</button></div><small>Đã thuộc từ? Có thể làm bài kiểm tra ngay.</small></form></div>`:'<p class="muted">Chưa có bộ từ nào được mở.</p>'}`);
   bind('resume-study',()=>{const p=readProgress();if(p)resumeProgress(p);else renderHome();});
   bind('discard-study',()=>{if(confirm('Bỏ tiến độ đã lưu trên thiết bị này? Điểm đã nộp vẫn được giữ.')){clearProgress();renderHome();}});
   if($('start-form'))$('start-form').onsubmit=e=>{
-    e.preventDefault();if(readProgress()&&!confirm('Bắt đầu lượt mới và thay thế tiến độ đã lưu trên thiết bị này?'))return;const f=new FormData(e.currentTarget);run(()=>startStudy(String(f.get('deck')),clean(f.get('name')),true));
+    e.preventDefault();if(readProgress()&&!confirm('Bắt đầu lượt mới và thay thế tiến độ đã lưu trên thiết bị này?'))return;const f=new FormData(e.currentTarget);const withCards=e.submitter?.value!=='quiz';run(()=>startStudy(String(f.get('deck')),clean(f.get('name')),withCards));
   };
 }
 async function startStudy(deck,name,withCards){
@@ -176,25 +176,23 @@ async function startStudy(deck,name,withCards){
   const id=requireOK(await db.rpc('ev_start',{p_deck:deck,p_name:name}));
   state.deck=deck;state.learner=name;state.session=id;state.studyWords=words;state.index=0;state.seen=new Set();state.flipped=false;state.quiz=[];state.answers=[];state.result=null;state.question=0;
   timeState={study:0,quiz:0,created:Date.now()};tickAt=performance.now();wasCounting=false;
-  if(!withCards)state.seen=new Set(words.map((_,i)=>i));
   renderCards();if(!withCards)await beginQuiz();
 }
 function renderCards(){
   tick();state.screen='cards';tick();navMark('study');saveProgress();
   const w=state.studyWords[state.index],total=state.studyWords.length,seen=state.seen.size;
   if(!w){notice('Bộ từ trống.');return;}
-  const canNext=state.seen.has(state.index),all=seen===total;
   html(`<div class="study"><div class="head"><div><h1>Thẻ ghi nhớ</h1><small>${esc(deckOf(state.deck)?.name||'')} · ${esc(state.learner)}</small></div><small>Đã xem ${seen}/${total} thẻ</small></div>
   <div class="progress" role="progressbar" aria-label="Thẻ đã xem" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${seen}"><div style="width:${seen/total*100}%"></div></div>
   <button class="cardflip" id="flip" aria-label="Lật thẻ" type="button"><span class="term">${esc(state.flipped?w.meaning:w.english)}</span>${!state.flipped&&w.ipa?`<span class="ipa">${esc(w.ipa)}</span>`:''}<span class="hint">Bấm để lật thẻ</span></button>
-  <div class="study-actions"><div class="row">${button('prev-card','←',false,state.index===0?'disabled':'')}${button('speak-card',icons.audio,false,'aria-label="Phát âm"')}<strong>${state.index+1} / ${total}</strong>${button('next-card','→',false,!canNext||state.index===total-1?'disabled':'')}</div>
-  ${button('quiz-start','Làm kiểm tra →',true,all?'':'disabled')}</div>
-  ${all?'':`<small style="display:block;margin-top:12px">Lật và xem nghĩa của tất cả các thẻ trước khi kiểm tra.</small>`}</div>`);
+  <div class="study-actions"><div class="row">${button('prev-card','←',false,state.index===0?'disabled':'')}${button('speak-card',icons.audio,false,'aria-label="Phát âm"')}<strong>${state.index+1} / ${total}</strong>${button('next-card','→',false,state.index===total-1?'disabled':'')}</div>
+  ${button('quiz-start','Làm kiểm tra →',true)}</div>
+  <small style="display:block;margin-top:12px">Lật những thẻ cần ôn hoặc chuyển sang kiểm tra bất cứ lúc nào.</small></div>`);
   bind('flip',()=>{state.flipped=!state.flipped;if(state.flipped)state.seen.add(state.index);renderCards();$('flip')?.focus();});
   bind('prev-card',()=>{if(state.index>0){state.index--;state.flipped=false;renderCards();}});
-  bind('next-card',()=>{if(canNext&&state.index<total-1){state.index++;state.flipped=false;renderCards();}});
+  bind('next-card',()=>{if(state.index<total-1){state.index++;state.flipped=false;renderCards();}});
   bind('speak-card',()=>speak(w.english));
-  bind('quiz-start',()=>{if(all)run(beginQuiz);});
+  bind('quiz-start',()=>run(beginQuiz));
 }
 async function beginQuiz(){
   tick();saveProgress();await syncTimes(true);
