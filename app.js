@@ -245,7 +245,7 @@ async function loadReports(){
   const map=new Map();
   for(const row of state.reportRows){
     const k=JSON.stringify([row.deck_id,row.student_key]);let g=map.get(k);
-    if(!g){g={deck:deckOf(row.deck_id)?.name||'Bộ từ',student:row.student_name,started:0,attempts:0,best:null,last:null,lastAt:null};map.set(k,g);}
+    if(!g){g={deckId:row.deck_id,studentKey:row.student_key,day:row.study_date,deck:deckOf(row.deck_id)?.name||'Bộ từ',student:row.student_name,started:0,attempts:0,best:null,last:null,lastAt:null};map.set(k,g);}
     g.started++;g.student=row.student_name;
     if(row.score!==null){
       g.attempts++;g.best=g.best===null?row.score:Math.max(g.best,row.score);
@@ -260,12 +260,23 @@ function renderResults(){
   html(`<div class="head"><h1>Kết quả</h1><div class="row">${button('refresh-report','Làm mới')}${button('export-report','Xuất CSV',false,rows.length?'':'disabled')}</div></div>
   <div class="filters"><label><span class="label">Ngày học</span><input id="report-date" type="date" value="${esc(state.reportDate)}"></label><label><span class="label">Bộ từ</span><select id="report-deck"><option value="">Tất cả bộ từ</option>${state.decks.map(d=>`<option value="${esc(d.id)}" ${d.id===state.reportDeck?'selected':''}>${esc(d.name)}</option>`).join('')}</select></label></div>
   <div class="metrics"><div class="metric"><strong>${passed}</strong><small>Đạt</small></div><div class="metric"><strong>${failed}</strong><small>Chưa đạt</small></div><div class="metric"><strong>${rows.length-passed-failed}</strong><small>Chưa kiểm tra</small></div></div>
-  <div class="tablewrap"><table><thead><tr><th>Họ và tên</th><th>Bộ từ</th><th>Điểm gần nhất</th><th>Điểm cao nhất</th><th>Lần kiểm tra</th><th>Trạng thái</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.student)}</td><td>${esc(r.deck)}</td><td>${r.last===null?'—':r.last+'/15'}</td><td>${r.best===null?'—':r.best+'/15'}</td><td>${r.attempts}</td><td><span class="pill ${r.status==='Đạt'?'pass':r.best===null?'pending':''}">${r.status}</span></td></tr>`).join('')||'<tr><td colspan="6" class="muted">Chưa có lượt học trong ngày.</td></tr>'}</tbody></table></div>
+  <div class="tablewrap"><table><thead><tr><th>Họ và tên</th><th>Bộ từ</th><th>Điểm gần nhất</th><th>Điểm cao nhất</th><th>Lần kiểm tra</th><th>Trạng thái</th><th>Xóa</th></tr></thead><tbody>${rows.map((r,i)=>`<tr><td>${esc(r.student)}</td><td>${esc(r.deck)}</td><td>${r.last===null?'—':r.last+'/15'}</td><td>${r.best===null?'—':r.best+'/15'}</td><td>${r.attempts}</td><td><span class="pill ${r.status==='Đạt'?'pass':r.best===null?'pending':''}">${r.status}</span></td><td><button type="button" class="iconbtn" style="color:#b42345" data-delete-result="${i}" aria-label="Xóa kết quả" title="Xóa kết quả">${icons.trash}</button></td></tr>`).join('')||'<tr><td colspan="7" class="muted">Chưa có lượt học trong ngày.</td></tr>'}</tbody></table></div>
   <small style="display:block;margin-top:12px">Đạt: có ít nhất một lần đúng 10/15 câu. Ngày tính theo giờ Việt Nam.</small>
   ${state.reportRows.some(r=>r.score!==null)?`<details style="margin-top:24px"><summary style="cursor:pointer;font-weight:700">Lịch sử từng lượt kiểm tra</summary><div class="tablewrap" style="margin-top:12px"><table><thead><tr><th>Họ và tên</th><th>Bộ từ</th><th>Giờ nộp</th><th>Điểm</th></tr></thead><tbody>${state.reportRows.filter(r=>r.score!==null).sort((a,b)=>b.submitted_at.localeCompare(a.submitted_at)).map(r=>`<tr><td>${esc(r.student_name)}</td><td>${esc(deckOf(r.deck_id)?.name||'')}</td><td>${esc(new Date(r.submitted_at).toLocaleTimeString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'}))}</td><td>${r.score}/15</td></tr>`).join('')}</tbody></table></div></details>`:''}`);
   $('report-date').onchange=()=>{if($('report-date').value){state.reportDate=$('report-date').value;run(async()=>{await loadReports();renderResults();});}};
   $('report-deck').onchange=()=>{state.reportDeck=$('report-deck').value;run(async()=>{await loadReports();renderResults();});};
   bind('refresh-report',()=>run(async()=>{await loadDecks();await loadReports();renderResults();}));
+  document.querySelectorAll('[data-delete-result]').forEach(b=>b.onclick=()=>{
+    const r=rows[Number(b.dataset.deleteResult)];
+    if(!state.admin||!r)return;
+    modal('Xóa kết quả học sinh',`<p>Xóa toàn bộ lượt học và điểm của <strong>${esc(r.student)}</strong> trong bộ <strong>${esc(r.deck)}</strong> ngày <strong>${esc(r.day.split('-').reverse().join('/'))}</strong>?</p><p class="muted">Không ảnh hưởng đến bộ từ, học sinh khác hoặc ngày khác. Không thể hoàn tác.</p>`,async()=>{
+      if(!state.admin)throw Error('Chỉ giáo viên mới có quyền xóa kết quả.');
+      const res=await db.rpc('ev_delete_student_results',{p_deck:r.deckId,p_day:r.day,p_student_key:r.studentKey});
+      if(res.error?.code==='PGRST202')throw Error('Cần chạy delete-student-results.sql trong Supabase trước.');
+      const n=requireOK(res);
+      await loadReports();renderResults();notice(n?'Đã xóa '+n+' lượt học của học sinh.':'Không còn kết quả cần xóa.');
+    },'Xóa kết quả');
+  });
   bind('export-report',exportReport);
 }
 function exportReport(){
