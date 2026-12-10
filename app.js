@@ -178,13 +178,37 @@ async function startStudy(deck,name,withCards){
   timeState={study:0,quiz:0,created:Date.now()};tickAt=performance.now();wasCounting=false;
   renderCards();if(!withCards)await beginQuiz();
 }
+let cardMotionBusy=false;
+function canAnimateCard(){return !busy&&!cardMotionBusy&&state.screen==='cards'&&!$('modal')?.open&&!!$('flip');}
+function reducedCardMotion(){return window.matchMedia('(prefers-reduced-motion: reduce)').matches;}
+async function animateCardChange(kind,apply,focus=false){
+  if(!canAnimateCard())return false;
+  const card=$('flip'),session=state.session;
+  cardMotionBusy=true;
+  try{
+    if(!reducedCardMotion()&&typeof card.animate==='function'){
+      const outgoing=kind==='next'?'translateX(-105px) rotate(-4deg) scale(.94)':kind==='prev'?'translateX(105px) rotate(4deg) scale(.94)':kind==='flip-back'?'perspective(1000px) rotateY(-88deg) scale(.98)':'perspective(1000px) rotateY(88deg) scale(.98)';
+      const flip=kind.startsWith('flip');
+      try{await card.animate([{transform:'none',opacity:1},{transform:outgoing,opacity:flip?.78:0}],{duration:flip?175:145,easing:'cubic-bezier(.45,0,.8,.45)',fill:'forwards'}).finished;}catch{}
+    }
+    if(state.screen!=='cards'||state.session!==session||$('flip')!==card||busy||$('modal')?.open)return false;
+    apply();renderCards(kind);
+    if(focus)$('flip')?.focus({preventScroll:true});
+    return true;
+  }finally{cardMotionBusy=false;}
+}
 function moveCard(delta,focus=false){
-  if(busy||state.screen!=='cards'||$('modal')?.open)return false;
+  if(!canAnimateCard())return false;
   const next=state.index+delta;
   if(next<0||next>=state.studyWords.length)return false;
-  state.index=next;state.flipped=false;renderCards();
-  if(focus)$('flip')?.focus({preventScroll:true});
+  void animateCardChange(delta>0?'next':'prev',()=>{state.index=next;state.flipped=false;},focus);
   return true;
+}
+function flipCard(){
+  if(!canAnimateCard())return;
+  void animateCardChange(state.flipped?'flip-back':'flip-front',()=>{
+    state.flipped=!state.flipped;if(state.flipped)state.seen.add(state.index);
+  },true);
 }
 document.addEventListener('keydown',e=>{
   if(state.screen!=='cards'||busy||$('modal')?.open||e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||e.repeat)return;
@@ -222,17 +246,17 @@ function bindCardSwipe(card){
     if(Date.now()<suppressClickUntil){e.preventDefault();e.stopImmediatePropagation();}
   },true);
 }
-function renderCards(){
+function renderCards(motion=''){
   tick();state.screen='cards';tick();navMark('study');saveProgress();
   const w=state.studyWords[state.index],total=state.studyWords.length,seen=state.seen.size;
   if(!w){notice('Bộ từ trống.');return;}
   html(`<div class="study"><div class="head"><div><h1>Thẻ ghi nhớ</h1><small>${esc(deckOf(state.deck)?.name||'')} · ${esc(state.learner)}</small></div><small>Đã xem ${seen}/${total} thẻ</small></div>
   <div class="progress" role="progressbar" aria-label="Thẻ đã xem" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${seen}"><div style="width:${seen/total*100}%"></div></div>
-  <button class="cardflip" id="flip" aria-label="Lật thẻ" type="button"><span class="term">${esc(state.flipped?w.meaning:w.english)}</span>${!state.flipped&&w.ipa?`<span class="ipa">${esc(w.ipa)}</span>`:''}${state.flipped&&(w.synonyms||w.antonyms)?`<span class="lexical-links">${w.synonyms?`<span class="lexical-item"><b>Synonyms · Đồng nghĩa</b><span>${esc(w.synonyms)}</span></span>`:""}${w.antonyms?`<span class="lexical-item opposite"><b>Antonyms · Trái nghĩa</b><span>${esc(w.antonyms)}</span></span>`:""}</span>`:""}<span class="hint">Bấm để lật thẻ</span></button>
+  <button class="cardflip ${state.flipped?'card-back':'card-front'} ${motion?'motion-'+motion:''}" id="flip" aria-label="Lật thẻ" type="button"><span class="term">${esc(state.flipped?w.meaning:w.english)}</span>${!state.flipped&&w.ipa?`<span class="ipa">${esc(w.ipa)}</span>`:''}${state.flipped&&(w.synonyms||w.antonyms)?`<span class="lexical-links">${w.synonyms?`<span class="lexical-item"><b>Synonyms · Đồng nghĩa</b><span>${esc(w.synonyms)}</span></span>`:""}${w.antonyms?`<span class="lexical-item opposite"><b>Antonyms · Trái nghĩa</b><span>${esc(w.antonyms)}</span></span>`:""}</span>`:""}<span class="hint">Bấm để lật thẻ</span></button>
   <div class="study-actions"><div class="row">${button('prev-card','←',false,state.index===0?'disabled':'')}${button('speak-card',icons.audio,false,'aria-label="Phát âm"')}<strong>${state.index+1} / ${total}</strong>${button('next-card','→',false,state.index===total-1?'disabled':'')}</div>
   ${button('quiz-start','Làm kiểm tra →',true)}</div>
   <small style="display:block;margin-top:12px">Dùng phím ← → hoặc vuốt ngang trên thẻ để chuyển từ. Chạm để lật thẻ; kiểm tra bất cứ lúc nào.</small></div>`);
-  bind('flip',()=>{state.flipped=!state.flipped;if(state.flipped)state.seen.add(state.index);renderCards();$('flip')?.focus();});
+  bind('flip',flipCard);
   bind('prev-card',()=>moveCard(-1));
   bind('next-card',()=>moveCard(1));
   bindCardSwipe($('flip'));
