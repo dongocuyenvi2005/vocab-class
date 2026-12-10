@@ -12,6 +12,61 @@ const icons={
   audio:'<svg class="icon" viewBox="0 0 24 24"><path d="M4 9h4l4-4v14l-4-4H4zM16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></svg>'
 };
 let db, busy=false, modalAction=null, generation=0;
+// Save only the active learner's session; never store teacher credentials.
+const progressKey='vocab-class-learner-v2';
+let timeState={study:0,quiz:0,created:0}, tickAt=performance.now(), wasCounting=false, syncing=false, timeAvailable=true, reportTimeAvailable=true;
+function tick(){
+  const now=performance.now(), delta=Math.max(0,Math.min(5,(now-tickAt)/1000));
+  if(wasCounting&&state.session){
+    if(state.screen==='cards')timeState.study+=delta;
+    if(state.screen==='quiz')timeState.quiz+=delta;
+  }
+  tickAt=now;wasCounting=!document.hidden&&!busy&&['cards','quiz'].includes(state.screen);
+}
+function readProgress(){
+  try{
+    const p=JSON.parse(localStorage.getItem(progressKey)||'null');
+    if(!p)return null;
+    if(!p.session||!p.deck||!p.learner||!p.time||!Number.isFinite(p.time.created)||Date.now()-p.time.created>=86400000||
+       !['cards','quiz','score'].includes(p.screen)||!Array.isArray(p.studyWords)||!p.studyWords.length||
+       !Number.isInteger(p.index)||p.index<0||p.index>=p.studyWords.length||
+       !Array.isArray(p.seen)||!Array.isArray(p.quiz)||!Array.isArray(p.answers)||
+       (p.screen==='quiz'&&(p.quiz.length!==15||p.answers.length!==15||!Number.isInteger(p.question)||p.question<0||p.question>14))||
+       (p.screen==='score'&&typeof p.result?.score!=='number')){
+      localStorage.removeItem(progressKey);return null;
+    }
+    return p;
+  }catch{return null;}
+}
+function clearProgress(session){
+  try{const p=readProgress();if(!session||p?.session===session)localStorage.removeItem(progressKey);}catch{}
+}
+function saveProgress(){
+  if(!state.session||!['cards','quiz','score'].includes(state.screen))return;
+  if(state.screen==='score'&&state.result?.score>=10){clearProgress(state.session);return;}
+  try{localStorage.setItem(progressKey,JSON.stringify({screen:state.screen,deck:state.deck,learner:state.learner,session:state.session,studyWords:state.studyWords,index:state.index,seen:[...state.seen],flipped:state.flipped,quiz:state.quiz,answers:state.answers,question:state.question,result:state.result,time:timeState}));}catch{}
+}
+function resumeProgress(p){
+  if(!deckOf(p.deck)?.published){notice('Bộ từ không còn mở. Hãy chọn bộ khác.');return;}
+  Object.assign(state,{deck:p.deck,learner:p.learner,session:p.session,studyWords:p.studyWords,index:p.index,seen:new Set(p.seen),flipped:p.flipped,quiz:p.quiz,answers:p.answers,question:p.question,result:p.result});
+  timeState={study:Math.max(0,Number(p.time.study)||0),quiz:Math.max(0,Number(p.time.quiz)||0),created:p.time.created};
+  tickAt=performance.now();wasCounting=false;
+  if(p.screen==='cards')renderCards();else if(p.screen==='quiz')renderQuiz();else renderScore();
+}
+async function syncTimes(strict=false){
+  if(!db||!state.session||!timeAvailable)return;
+  const sid=state.session,study=Math.min(86400,Math.floor(timeState.study)),quiz=Math.min(86400,Math.floor(timeState.quiz));
+  try{
+    const res=await db.rpc('ev_save_time',{p_session:sid,p_study:study,p_quiz:quiz});
+    if(res.error?.code==='PGRST202'){timeAvailable=false;return;}
+    requireOK(res);
+  }catch(e){if(strict)throw e;}
+}
+function duration(n){if(n===null||n===undefined)return '—';return Math.floor(n/60)+'p '+String(n%60).padStart(2,'0')+'s';}
+setInterval(()=>{tick();if(['cards','quiz'].includes(state.screen))saveProgress();},5000);
+setInterval(async()=>{if(document.hidden||syncing||busy||!['cards','quiz'].includes(state.screen))return;syncing=true;try{tick();await syncTimes();}finally{syncing=false;}},30000);
+document.addEventListener('visibilitychange',()=>{tick();saveProgress();if(document.hidden&&['cards','quiz'].includes(state.screen))void syncTimes();});
+window.addEventListener('pagehide',()=>{tick();saveProgress();});
 function notice(msg=''){$('notice').textContent=msg;}
 function err(e){return e?.message||String(e);}
 function requireOK(res){if(res.error)throw res.error;return res.data;}
@@ -23,7 +78,7 @@ async function allRows(build){
     if(rows.length<500)return all;
   }
 }
-function setBusy(on){busy=on;$('app').classList.toggle('loading',on);}
+function setBusy(on){tick();busy=on;tick();$('app').classList.toggle('loading',on);}
 async function run(fn){
   if(busy)return;
   notice();setBusy(true);
@@ -71,11 +126,12 @@ async function loadDecks(){
   state.decks=requireOK(await q);
 }
 async function loadWords(id){
-  return allRows(()=>db.from('ev_words').select('id,english,meaning,ipa,created_at').eq('deck_id',id).order('created_at').order('id'));
+  return allRows(()=>db.from('ev_words').select('*').eq('deck_id',id).order('created_at').order('id'));
 }
 function deckOf(id){return state.decks.find(d=>d.id===id);}
 async function navigate(name,confirmLeave=true){
-  if(confirmLeave&&['cards','quiz'].includes(state.screen)&&!confirm('Rời lượt học hiện tại? Kết quả chưa nộp sẽ không được tính điểm.'))return;
+  if(confirmLeave&&['cards','quiz'].includes(state.screen)&&!confirm('Tạm rời lượt học? Tiến độ được lưu trên trình duyệt này.'))return;
+  if(['cards','quiz'].includes(state.screen)){tick();saveProgress();void syncTimes();wasCounting=false;}
   if((name==='manage'||name==='results')&&!state.admin)return;
   state.screen=name;navMark(name);const token=++generation;
   await loadDecks();if(token!==generation)return;
@@ -101,13 +157,16 @@ $('teacher-btn').onclick=()=>{
 };
 function renderHome(){
   state.screen='study';navMark('study');
-  const published=state.decks.filter(d=>d.published);
+  const published=state.decks.filter(d=>d.published),saved=readProgress();
   html(`<div class="head"><h1>Học từ</h1></div>
+  ${saved?`<div class="panel narrow" style="margin-bottom:18px"><strong>Lượt học đã lưu</strong><p>${esc(saved.learner)} · ${esc(deckOf(saved.deck)?.name||"Bộ từ")} · ${saved.screen==="cards"?`Đã xem ${saved.seen.length}/${saved.studyWords.length} thẻ`:saved.screen==="quiz"?`Đã trả lời ${saved.answers.filter(x=>x!==null).length}/15 câu`:"Chưa đạt"}</p><div class="row">${button("resume-study","Tiếp tục học",true)}${button("discard-study","Bỏ lượt đã lưu")}</div></div>`:""}
   ${published.length?`<div class="narrow stack"><form id="start-form" class="stack panel"><label><span class="label">Họ và tên</span><input id="student-name" name="name" required maxlength="100" minlength="2" placeholder="Nhập họ và tên" value="${esc(state.learner)}" autocomplete="name"></label>
   <label><span class="label">Bộ từ</span><select name="deck" id="study-deck" required><option value="" disabled ${deckOf(state.deck)?.published?'':'selected'}>Chọn bộ từ</option>${published.map(d=>`<option value="${esc(d.id)}" ${d.id===state.deck?'selected':''}>${esc(d.name)}</option>`).join('')}</select></label>
   <button type="submit" class="primary">Bắt đầu học</button></form></div>`:'<p class="muted">Chưa có bộ từ nào được mở.</p>'}`);
+  bind('resume-study',()=>{const p=readProgress();if(p)resumeProgress(p);else renderHome();});
+  bind('discard-study',()=>{if(confirm('Bỏ tiến độ đã lưu trên thiết bị này? Điểm đã nộp vẫn được giữ.')){clearProgress();renderHome();}});
   if($('start-form'))$('start-form').onsubmit=e=>{
-    e.preventDefault();const f=new FormData(e.currentTarget);run(()=>startStudy(String(f.get('deck')),clean(f.get('name')),true));
+    e.preventDefault();if(readProgress()&&!confirm('Bắt đầu lượt mới và thay thế tiến độ đã lưu trên thiết bị này?'))return;const f=new FormData(e.currentTarget);run(()=>startStudy(String(f.get('deck')),clean(f.get('name')),true));
   };
 }
 async function startStudy(deck,name,withCards){
@@ -115,11 +174,13 @@ async function startStudy(deck,name,withCards){
   const words=await loadWords(deck);
   if(words.length<15||new Set(words.map(w=>key(w.meaning))).size<4)throw new Error('Bộ từ chưa đủ 15 từ và 4 nghĩa khác nhau.');
   const id=requireOK(await db.rpc('ev_start',{p_deck:deck,p_name:name}));
-  state.deck=deck;state.learner=name;state.session=id;state.studyWords=words;state.index=0;state.seen=new Set();state.flipped=false;state.quiz=[];state.answers=[];state.result=null;
-  if(withCards){renderCards();}else{await beginQuiz();}
+  state.deck=deck;state.learner=name;state.session=id;state.studyWords=words;state.index=0;state.seen=new Set();state.flipped=false;state.quiz=[];state.answers=[];state.result=null;state.question=0;
+  timeState={study:0,quiz:0,created:Date.now()};tickAt=performance.now();wasCounting=false;
+  if(!withCards)state.seen=new Set(words.map((_,i)=>i));
+  renderCards();if(!withCards)await beginQuiz();
 }
 function renderCards(){
-  state.screen='cards';navMark('study');
+  tick();state.screen='cards';tick();navMark('study');saveProgress();
   const w=state.studyWords[state.index],total=state.studyWords.length,seen=state.seen.size;
   if(!w){notice('Bộ từ trống.');return;}
   const canNext=state.seen.has(state.index),all=seen===total;
@@ -136,12 +197,13 @@ function renderCards(){
   bind('quiz-start',()=>{if(all)run(beginQuiz);});
 }
 async function beginQuiz(){
+  tick();saveProgress();await syncTimes(true);
   const questions=requireOK(await db.rpc('ev_quiz',{p_session:state.session}));
   if(!Array.isArray(questions)||questions.length!==15||questions.some(q=>q.options?.length!==4))throw new Error('Bài kiểm tra không hợp lệ.');
   state.quiz=questions;state.answers=Array(15).fill(null);state.question=0;renderQuiz();
 }
 function renderQuiz(){
-  state.screen='quiz';navMark('study');
+  tick();state.screen='quiz';tick();navMark('study');saveProgress();
   const i=state.question,q=state.quiz[i],answered=state.answers.filter(a=>a!==null).length;
   html(`<div class="study"><div class="head"><div><h1>Kiểm tra</h1><small>${esc(deckOf(state.deck)?.name||'')} · ${esc(state.learner)}</small></div><strong>${i+1}/15</strong></div>
   <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="15" aria-valuenow="${answered}"><div style="width:${answered/15*100}%"></div></div>
@@ -152,22 +214,23 @@ function renderQuiz(){
   bind('prev-q',()=>{if(i>0){state.question--;renderQuiz();}});
   bind('next-q',()=>{if(state.answers[i]!==null&&i<14){state.question++;renderQuiz();}});
   bind('submit-q',()=>{if(answered===15)run(async()=>{
+    tick();saveProgress();await syncTimes(true);
     state.result=requireOK(await db.rpc('ev_submit',{p_session:state.session,p_answers:state.answers}));
     if(typeof state.result?.score!=='number')throw new Error('Không nhận được điểm.');
     renderScore();
   });});
 }
 function renderScore(){
-  state.screen='score';navMark('study');
+  tick();state.screen='score';tick();navMark('study');saveProgress();
   const r=state.result,pass=r.score>=10;
   const review=r.review||[];
   html(`<div class="study"><div class="head"><h1>Kết quả</h1></div><div class="panel resultbox">
   <span class="pill ${pass?'pass':''}">${pass?'ĐẠT':'CHƯA ĐẠT'}</span><div class="score">${r.score}<span style="font-size:.4em;letter-spacing:0">/15</span></div>
   <p>${pass?'Đã hoàn thành bài học.':'Cần đúng ít nhất 10/15 câu. Hãy học lại hoặc kiểm tra lại.'}</p>
-  <small>Điểm đã lưu.</small>
+  <small>Điểm đã lưu. · Học: ${duration(Math.floor(timeState.study))} · Kiểm tra: ${duration(Math.floor(timeState.quiz))}</small>
   <div class="row">${pass?button('done','Về bộ từ',true):button('relearn','Học lại')+button('retry','Kiểm tra lại',true)}</div></div>
   ${review.length?`<details style="margin-top:24px"><summary style="cursor:pointer;font-weight:700">Xem câu sai (${15-r.score})</summary>${review.map((x,i)=>x.correct===x.chosen?'':`<div class="reviewrow"><strong>${i+1}. ${esc(state.quiz[i].prompt)}</strong><div>Đã chọn: ${esc(state.quiz[i].options[x.chosen])}</div><div><strong>Đáp án:</strong> ${esc(state.quiz[i].options[x.correct])}</div></div>`).join('')}</details>`:''}</div>`);
-  bind('done',()=>run(()=>navigate('study',false)));
+  bind('done',()=>{clearProgress(state.session);run(()=>navigate('study',false));});
   bind('relearn',()=>run(()=>startStudy(state.deck,state.learner,true)));
   bind('retry',()=>run(()=>startStudy(state.deck,state.learner,false)));
 }
@@ -199,14 +262,14 @@ function renderManage(){
     await navigate('manage',false);notice('Đã xóa bộ từ và kết quả liên quan.');
   },'Xóa vĩnh viễn'));
   bind('add-word',()=>wordModal(d,null));
-  bind('bulk-add',()=>modal('Nhập hàng loạt',`<label><span class="label">Tiếng Anh → Nghĩa → IPA (tùy chọn)</span><textarea name="text" required placeholder="impression&#9;ấn tượng&#9;/ɪmˈpreʃən/&#10;reliable&#9;đáng tin cậy"></textarea></label><small>Mỗi dòng một từ, phân cách các cột bằng Tab. Bỏ qua từ tiếng Anh trùng.</small>`,async f=>{
+  bind('bulk-add',()=>modal('Nhập hàng loạt',`<label><span class="label">Tiếng Anh → Nghĩa → IPA (tùy chọn) → Nhóm nghĩa (tùy chọn)</span><textarea name="text" required placeholder="impression&#9;ấn tượng&#9;/ɪmˈpreʃən/&#10;reliable&#9;đáng tin cậy"></textarea></label><small>Mỗi dòng một từ, phân cách bằng Tab. Cột 4: đặt cùng mã nhóm cho các từ dễ nhầm nghĩa (ví dụ: fame). Bỏ qua từ tiếng Anh trùng.</small>`,async f=>{
     const existing=new Set(words.map(w=>key(w.english)));const rows=[];let invalid=0;
     for(const line of String(f.get('text')).split(/\r?\n/)){
       if(!line.trim())continue;
-      const [en,vi,ipa='']=line.split('\t').map(s=>s.trim());
-      if(!en||!vi||en.length>250||vi.length>500||ipa.length>150){invalid++;continue;}
+      const [en,vi,ipa='',group='']=line.split('\t').map(s=>s.trim());
+      if(!en||!vi||en.length>250||vi.length>500||ipa.length>150||group.length>100){invalid++;continue;}
       if(existing.has(key(en)))continue;existing.add(key(en));
-      rows.push({deck_id:d.id,english:en,meaning:vi,ipa});
+      rows.push({deck_id:d.id,english:en,meaning:vi,ipa,...(group?{synonym_group:group}:{})});
     }
     if(invalid)throw Error(`${invalid} dòng sai định dạng hoặc quá dài. Sửa trước khi lưu.`);
     if(!rows.length)throw Error('Không có từ mới hợp lệ.');
@@ -218,7 +281,7 @@ function renderManage(){
 }
 function renderWordList(query,d){
   const term=key(query),words=state.words.filter(w=>!term||key(`${w.english} ${w.meaning} ${w.ipa}`).includes(term));
-  $('word-list').innerHTML=words.map(w=>`<div class="word"><div class="wordtext"><strong>${esc(w.english)}</strong>${w.ipa?`<small>${esc(w.ipa)}</small> · `:''}<span>${esc(w.meaning)}</span></div><div class="word-actions"><button class="iconbtn" data-speak="${esc(w.id)}" aria-label="Phát âm">${icons.audio}</button><button class="iconbtn" data-edit="${esc(w.id)}" aria-label="Sửa">${icons.edit}</button><button class="iconbtn" data-delete="${esc(w.id)}" aria-label="Xóa">${icons.trash}</button></div></div>`).join('')||'<div class="word"><small>Không có từ.</small></div>';
+  $('word-list').innerHTML=words.map(w=>`<div class="word"><div class="wordtext"><strong>${esc(w.english)}</strong>${w.ipa?`<small>${esc(w.ipa)}</small> · `:''}<span>${esc(w.meaning)}</span>${w.synonym_group?` <small>· Nhóm: ${esc(w.synonym_group)}</small>`:''}</div><div class="word-actions"><button class="iconbtn" data-speak="${esc(w.id)}" aria-label="Phát âm">${icons.audio}</button><button class="iconbtn" data-edit="${esc(w.id)}" aria-label="Sửa">${icons.edit}</button><button class="iconbtn" data-delete="${esc(w.id)}" aria-label="Xóa">${icons.trash}</button></div></div>`).join('')||'<div class="word"><small>Không có từ.</small></div>';
   const find=id=>state.words.find(w=>w.id===id);
   document.querySelectorAll('[data-speak]').forEach(b=>b.onclick=()=>speak(find(b.dataset.speak).english));
   document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>wordModal(d,find(b.dataset.edit)));
@@ -228,8 +291,9 @@ function renderWordList(query,d){
   }));
 }
 function wordModal(d,w){
-  modal(w?'Sửa từ':'Thêm từ',field('english','Tiếng Anh',w?.english||'','text','required maxlength="250"')+field('meaning','Nghĩa tiếng Việt',w?.meaning||'','text','required maxlength="500"')+field('ipa','IPA (tùy chọn)',w?.ipa||'','text','maxlength="150"'),async f=>{
+  modal(w?'Sửa từ':'Thêm từ',field('english','Tiếng Anh',w?.english||'','text','required maxlength="250"')+field('meaning','Nghĩa tiếng Việt',w?.meaning||'','text','required maxlength="500"')+field('ipa','IPA (tùy chọn)',w?.ipa||'','text','maxlength="150"')+field('synonym_group','Nhóm nghĩa (tùy chọn)',w?.synonym_group||'','text','maxlength="100" placeholder="Ví dụ: fame"'),async f=>{
     const row={english:clean(f.get('english')),meaning:clean(f.get('meaning')),ipa:clean(f.get('ipa'))};
+    const group=clean(f.get('synonym_group'));if(group||Object.hasOwn(w||{},'synonym_group'))row.synonym_group=group;
     if(!row.english||!row.meaning)throw Error('Nhập từ và nghĩa.');
     if(w)requireOK(await db.from('ev_words').update(row).eq('id',w.id));
     else requireOK(await db.from('ev_words').insert({...row,deck_id:d.id}));
@@ -238,15 +302,18 @@ function wordModal(d,w){
 }
 async function loadReports(){
   if(!state.admin)return;
-  state.reportRows=await allRows(()=>{
-    let q=db.from('ev_sessions').select('id,deck_id,student_name,student_key,study_date,started_at,score,submitted_at').eq('study_date',state.reportDate).order('started_at').order('id');
+  const load=withTime=>allRows(()=>{
+    let q=db.from('ev_sessions').select('id,deck_id,student_name,student_key,study_date,started_at,score,submitted_at'+(withTime?',study_seconds,quiz_seconds':'')).eq('study_date',state.reportDate).order('started_at').order('id');
     if(state.reportDeck)q=q.eq('deck_id',state.reportDeck);return q;
   });
+  try{state.reportRows=await load(true);reportTimeAvailable=true;}catch(e){if(!['42703','PGRST204','42501'].includes(e?.code))throw e;state.reportRows=await load(false);reportTimeAvailable=false;}
   const map=new Map();
   for(const row of state.reportRows){
     const k=JSON.stringify([row.deck_id,row.student_key]);let g=map.get(k);
-    if(!g){g={deckId:row.deck_id,studentKey:row.student_key,day:row.study_date,deck:deckOf(row.deck_id)?.name||'Bộ từ',student:row.student_name,started:0,attempts:0,best:null,last:null,lastAt:null};map.set(k,g);}
+    if(!g){g={deckId:row.deck_id,studentKey:row.student_key,day:row.study_date,deck:deckOf(row.deck_id)?.name||'Bộ từ',student:row.student_name,started:0,attempts:0,best:null,last:null,lastAt:null,studySeconds:null,quizSeconds:null};map.set(k,g);}
     g.started++;g.student=row.student_name;
+    if(Number.isInteger(row.study_seconds))g.studySeconds=(g.studySeconds??0)+row.study_seconds;
+    if(Number.isInteger(row.quiz_seconds))g.quizSeconds=(g.quizSeconds??0)+row.quiz_seconds;
     if(row.score!==null){
       g.attempts++;g.best=g.best===null?row.score:Math.max(g.best,row.score);
       if(!g.lastAt||row.submitted_at>=g.lastAt){g.last=row.score;g.lastAt=row.submitted_at;}
@@ -260,9 +327,9 @@ function renderResults(){
   html(`<div class="head"><h1>Kết quả</h1><div class="row">${button('refresh-report','Làm mới')}${button('export-report','Xuất CSV',false,rows.length?'':'disabled')}</div></div>
   <div class="filters"><label><span class="label">Ngày học</span><input id="report-date" type="date" value="${esc(state.reportDate)}"></label><label><span class="label">Bộ từ</span><select id="report-deck"><option value="">Tất cả bộ từ</option>${state.decks.map(d=>`<option value="${esc(d.id)}" ${d.id===state.reportDeck?'selected':''}>${esc(d.name)}</option>`).join('')}</select></label></div>
   <div class="metrics"><div class="metric"><strong>${passed}</strong><small>Đạt</small></div><div class="metric"><strong>${failed}</strong><small>Chưa đạt</small></div><div class="metric"><strong>${rows.length-passed-failed}</strong><small>Chưa kiểm tra</small></div></div>
-  <div class="tablewrap"><table><thead><tr><th>Họ và tên</th><th>Bộ từ</th><th>Điểm gần nhất</th><th>Điểm cao nhất</th><th>Lần kiểm tra</th><th>Trạng thái</th><th>Xóa</th></tr></thead><tbody>${rows.map((r,i)=>`<tr><td>${esc(r.student)}</td><td>${esc(r.deck)}</td><td>${r.last===null?'—':r.last+'/15'}</td><td>${r.best===null?'—':r.best+'/15'}</td><td>${r.attempts}</td><td><span class="pill ${r.status==='Đạt'?'pass':r.best===null?'pending':''}">${r.status}</span></td><td><button type="button" class="iconbtn" style="color:#b42345" data-delete-result="${i}" aria-label="Xóa kết quả" title="Xóa kết quả">${icons.trash}</button></td></tr>`).join('')||'<tr><td colspan="7" class="muted">Chưa có lượt học trong ngày.</td></tr>'}</tbody></table></div>
-  <small style="display:block;margin-top:12px">Đạt: có ít nhất một lần đúng 10/15 câu. Ngày tính theo giờ Việt Nam.</small>
-  ${state.reportRows.some(r=>r.score!==null)?`<details style="margin-top:24px"><summary style="cursor:pointer;font-weight:700">Lịch sử từng lượt kiểm tra</summary><div class="tablewrap" style="margin-top:12px"><table><thead><tr><th>Họ và tên</th><th>Bộ từ</th><th>Giờ nộp</th><th>Điểm</th></tr></thead><tbody>${state.reportRows.filter(r=>r.score!==null).sort((a,b)=>b.submitted_at.localeCompare(a.submitted_at)).map(r=>`<tr><td>${esc(r.student_name)}</td><td>${esc(deckOf(r.deck_id)?.name||'')}</td><td>${esc(new Date(r.submitted_at).toLocaleTimeString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'}))}</td><td>${r.score}/15</td></tr>`).join('')}</tbody></table></div></details>`:''}`);
+  <div class="tablewrap"><table><thead><tr><th>Họ và tên</th><th>Bộ từ</th><th>Điểm gần nhất</th><th>Điểm cao nhất</th><th>Lần kiểm tra</th><th>Học thẻ</th><th>Làm bài</th><th>Trạng thái</th><th>Xóa</th></tr></thead><tbody>${rows.map((r,i)=>`<tr><td>${esc(r.student)}</td><td>${esc(r.deck)}</td><td>${r.last===null?'—':r.last+'/15'}</td><td>${r.best===null?'—':r.best+'/15'}</td><td>${r.attempts}</td><td>${duration(r.studySeconds)}</td><td>${duration(r.quizSeconds)}</td><td><span class="pill ${r.status==='Đạt'?'pass':r.best===null?'pending':''}">${r.status}</span></td><td><button type="button" class="iconbtn" style="color:#b42345" data-delete-result="${i}" aria-label="Xóa kết quả" title="Xóa kết quả">${icons.trash}</button></td></tr>`).join('')||'<tr><td colspan="9" class="muted">Chưa có lượt học trong ngày.</td></tr>'}</tbody></table></div>
+  <small style="display:block;margin-top:12px">Đạt: có ít nhất một lần đúng 10/15 câu. Ngày tính theo giờ Việt Nam. Thời gian cộng các lượt trong ngày, ước tính khi trang hiển thị. ${reportTimeAvailable?'—: chưa có dữ liệu thời gian.':'Cần chạy learning-upgrade.sql để lưu thời gian.'}</small>
+  ${state.reportRows.some(r=>r.score!==null)?`<details style="margin-top:24px"><summary style="cursor:pointer;font-weight:700">Lịch sử từng lượt kiểm tra</summary><div class="tablewrap" style="margin-top:12px"><table><thead><tr><th>Họ và tên</th><th>Bộ từ</th><th>Giờ nộp</th><th>Điểm</th><th>Học thẻ</th><th>Làm bài</th></tr></thead><tbody>${state.reportRows.filter(r=>r.score!==null).sort((a,b)=>b.submitted_at.localeCompare(a.submitted_at)).map(r=>`<tr><td>${esc(r.student_name)}</td><td>${esc(deckOf(r.deck_id)?.name||'')}</td><td>${esc(new Date(r.submitted_at).toLocaleTimeString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'}))}</td><td>${r.score}/15</td><td>${duration(r.study_seconds)}</td><td>${duration(r.quiz_seconds)}</td></tr>`).join('')}</tbody></table></div></details>`:''}`);
   $('report-date').onchange=()=>{if($('report-date').value){state.reportDate=$('report-date').value;run(async()=>{await loadReports();renderResults();});}};
   $('report-deck').onchange=()=>{state.reportDeck=$('report-deck').value;run(async()=>{await loadReports();renderResults();});};
   bind('refresh-report',()=>run(async()=>{await loadDecks();await loadReports();renderResults();}));
@@ -281,7 +348,7 @@ function renderResults(){
 }
 function exportReport(){
   const cell=v=>{let s=String(v??'');if(/^[\s]*[=+\-@\t\r]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"';};
-  const rows=[['Ngày','Bộ từ','Họ và tên','Điểm gần nhất /15','Điểm cao nhất /15','Lần kiểm tra','Trạng thái'],...state.reports.map(r=>[state.reportDate,r.deck,r.student,r.last,r.best,r.attempts,r.status])];
+  const rows=[['Ngày','Bộ từ','Họ và tên','Điểm gần nhất /15','Điểm cao nhất /15','Lần kiểm tra','Học thẻ (giây)','Làm bài (giây)','Trạng thái'],...state.reports.map(r=>[state.reportDate,r.deck,r.student,r.last,r.best,r.attempts,r.studySeconds,r.quizSeconds,r.status])];
   const url=URL.createObjectURL(new Blob(['\ufeff'+rows.map(row=>row.map(cell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));
   const a=document.createElement('a');a.href=url;a.download=`vocab-class-${state.reportDate}.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
