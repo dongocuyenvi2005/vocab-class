@@ -178,6 +178,50 @@ async function startStudy(deck,name,withCards){
   timeState={study:0,quiz:0,created:Date.now()};tickAt=performance.now();wasCounting=false;
   renderCards();if(!withCards)await beginQuiz();
 }
+function moveCard(delta,focus=false){
+  if(busy||state.screen!=='cards'||$('modal')?.open)return false;
+  const next=state.index+delta;
+  if(next<0||next>=state.studyWords.length)return false;
+  state.index=next;state.flipped=false;renderCards();
+  if(focus)$('flip')?.focus({preventScroll:true});
+  return true;
+}
+document.addEventListener('keydown',e=>{
+  if(state.screen!=='cards'||busy||$('modal')?.open||e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||e.repeat)return;
+  if(e.target instanceof Element&&e.target.closest('input,textarea,select,[contenteditable]:not([contenteditable="false"])'))return;
+  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+    e.preventDefault();moveCard(e.key==='ArrowLeft'?-1:1,true);
+  }
+});
+function bindCardSwipe(card){
+  let start=null,suppressClickUntil=0;
+  card.addEventListener('touchstart',e=>{
+    if(e.touches.length!==1){start=null;return;}
+    const t=e.touches[0];start={x:t.clientX,y:t.clientY,id:t.identifier};
+  },{passive:true});
+  card.addEventListener('touchmove',e=>{
+    if(!start||e.touches.length!==1){start=null;return;}
+    const t=e.touches[0];if(t.identifier!==start.id){start=null;return;}
+    const dx=t.clientX-start.x,dy=t.clientY-start.y;
+    if(Math.abs(dx)>12&&Math.abs(dx)>1.3*Math.abs(dy)&&e.cancelable)e.preventDefault();
+    if(Math.abs(dy)>25&&Math.abs(dy)>Math.abs(dx))start=null;
+  },{passive:false});
+  card.addEventListener('touchend',e=>{
+    if(!start)return;
+    const t=Array.from(e.changedTouches).find(x=>x.identifier===start.id);
+    const origin=start;start=null;if(!t)return;
+    const dx=t.clientX-origin.x,dy=t.clientY-origin.y;
+    if(Math.abs(dx)>=45&&Math.abs(dx)>1.35*Math.abs(dy)){
+      suppressClickUntil=Date.now()+650;
+      if(e.cancelable)e.preventDefault();
+      moveCard(dx<0?1:-1);
+    }
+  },{passive:false});
+  card.addEventListener('touchcancel',()=>{start=null;},{passive:true});
+  card.addEventListener('click',e=>{
+    if(Date.now()<suppressClickUntil){e.preventDefault();e.stopImmediatePropagation();}
+  },true);
+}
 function renderCards(){
   tick();state.screen='cards';tick();navMark('study');saveProgress();
   const w=state.studyWords[state.index],total=state.studyWords.length,seen=state.seen.size;
@@ -187,10 +231,11 @@ function renderCards(){
   <button class="cardflip" id="flip" aria-label="Lật thẻ" type="button"><span class="term">${esc(state.flipped?w.meaning:w.english)}</span>${!state.flipped&&w.ipa?`<span class="ipa">${esc(w.ipa)}</span>`:''}${state.flipped&&(w.synonyms||w.antonyms)?`<span class="lexical-links">${w.synonyms?`<span class="lexical-item"><b>Synonyms · Đồng nghĩa</b><span>${esc(w.synonyms)}</span></span>`:""}${w.antonyms?`<span class="lexical-item opposite"><b>Antonyms · Trái nghĩa</b><span>${esc(w.antonyms)}</span></span>`:""}</span>`:""}<span class="hint">Bấm để lật thẻ</span></button>
   <div class="study-actions"><div class="row">${button('prev-card','←',false,state.index===0?'disabled':'')}${button('speak-card',icons.audio,false,'aria-label="Phát âm"')}<strong>${state.index+1} / ${total}</strong>${button('next-card','→',false,state.index===total-1?'disabled':'')}</div>
   ${button('quiz-start','Làm kiểm tra →',true)}</div>
-  <small style="display:block;margin-top:12px">Lật những thẻ cần ôn hoặc chuyển sang kiểm tra bất cứ lúc nào.</small></div>`);
+  <small style="display:block;margin-top:12px">Dùng phím ← → hoặc vuốt ngang trên thẻ để chuyển từ. Chạm để lật thẻ; kiểm tra bất cứ lúc nào.</small></div>`);
   bind('flip',()=>{state.flipped=!state.flipped;if(state.flipped)state.seen.add(state.index);renderCards();$('flip')?.focus();});
-  bind('prev-card',()=>{if(state.index>0){state.index--;state.flipped=false;renderCards();}});
-  bind('next-card',()=>{if(state.index<total-1){state.index++;state.flipped=false;renderCards();}});
+  bind('prev-card',()=>moveCard(-1));
+  bind('next-card',()=>moveCard(1));
+  bindCardSwipe($('flip'));
   bind('speak-card',()=>speak(w.english));
   bind('quiz-start',()=>run(beginQuiz));
 }
