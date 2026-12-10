@@ -190,9 +190,8 @@ function renderManage(){
     if(d.published&&!confirm('Ẩn bộ từ khỏi học sinh? Kết quả cũ vẫn được giữ.'))return;
     requireOK(await db.from('ev_decks').update({published:!d.published}).eq('id',d.id));await navigate('manage',false);
   }));
-  bind('delete-deck',()=>modal('Xóa bộ từ',`<p>Bộ <strong>${esc(d.name)}</strong>, toàn bộ từ vựng và kết quả học sinh liên quan sẽ bị xóa vĩnh viễn.</p><p>Nhập <strong>XÓA</strong> để xác nhận.</p>`+field('confirm','Xác nhận','','text','required autocomplete="off"'),async f=>{
+  bind('delete-deck',()=>modal('Xóa bộ từ',`<p>Bộ <strong>${esc(d.name)}</strong>, toàn bộ từ vựng và kết quả học sinh liên quan sẽ bị xóa vĩnh viễn.</p>`,async f=>{
     if(!state.admin)throw Error('Chỉ giáo viên mới có quyền xóa bộ từ.');
-    if(clean(f.get('confirm'))!=='XÓA')throw Error('Nhập đúng XÓA để xác nhận.');
     const res=await db.rpc('ev_delete_deck',{p_deck:d.id});
     if(res.error?.code==='PGRST202')throw Error('Cần chạy delete-deck.sql trong Supabase trước khi xóa.');
     requireOK(res);
