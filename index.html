@@ -177,7 +177,15 @@ h2,.wordtext strong,.cardflip .term{font-weight:700}
 @keyframes card-enter-prev{from{transform:translateX(-105px) rotate(-4deg) scale(.94);opacity:0}70%{transform:translateX(5px) rotate(.4deg) scale(1);opacity:1}to{transform:translateX(0) rotate(0) scale(1);opacity:1}}
 @keyframes card-turn-front{from{transform:perspective(1000px) rotateY(-88deg) scale(.98);opacity:.78}to{transform:perspective(1000px) rotateY(0) scale(1);opacity:1}}
 @keyframes card-turn-back{from{transform:perspective(1000px) rotateY(88deg) scale(.98);opacity:.78}to{transform:perspective(1000px) rotateY(0) scale(1);opacity:1}}
-.study{overflow-x:clip}
+/* Clip slide motion at the main area, not at the card's own edges. */
+.study{overflow:visible}
+main{overflow-x:clip}
+.cardflip{appearance:none;-webkit-appearance:none}
+.cardflip:focus{outline:none}
+.cardflip:focus-visible{outline:2px solid #7565ee;outline-offset:-5px}
+.cardflip.card-back:focus-visible{outline-color:#348e78}
+.cardflip:hover:not(:disabled){transform:translateY(-2px)}
+@media(hover:none){.cardflip:hover:not(:disabled){transform:none}}
 @media(prefers-reduced-motion:reduce){.cardflip{animation:none!important;transition:none!important}}
 </style>
 </head>
