@@ -274,7 +274,7 @@ function renderManage(){
     if(invalid)throw Error(`${invalid} dòng sai định dạng hoặc quá dài. Sửa trước khi lưu.`);
     if(!rows.length)throw Error('Không có từ mới hợp lệ.');
     if(rows.length>500)throw Error('Nhập tối đa 500 từ một lần.');
-    requireOK(await db.from('ev_words').insert(rows));await navigate('manage',false);notice(`Đã thêm ${rows.length} từ.`);
+    requireOK(await db.from('ev_words').insert(rows,{defaultToNull:false}));await navigate('manage',false);notice(`Đã thêm ${rows.length} từ.`);
   },'Nhập từ'));
   $('search-words').oninput=()=>renderWordList($('search-words').value,d);
   renderWordList('',d);
