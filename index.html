@@ -156,6 +156,12 @@ h2,.wordtext strong,.cardflip .term{font-weight:700}
 .cardflip .ipa{font-family:"Segoe UI",Arial,sans-serif}
 @media(max-width:780px){.brand{font-size:17px;letter-spacing:-.6px}.mark{border-radius:9px}.mark svg{width:23px;height:23px}.cardflip .term{letter-spacing:-.65px}}
 
+
+/* Optional lexical links on reverse flashcard */
+.lexical-links{width:min(100%,620px);display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:10px;margin-top:8px;text-align:left;font-size:15px;line-height:1.5;font-weight:500}
+.lexical-item{display:flex;flex-direction:column;gap:5px;background:#e6f8ef;border:1px solid #cae8d9;border-radius:12px;padding:12px 15px;color:#16634e;overflow-wrap:anywhere}
+.lexical-item.opposite{background:#fff0f2;border-color:#f4d5dc;color:#a43b55}
+.lexical-item b{font-size:12px;font-weight:700}.wordtext .word-lex{display:block;margin-top:3px}.word-lex.syn{color:#14765d}.word-lex.ant{color:#b43f59}
 </style>
 </head>
 <body>
@@ -175,5 +181,5 @@ h2,.wordtext strong,.cardflip .term{font-weight:700}
 <dialog id="modal"><form id="modal-form" class="stack"><div class="row between"><h2 id="modal-title"></h2><button type="button" id="modal-close" aria-label="Đóng" class="iconbtn">✕</button></div><div id="modal-body" class="stack"></div><div id="modal-error" class="error" role="alert"></div><div class="row" style="justify-content:flex-end"><button type="button" id="modal-cancel">Hủy</button><button class="primary" type="submit" id="modal-submit">Lưu</button></div></form></dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
-<script src="app.js?v=6-optional-cards"></script>
+<script src="app.js?v=7-lexical"></script>
 </body></html>
