@@ -39,7 +39,7 @@ function loginStudent(){
 async function studentDashboard(){
  identity=B.get();
  if(!identity||!validCode(identity.code)){loginStudent();return;}
- classProfile=await B.profile(db,identity);
+ try{classProfile=await B.profile(db,identity);}catch(e){if(/Không tìm thấy mã cá nhân|Mã cá nhân không hợp lệ/.test(errorText(e))){B.clear();identity=null;classProfile=null;loginStudent();note('Mã cũ không còn hiệu lực. Dán mã khôi phục mới vào khung bên dưới.',true);return;}throw e;}
  identity={...classProfile,code:identity.code};B.save(identity);
  const p=await rpc('bw_writing_home',{p_code:identity.code});studentHome=p;
  if(!classProfile.active&&!p.submissions?.length){loginStudent();return;}
