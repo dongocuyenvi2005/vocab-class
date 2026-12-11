@@ -137,7 +137,7 @@ begin
  v:=round((p_ta+p_cc+p_lr+p_gra)/2)/2;
  update public.bw_writing_submissions set ta=p_ta,cc=p_cc,lr=p_lr,gra=p_gra,overall=v,
  feedback=coalesce(p_feedback,''),annotations=p_annotations,returned_at=now(),
- rewrite_required=(s.version=1 or p_rewrite),graded_by=(select auth.uid()) where id=s.id;
+ rewrite_required=p_rewrite,graded_by=(select auth.uid()) where id=s.id;
  return v;
 end;$$;
 revoke all on function public.bw_writing_identity(text) from public,anon,authenticated;
