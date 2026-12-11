@@ -156,10 +156,36 @@ async function imageToJpeg(file){
  }finally{URL.revokeObjectURL(url);}
 }
 function createAssignment(){
+ let imageData='',imageGeneration=0,imagePending=false;
  show(header('Tạo đề Writing','Hỗ trợ cả Task 1 và Task 2, có thể kèm ảnh biểu đồ hoặc bản đồ.',button('back-teacher','← Danh sách đề'))+
- '<div class="w-panel"><form id="assignment-form" class="w-form"><label>Tên bài<input name="title" required maxlength="160" placeholder="Ví dụ: Writing Task 1 – Museum visitors"></label><label>Loại bài<select name="task"><option value="1">Task 1</option><option value="2">Task 2</option></select></label><label>Nội dung đề<textarea name="prompt" required maxlength="15000" placeholder="Nhập câu hỏi IELTS Writing…"></textarea></label><label>Ảnh đề / biểu đồ (tùy chọn)<input type="file" name="image" accept="image/png,image/jpeg,image/webp"></label><label class="w-inline" style="display:flex"><input type="checkbox" name="published" checked> Mở đề cho học sinh ngay</label><p class="w-note">Đề được lưu cố định để học sinh làm và viết lại cùng một đề. Có thể ẩn đề để ngừng nhận bài mới; học sinh đã nộp vẫn xem lại được.</p><button class="primary" type="submit">Lưu đề</button></form></div>');
+ '<div class="w-panel"><form id="assignment-form" class="w-form"><label>Tên bài<input name="title" required maxlength="160" placeholder="Ví dụ: Writing Task 1 – Museum visitors"></label><label>Loại bài<select name="task"><option value="1">Task 1</option><option value="2">Task 2</option></select></label><label>Nội dung đề<textarea name="prompt" required maxlength="15000" placeholder="Nhập câu hỏi IELTS Writing…"></textarea></label><div class="w-image-field"><strong>Ảnh đề / biểu đồ (tùy chọn)</strong><div id="image-paste-zone" class="w-image-paste" tabindex="0" role="group" aria-label="Dán ảnh đề bài"><strong>Bấm vào đây rồi dán ảnh</strong><span>Command + V (Mac) / Ctrl + V (Windows)</span><small>Hoặc kéo thả ảnh vào khung này</small><img id="image-preview" alt="Ảnh đề xem trước" hidden></div><div class="w-actions"><label class="w-file-label">Chọn file nếu cần<input type="file" id="assignment-image-file" accept="image/png,image/jpeg,image/webp"></label><button type="button" id="remove-assignment-image" hidden>Xóa ảnh</button></div><p class="w-note" id="image-status" role="status">Có thể copy ảnh từ PDF, Word, Google Docs hoặc ảnh chụp màn hình.</p></div><label class="w-inline" style="display:flex"><input type="checkbox" name="published" checked> Mở đề cho học sinh ngay</label><p class="w-note">Đề được lưu cố định để học sinh làm và viết lại cùng một đề. Có thể ẩn đề để ngừng nhận bài mới; học sinh đã nộp vẫn xem lại được.</p><button class="primary" type="submit">Lưu đề</button></form></div>');
  bind('back-teacher',()=>run(teacherDashboard));
- form('assignment-form',async f=>{const title=clean(f.get('title')),prompt=String(f.get('prompt')).trim();if(!title||!prompt)throw Error('Nhập tên và nội dung đề.');const image_data=await imageToJpeg(f.get('image'));must(await db.from('bw_writing_assignments').insert({title,task:Number(f.get('task')),prompt,image_data,published:f.get('published')==='on'}));await teacherDashboard();note('Đã lưu đề Writing.');});
+ const zone=$('image-paste-zone'),preview=$('image-preview'),status=$('image-status'),fileInput=$('assignment-image-file'),removeImage=$('remove-assignment-image'),submit=$('assignment-form').querySelector('button[type=submit]');
+ async function useImage(file){
+  if(!file)return;
+  const current=++imageGeneration;imagePending=true;submit.disabled=true;status.textContent='Đang xử lý ảnh…';
+  try{
+   const data=await imageToJpeg(file);
+   if(current!==imageGeneration)return;
+   imageData=data;preview.src=data;preview.hidden=false;removeImage.hidden=false;zone.classList.add('has-image');
+   status.textContent='Đã nhận ảnh. Ảnh sẽ được lưu cùng đề bài.';
+  }catch(e){if(current===imageGeneration){status.textContent=errorText(e)+(imageData?' · Giữ ảnh trước đó.':'');}}
+  finally{if(current===imageGeneration){imagePending=false;submit.disabled=false;}}
+ }
+ $('assignment-form').addEventListener('paste',e=>{
+  const clip=e.clipboardData;if(!clip)return;
+  const item=Array.from(clip.items||[]).find(x=>x.kind==='file'&&x.type.startsWith('image/'));
+  const file=item?.getAsFile()||Array.from(clip.files||[]).find(x=>x.type.startsWith('image/'));
+  if(file){e.preventDefault();void useImage(file);}
+  else if(e.target===zone||zone.contains(e.target)){e.preventDefault();status.textContent='Clipboard chưa có dữ liệu ảnh. Hãy copy hình trực tiếp hoặc chụp ảnh vào clipboard.';}
+ });
+ zone.addEventListener('click',()=>zone.focus());
+ zone.addEventListener('dragover',e=>{e.preventDefault();zone.classList.add('dragging');});
+ zone.addEventListener('dragleave',()=>zone.classList.remove('dragging'));
+ zone.addEventListener('drop',e=>{e.preventDefault();zone.classList.remove('dragging');const file=Array.from(e.dataTransfer?.files||[]).find(x=>x.type.startsWith('image/'));if(file)void useImage(file);else status.textContent='Hãy kéo thả một file ảnh JPG, PNG hoặc WebP.';});
+ fileInput.addEventListener('change',()=>{const file=fileInput.files?.[0];if(file)void useImage(file);fileInput.value='';});
+ removeImage.onclick=()=>{imageGeneration++;imagePending=false;submit.disabled=false;imageData='';preview.removeAttribute('src');preview.hidden=true;removeImage.hidden=true;zone.classList.remove('has-image');status.textContent='Đã bỏ ảnh. Có thể dán ảnh mới.';};
+ form('assignment-form',async f=>{const title=clean(f.get('title')),prompt=String(f.get('prompt')).trim();if(!title||!prompt)throw Error('Nhập tên và nội dung đề.');if(imagePending)throw Error('Ảnh đang được xử lý.');const image_data=imageData;must(await db.from('bw_writing_assignments').insert({title,task:Number(f.get('task')),prompt,image_data,published:f.get('published')==='on'}));await teacherDashboard();note('Đã lưu đề Writing.');});
 }
 async function teacherAssignment(id){
  if(!teacher)throw Error('Cần đăng nhập giáo viên.');
