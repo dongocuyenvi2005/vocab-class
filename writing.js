@@ -8,7 +8,8 @@ const get=(k)=>{try{return JSON.parse(localStorage.getItem(k)||'null');}catch{re
 const put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true;}catch{return false;}};
 const remove=k=>{try{localStorage.removeItem(k);}catch{}};
 const identityKey='bandwing-writing-identity-v1';
-let identity=get(identityKey), db, teacher=false, busy=false, studentHome=null, activeAssignment=null;
+let identity=get(identityKey), db, teacher=false, busy=false, studentHome=null, activeAssignment=null, classProfile=null, writingClass='';
+const B=window.BWClass;
 const errorText=e=>e?.message||String(e);
 const must=r=>{if(r.error)throw r.error;return r.data;};
 function note(text='',bad=false){$('w-notice').textContent=text;$('w-notice').classList.toggle('bad',bad);}
@@ -30,37 +31,34 @@ const stateOf=s=>!s?['Chưa nộp','']:!s.returned_at?[s.version===1?'Đã nộp
 const tag=s=>{const [t,c]=stateOf(s);return '<span class="w-tag '+c+'">'+t+'</span>';};
 const validCode=c=>/^[0-9a-f]{32}$/.test(c);
 const validImage=s=>typeof s==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(s);
-function updateTeacherNav(){$('go-teacher').hidden=!teacher;$('teacher-login').textContent=teacher?'Đăng xuất giáo viên':'Giáo viên';}
+function updateTeacherNav(){$('go-teacher').hidden=!teacher;$('go-classes').hidden=!teacher;$('teacher-login').textContent=teacher?'Đăng xuất giáo viên':'Giáo viên';}
 async function detectTeacher(){teacher=false;const auth=must(await db.auth.getSession()).session;if(auth){const a=must(await db.from('ev_admins').select('user_id').eq('user_id',auth.user.id).maybeSingle());teacher=!!a;}updateTeacherNav();}
 function loginStudent(){
- show(header('Writing','Làm bài, xem nhận xét và nộp bản viết lại.')+
- '<div class="w-panel w-auth"><h2>Bắt đầu học</h2><form id="student-register" class="w-form"><label>Họ và tên<input name="name" required minlength="2" maxlength="100" autocomplete="name" placeholder="Nhập đầy đủ họ và tên"></label><button class="primary" type="submit">Tạo hồ sơ và chọn bài</button></form><p class="w-note">Chỉ tạo hồ sơ lần đầu. Mỗi hồ sơ có mã cá nhân riêng để xem lại bài viết.</p><hr><h2>Đã từng nộp bài?</h2><form id="student-recover" class="w-form"><label>Mã cá nhân<input name="code" required autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Dán mã đã lưu"></label><button type="submit">Mở hồ sơ cũ</button></form></div>');
- form('student-register',async f=>{
-  const name=clean(f.get('name'));if(name.length<2)throw Error('Nhập đầy đủ họ và tên.');
-  const code=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
-  const p=await rpc('bw_writing_register',{p_name:name,p_code:code});identity={id:p.id,name:p.name,code};put(identityKey,identity);await studentDashboard();note('Hãy lưu mã cá nhân bên dưới trước khi đổi máy hoặc xóa dữ liệu trình duyệt.');
- });
- form('student-recover',async f=>{
-  const code=clean(f.get('code')).toLowerCase();if(!validCode(code))throw Error('Mã cá nhân phải gồm 32 ký tự.');
-  const p=await rpc('bw_writing_home',{p_code:code});identity={id:p.id,name:p.name,code};put(identityKey,identity);studentHome=p;renderStudent();
- });
+ B.login(db,app,async p=>{identity=p;classProfile=p;await studentDashboard();},x=>note(x,true),identity);
 }
 async function studentDashboard(){
+ identity=B.get();
  if(!identity||!validCode(identity.code)){loginStudent();return;}
- const p=await rpc('bw_writing_home',{p_code:identity.code});identity={id:p.id,name:p.name,code:identity.code};put(identityKey,identity);studentHome=p;renderStudent();
+ classProfile=await B.profile(db,identity);
+ identity={...classProfile,code:identity.code};B.save(identity);
+ const p=await rpc('bw_writing_home',{p_code:identity.code});studentHome=p;
+ if(!classProfile.active&&!p.submissions?.length){loginStudent();return;}
+ renderStudent();
 }
 function myVersions(a){return (studentHome?.submissions||[]).filter(x=>x.assignment_id===a).sort((a,b)=>b.version-a.version);}
 function renderStudent(){
  const list=studentHome?.assignments||[];
- show(header('Writing','Xin chào, '+identity.name,button('refresh-student','Làm mới')+button('switch-student','Đổi học sinh'))+
+ show(header('Writing','Xin chào, '+identity.name+(classProfile?.class_name?' · '+classProfile.class_name:' · Hồ sơ cũ'),button('refresh-student','Làm mới')+button('switch-student','Đổi học sinh'))+
+ (!classProfile?.active?'<div class="w-panel" style="margin-bottom:16px"><p>Hồ sơ chưa thuộc lớp đang hoạt động. Bài cũ vẫn xem được.</p>'+button('link-class','Chọn lớp',true)+'</div>':'')+
  '<details class="w-panel" style="margin-bottom:18px"><summary style="cursor:pointer;font-weight:700">Mã cá nhân của em · lưu để xem bài trên máy khác</summary><p class="w-note">Không chia sẻ mã này. Ai có mã đều có thể mở hồ sơ của em.</p><p class="w-code" id="private-code">'+esc(identity.code)+'</p>'+button('copy-code','Sao chép mã')+'</details>'+
  '<h2 style="margin-bottom:12px">Bài được giao</h2><div class="w-list">'+(list.map(a=>{
    const v=myVersions(a.id),latest=v[0],next=latest?latest.version+1:1,can=!latest&&a.published||latest?.returned_at&&latest.rewrite_required;
    const saved=can&&get(draftKey(a.id,next));
    return '<div class="w-item"><div><h3>'+esc(a.title)+'</h3><p>'+taskLabel(a)+' · '+(a.published?'Đang mở':'Đã ẩn')+(latest?' · Lần '+latest.version:'')+'</p>'+tag(latest)+(saved?' <span class="w-tag">Có bản nháp</span>':'')+'</div><div class="w-actions">'+(latest?'<button type="button" data-review="'+esc(a.id)+'">Xem bài / nhận xét</button>':'')+(can?'<button class="primary" type="button" data-write="'+esc(a.id)+'">'+(latest?'Viết lại':saved?'Tiếp tục làm':'Làm bài')+'</button>':'')+'</div></div>';
  }).join('')||'<div class="w-panel w-muted">Chưa có đề Writing được mở.</div>')+'</div>');
+ bind('link-class',loginStudent);
  bind('refresh-student',()=>run(studentDashboard));
- bind('switch-student',()=>{if(confirm('Đổi học sinh? Hãy lưu mã cá nhân trước. Bản nháp và bài đã nộp vẫn được giữ.')){remove(identityKey);identity=null;studentHome=null;loginStudent();}});
+ bind('switch-student',()=>{if(confirm('Đổi học sinh? Hãy lưu mã cá nhân trước. Bản nháp và bài đã nộp vẫn được giữ.')){B.clear();identity=null;classProfile=null;studentHome=null;loginStudent();}});
  bind('copy-code',()=>run(async()=>{if(navigator.clipboard){await navigator.clipboard.writeText(identity.code);note('Đã sao chép mã cá nhân.');}else note('Hãy chọn và sao chép mã trong khung phía trên.');}));
  app.querySelectorAll('[data-write]').forEach(b=>b.onclick=()=>run(()=>openWrite(b.dataset.write)));
  app.querySelectorAll('[data-review]').forEach(b=>b.onclick=()=>run(()=>openReview(b.dataset.review)));
@@ -141,8 +139,9 @@ async function allRows(build){let out=[];for(let i=0;;i+=200){const page=must(aw
 async function teacherDashboard(){
  if(!teacher){teacherLogin();return;}
  const list=must(await db.from('bw_writing_assignments').select('id,title,task,published,created_at').order('created_at',{ascending:false}));
- show(header('Chấm Writing','Giao đề, theo dõi bài nộp và chấm bài.',button('new-assignment','+ Tạo đề Writing',true)+button('refresh-teacher','Làm mới'))+
+ show(header('Chấm Writing','Giao đề, theo dõi bài nộp và chấm bài.',button('new-assignment','+ Tạo đề Writing',true)+button('assign-classes','Giao bài theo lớp')+button('refresh-teacher','Làm mới'))+
  '<div class="w-list">'+(list.map(a=>'<div class="w-item"><div><h3>'+esc(a.title)+'</h3><p>'+taskLabel(a)+' · '+esc(date(a.created_at))+'</p><span class="w-tag '+(a.published?'done':'')+'">'+(a.published?'Đang mở':'Bản nháp / đã ẩn')+'</span></div><div class="w-actions"><button type="button" data-toggle="'+a.id+'">'+(a.published?'Ẩn đề':'Mở đề')+'</button><button type="button" class="primary" data-assignment="'+a.id+'">Xem bài nộp</button></div></div>').join('')||'<div class="w-panel w-muted">Chưa có đề Writing. Bấm Tạo đề Writing để bắt đầu.</div>')+'</div>');
+ bind('assign-classes',()=>{location.href='classes.html';});
  bind('refresh-teacher',()=>run(teacherDashboard));bind('new-assignment',createAssignment);
  app.querySelectorAll('[data-assignment]').forEach(b=>b.onclick=()=>run(()=>teacherAssignment(b.dataset.assignment)));
  app.querySelectorAll('[data-toggle]').forEach(b=>b.onclick=()=>run(async()=>{const a=list.find(x=>x.id===b.dataset.toggle);must(await db.from('bw_writing_assignments').update({published:!a.published}).eq('id',a.id));await teacherDashboard();}));
@@ -165,17 +164,24 @@ function createAssignment(){
 async function teacherAssignment(id){
  if(!teacher)throw Error('Cần đăng nhập giáo viên.');
  const a=must(await db.from('bw_writing_assignments').select('*').eq('id',id).single());
- const rows=await allRows(()=>db.from('bw_writing_submissions').select('id,student_id,student_name,version,submitted_at,returned_at,overall,rewrite_required').eq('assignment_id',id).order('submitted_at',{ascending:false}).order('id'));
+ const classes=must(await db.from('bw_classes').select('id,name').order('name'));
+ const assigned=must(await db.from('bw_class_writing').select('class_id').eq('assignment_id',id));
+ const rows=await allRows(()=>{let q=db.from('bw_writing_submissions').select('id,student_id,student_name,version,submitted_at,returned_at,overall,rewrite_required,class_id,roster_id').eq('assignment_id',id);if(writingClass==='legacy')q=q.is('class_id',null);else if(writingClass)q=q.eq('class_id',writingClass);return q.order('submitted_at',{ascending:false}).order('id');});
+ const roster=writingClass&&writingClass!=='legacy'&&assigned.some(x=>x.class_id===writingClass)?must(await db.from('bw_class_roster').select('id,name').eq('class_id',writingClass).eq('active',true).order('name')):[];
+ const submitted=new Set(rows.map(x=>x.roster_id));const missing=roster.filter(r=>!submitted.has(r.id));
  const groups=new Map();for(const r of rows){if(!groups.has(r.student_id))groups.set(r.student_id,[]);groups.get(r.student_id).push(r);}
  const students=[...groups.values()].map(v=>v.sort((a,b)=>b.version-a.version)).sort((a,b)=>a[0].student_name.localeCompare(b[0].student_name,'vi'));
  activeAssignment=id;
  const count=students.length,waiting=students.filter(v=>!v[0].returned_at).length,done=students.filter(v=>v[0].returned_at&&!v[0].rewrite_required).length;
  show(header(a.title,taskLabel(a)+' · Danh sách học sinh đã nộp',button('back-teacher','← Danh sách đề')+button('refresh-assignment','Làm mới'))+
+ '<div class="w-panel" style="margin-bottom:14px"><label>Lọc lớp <select id="writing-class-filter"><option value="">Tất cả lớp</option><option value="legacy" '+(writingClass==='legacy'?'selected':'')+'>Dữ liệu cũ chưa phân lớp</option>'+classes.map(c=>'<option value="'+c.id+'" '+(writingClass===c.id?'selected':'')+'>'+esc(c.name)+'</option>').join('')+'</select></label></div>'+
  '<div class="w-counts"><div><strong>'+count+'</strong><small>Đã nộp</small></div><div><strong>'+waiting+'</strong><small>Chờ chấm</small></div><div><strong>'+done+'</strong><small>Hoàn thành</small></div></div>'+
  '<details class="w-panel" style="margin-bottom:18px"><summary style="cursor:pointer;font-weight:700">Xem đề bài</summary>'+promptHTML(a)+'</details>'+
- '<div class="tablewrap"><table><thead><tr><th>Học sinh</th><th>Lần nộp</th><th>Giờ nộp</th><th>Overall</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>'+
- students.map(v=>{const x=v[0];return '<tr><td>'+esc(x.student_name)+' <small>('+esc(x.student_id.slice(0,6))+')</small></td><td>'+x.version+'</td><td>'+esc(date(x.submitted_at))+'</td><td>'+band(x.overall)+'</td><td>'+tag(x)+'</td><td><button type="button" data-grade="'+x.id+'">'+(x.returned_at?'Xem nhận xét':'Chấm bài')+'</button>'+(v.length>1?' <button type="button" data-history="'+x.student_id+'">Lịch sử</button>':'')+'</td></tr>';}).join('')+
- (count?'':'<tr><td colspan="6">Chưa có học sinh nộp bài.</td></tr>')+'</tbody></table></div><p class="w-note">Đã nộp tính theo hồ sơ học sinh, không theo số lần nộp. Không có danh sách sĩ số cố định nên chưa thể liệt kê các em chưa từng nộp. Cần viết lại: '+(count-waiting-done)+'.</p><div id="history-list" class="w-section"></div>');
+ '<div class="tablewrap"><table><thead><tr><th>Học sinh</th><th>Lớp</th><th>Lần nộp</th><th>Giờ nộp</th><th>Overall</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>'+
+ students.map(v=>{const x=v[0];return '<tr><td>'+esc(x.student_name)+' <small>('+esc(x.student_id.slice(0,6))+')</small></td><td>'+esc(classes.find(c=>c.id===x.class_id)?.name||'Dữ liệu cũ')+'</td><td>'+x.version+'</td><td>'+esc(date(x.submitted_at))+'</td><td>'+band(x.overall)+'</td><td>'+tag(x)+'</td><td><button type="button" data-grade="'+x.id+'">'+(x.returned_at?'Xem nhận xét':'Chấm bài')+'</button>'+(v.length>1?' <button type="button" data-history="'+x.student_id+'">Lịch sử</button>':'')+'</td></tr>';}).join('')+
+ missing.map(r=>'<tr><td>'+esc(r.name)+'</td><td>'+esc(classes.find(c=>c.id===writingClass)?.name||'')+'</td><td>—</td><td>—</td><td>—</td><td><span class="w-tag">Chưa nộp</span></td><td>—</td></tr>').join('')+
+ (count||missing.length?'':'<tr><td colspan="7">Chưa có học sinh nộp bài.</td></tr>')+'</tbody></table></div><p class="w-note">Đã nộp tính theo hồ sơ học sinh, không theo số lần nộp. Chọn lớp đã được giao đề để xem cả học sinh chưa nộp. Chưa nộp (danh sách đang chọn): '+missing.length+'. Cần viết lại: '+(count-waiting-done)+'.</p><div id="history-list" class="w-section"></div>');
+ $('writing-class-filter').onchange=()=>{writingClass=$('writing-class-filter').value;run(()=>teacherAssignment(id));};
  bind('back-teacher',()=>run(teacherDashboard));bind('refresh-assignment',()=>run(()=>teacherAssignment(id)));
  app.querySelectorAll('[data-grade]').forEach(b=>b.onclick=()=>run(()=>teacherGrade(b.dataset.grade,a)));
  app.querySelectorAll('[data-history]').forEach(b=>b.onclick=()=>{const v=groups.get(b.dataset.history);$('history-list').innerHTML='<div class="w-panel"><h2>'+esc(v[0].student_name)+' · Lịch sử nộp</h2><div class="w-history">'+v.map(x=>'<button type="button" data-history-grade="'+x.id+'">Lần '+x.version+' · '+esc(date(x.submitted_at))+' · '+band(x.overall)+'</button>').join('')+'</div></div>';app.querySelectorAll('[data-history-grade]').forEach(c=>c.onclick=()=>run(()=>teacherGrade(c.dataset.historyGrade,a)));});
@@ -209,6 +215,7 @@ async function teacherGrade(id,a){
  form('grade-form',async()=>{saveGrade();if(['ta','cc','lr','gra'].some(k=>draft[k]===''))throw Error('Nhập đủ 4 tiêu chí.');if(!confirm('Trả bài và điểm cho học sinh? '+(draft.rewrite?'Học sinh sẽ phải viết lại.':'Bài sẽ được đánh dấu hoàn thành.')))return;const b=$('return-button');b.disabled=true;try{await rpc('bw_writing_return',{p_submission:id,p_ta:Number(draft.ta),p_cc:Number(draft.cc),p_lr:Number(draft.lr),p_gra:Number(draft.gra),p_feedback:draft.feedback,p_annotations:draft.annotations,p_rewrite:draft.rewrite});remove(gradeKey(id));await teacherAssignment(a.id);note('Đã trả bài cho học sinh.');}finally{b.disabled=false;}});
 }
 $('go-vocab').onclick=()=>{location.href='./';};
+$('go-classes').onclick=()=>{location.href='classes.html';};
 $('go-writing').onclick=()=>run(studentDashboard);
 $('go-teacher').onclick=()=>run(teacherDashboard);
 $('teacher-login').onclick=teacherLogin;
