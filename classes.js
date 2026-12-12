@@ -36,9 +36,34 @@ async function openClass(id){
  db.from('bw_class_writing').select('assignment_id').eq('class_id',id).then(must)]);
  const assignedV=new Set(vd.map(x=>x.deck_id)),assignedW=new Set(wd.map(x=>x.assignment_id)),claimedSet=new Set(claimed);
  const assignments=(items,assigned,type)=>items.map(x=>'<label class="w-inline" style="padding:7px 0"><input type="checkbox" data-assignment="'+x.id+'" data-kind="'+type+'" '+(assigned.has(x.id)?'checked':'')+'> '+esc(x.name||x.title)+(x.published?'':' (chưa mở)')+'</label>').join('')||'<p class="w-note">Chưa có bài.</p>';
- app.innerHTML=head(c.name,roster.filter(x=>x.active).length+' học sinh đang hoạt động',btn('back','← Danh sách lớp')+btn('toggle',c.active?'Ẩn lớp':'Mở lớp'))+
+ app.innerHTML=head(c.name,roster.filter(x=>x.active).length+' học sinh đang hoạt động',btn('back','← Danh sách lớp')+btn('rename-class','Đổi tên lớp')+btn('toggle',c.active?'Ẩn lớp':'Mở lớp'))+
  '<div class="w-layout"><div class="w-panel"><h2>Danh sách học sinh</h2><form id="roster-add" class="w-form"><label>Thêm hàng loạt (mỗi dòng một họ tên)<textarea name="names" required placeholder="Nguyễn Văn An&#10;Trần Minh Anh"></textarea></label><button class="primary">Thêm học sinh</button></form><p class="w-note">Tên trùng trong cùng lớp cần thêm ký hiệu phân biệt. Học sinh nhập đúng tên này. Không cần mã PIN.</p><div class="tablewrap"><table><thead><tr><th>Họ tên</th><th>Hồ sơ</th><th>Thao tác</th></tr></thead><tbody>'+roster.map(r=>'<tr><td>'+esc(r.name)+(r.archived_at?' (đã xóa tạm)':r.active?'':' (đã ẩn)')+'</td><td>'+(claimedSet.has(r.id)?'Đã mở':'Chưa mở')+'</td><td>'+(r.archived_at?'':'<button data-roster="'+r.id+'">'+(r.active?'Ẩn':'Mở')+'</button>'+(claimedSet.has(r.id)?' <button data-reset="'+r.id+'">Cấp lại mã</button>':''))+' <button type="button" style="color:#b42345;border-color:#f0ccd5" data-remove-student="'+r.id+'">Xóa</button></td></tr>').join('')+'</tbody></table></div>'+'</div>'+
  '<div class="w-panel"><h2>Giao bài cho lớp</h2><p class="w-note">Tích vào bài cần giao; thay đổi lưu ngay. Bộ từ/đề phải được mở ở trang quản lý tương ứng. Có thể giao cùng một bài cho nhiều lớp.</p><h3>Vocabulary</h3>'+assignments(decks,assignedV,'vocab')+'<h3 class="w-section">Writing</h3>'+assignments(writing,assignedW,'writing')+'</div></div>';
+ bind('rename-class',()=>{
+ if(busy)return;
+ const dialog=document.createElement('dialog');
+ dialog.style.cssText='width:min(92vw,440px);max-width:440px;border:1px solid #e2e7ef;border-radius:18px;padding:22px;background:white;color:#26314b;box-shadow:0 18px 60px #19385833';
+ dialog.innerHTML='<h2>Đổi tên lớp</h2><form class="w-form"><label>Tên lớp mới<input name="name" required maxlength="100" autocomplete="off"></label><p class="w-note">Danh sách học sinh, kết quả và bài tập đã giao vẫn được giữ nguyên.</p><p class="w-note" role="alert" style="color:#a8354e"></p><div class="w-actions"><button type="submit" class="primary">Lưu tên mới</button><button type="button" data-cancel>Hủy</button></div></form>';
+ document.body.appendChild(dialog);
+ const f=dialog.querySelector('form'),input=f.elements.name,save=f.querySelector('[type=submit]'),cancel=f.querySelector('[data-cancel]'),error=f.querySelector('[role=alert]');
+ input.value=c.name;
+ cancel.onclick=()=>{if(!busy)dialog.close()};
+ dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault()});
+ dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+ f.onsubmit=async e=>{
+ e.preventDefault();if(busy)return;
+ const name=clean(input.value);if(!name||name.length>100){error.textContent='Tên lớp phải có từ 1 đến 100 ký tự.';return;}
+ if(name===c.name){dialog.close();return;}
+ busy=true;save.disabled=true;cancel.disabled=true;error.textContent='';
+ try{
+ must(await db.from('bw_classes').update({name}).eq('id',id).select('id').single());
+ dialog.close();
+ try{await openClass(id);note('Đã đổi tên lớp thành '+name+'.')}catch(e){note('Đã lưu tên mới. Tải lại trang để cập nhật giao diện.',true);}
+ }catch(e){error.textContent=e.code==='23505'?'Tên lớp này đã tồn tại. Chọn tên khác.':(e.message||String(e));}
+ finally{busy=false;save.disabled=false;cancel.disabled=false;}
+ };
+ dialog.showModal();input.focus();input.select();
+ });
  bind('back',()=>run(home));bind('toggle',()=>{if(confirm(c.active?'Ẩn lớp? Học sinh không nhận bài mới.':'Mở lại lớp?'))run(async()=>{must(await db.from('bw_classes').update({active:!c.active}).eq('id',id));await openClass(id)})});
  form('roster-add',async f=>{const names=String(f.get('names')).split(/\r?\n/).map(clean).filter(Boolean);if(names.length>500||names.some(n=>n.length<2||n.length>100))throw Error('Tối đa 500 tên, mỗi tên 2–100 ký tự.');const seen=new Set(roster.map(r=>r.name.toLowerCase())),rows=[];for(const name of names){const k=name.toLowerCase();if(!seen.has(k)){rows.push({class_id:id,name});seen.add(k)}}if(!rows.length)throw Error('Không có tên mới.');must(await db.from('bw_class_roster').insert(rows));await openClass(id);note('Đã thêm '+rows.length+' học sinh.')});
  app.querySelectorAll('[data-roster]').forEach(b=>b.onclick=()=>run(async()=>{const r=roster.find(x=>x.id===b.dataset.roster);must(await db.from('bw_class_roster').update({active:!r.active}).eq('id',r.id));await openClass(id)}));
