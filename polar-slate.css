@@ -172,101 +172,33 @@ dialog::backdrop{background:#17384d65;backdrop-filter:none}
 }
 
 
-/* POLAR SLATE v2 — illustrated home, inspired by the approved concept sketch.
-   Typography remains in the original page stylesheet. */
-body:has(.polar-home),body:has(#bw-claim-form){
+/* POLAR SLATE v3 — one ice slab, original simple study layout. */
+body:has(.polar-single),body:has(#bw-claim-form){
  background:#dce9f6 url("polar-scene.svg") center bottom / cover fixed no-repeat;
 }
-body:has(.polar-home) main{max-width:none;padding-top:32px;padding-bottom:0}
-body:has(.polar-home) .sidebar{border-right:0;box-shadow:9px 0 0 #c2d5e480,14px 0 14px #35516c14}
-.polar-home{max-width:1340px;margin:0 auto;position:relative}
-.polar-welcome{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;margin:0 0 30px}
-.polar-welcome>div:first-child{min-width:0}
-.polar-eyebrow{color:#456b8b;font-size:11px;letter-spacing:1.5px;margin-bottom:8px}
-.polar-welcome h1{font-size:clamp(25px,3.2vw,45px);line-height:1.16;color:#173751;letter-spacing:0;overflow-wrap:anywhere}
-.polar-welcome h1 span{display:block;font-size:1.23em;line-height:1.13}
-.polar-tagline{margin-top:13px;color:#284761;font-size:clamp(14px,1.6vw,21px);line-height:1.4}
-.polar-tagline::after{display:block;content:"";width:120px;height:4px;background:#80a8d0;margin-top:9px;border-radius:50%;transform:rotate(-2deg)}
-.polar-profile{display:flex;align-items:center;gap:8px;flex-wrap:wrap;max-width:36%;border:1px solid #f3f8ff;background:#f8fbffd9;border-radius:22px;padding:9px 13px;color:#203e5b;box-shadow:0 3px 0 #8eb0d05e;font-size:13px}
-.polar-profile-icon{display:grid;place-items:center;width:23px;height:23px;flex:none}
-.polar-profile-icon svg{width:20px;height:20px}
-.polar-profile>span:nth-child(2){overflow-wrap:anywhere;min-width:0}
-.polar-profile button{padding:4px 8px;font-size:12px;background:transparent;border:1px solid #aac4da}
-.polar-grid{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(0,1fr) minmax(0,1fr);grid-template-areas:"vocab writing writing" "vocab quiz progress";gap:20px;align-items:stretch}
-.polar-vocab{grid-area:vocab}
-.polar-writing{grid-area:writing}
-.polar-quiz{grid-area:quiz}
-.polar-progress{grid-area:progress}
-.polar-tile{
- position:relative;isolation:isolate;min-width:0;overflow:hidden;
- display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:10px;
- padding:22px 24px;color:#173b59;
- background:linear-gradient(145deg,#f9fdff 1%,#eaf4ff 25%,#d6e6fa 76%,#e8f5ff);
- border:2px solid #f5fbff;border-radius:29px 39px 26px 35px;
- box-shadow:inset 0 4px 0 #ffffffd9,inset 6px 0 0 #ffffffa6,inset -6px -7px 0 #94b9d24f,0 6px 0 #8eafcd,0 11px 17px #436a8f20;
+.polar-single{
+ position:relative;isolation:isolate;display:grid;gap:22px;
+ max-width:650px;min-height:305px;padding:43px 49px 48px;
+ margin:0 0 30px;color:#183b59;
+ background:transparent;border:0;
 }
-.polar-tile::before,.polar-tile::after{position:absolute;content:"";pointer-events:none;z-index:-1}
-.polar-tile::before{inset:0;background:linear-gradient(155deg,#fff 5%,#e4f1ff 40%,#8eb9df 100%);clip-path:polygon(0 0,25% 0,7% 9%,3% 44%,0 72%,0 100%,100% 100%,100% 77%,92% 91%,66% 97%,25% 94%,5% 81%,0 0);opacity:.62}
-.polar-tile::after{right:0;top:0;width:75px;height:65px;background:#fff;clip-path:polygon(0 0,100% 0,100% 100%,74% 44%,42% 28%);opacity:.57}
-.polar-tile h2{color:#163b5b;font-size:clamp(20px,2.1vw,34px);line-height:1.13;letter-spacing:0;overflow-wrap:anywhere}
-.polar-tile p{color:#36546e;font-size:15px;line-height:1.5;margin:5px 0;overflow-wrap:anywhere}
-.polar-tile small{color:#486b85}
-.polar-tile-heading{display:flex;align-items:center;gap:14px;width:100%;min-width:0}
-.polar-tile-heading>div:last-child{min-width:0}
-.polar-illustration{width:69px;height:69px;flex:none;filter:drop-shadow(0 5px 3px #29496b16)}
-.polar-illustration svg{display:block;width:100%;height:100%}
-.polar-books{width:clamp(76px,10vw,134px);height:auto}
-.polar-vocab{gap:22px;min-height:350px;padding:27px 25px}
-.polar-vocab h2{font-size:clamp(26px,3.1vw,45px)}
-.polar-study-form{width:100%;gap:12px}
-.polar-study-form .label{color:#294962}
-.polar-study-form select{background:#ffffffd9;max-width:100%}
-.polar-study-form .row{gap:10px}
-.polar-study-form .primary{border-radius:28px;padding:12px 19px}
-.polar-writing{min-height:164px}
-.polar-writing .polar-illustration{width:82px;height:82px}
-.polar-tile-link{display:inline-block;text-decoration:none;color:#1e5279;background:#f7fbffb5;border:1px solid #a8c4da;border-radius:11px 15px 10px 12px;padding:8px 12px;transition:background .15s}
-.polar-tile-link:hover{background:white}
-.polar-quiz,.polar-progress{justify-content:flex-start;gap:7px;padding:17px 20px;min-height:205px}
-.polar-quiz .polar-illustration,.polar-progress .polar-illustration{width:60px;height:60px;align-self:center}
-.polar-quiz h2,.polar-progress h2{font-size:clamp(18px,1.8vw,27px)}
-.polar-small-action,.polar-progress button{padding:7px 10px;font-size:13px}
-.polar-progress .row{gap:6px}
-.polar-shore{position:relative;display:flex;align-items:flex-end;justify-content:space-between;gap:10px;min-height:125px;padding:0 0 8px;pointer-events:none}
-.polar-shore img{width:clamp(155px,20vw,290px);height:auto;position:relative;margin-left:-22px;margin-top:-8px;filter:drop-shadow(0 4px 5px #24466525)}
-.polar-shore span{color:#25445e;background:#f8fcffcc;padding:5px 12px;border-radius:20px;margin-bottom:18px;font-size:14px}
-body:has(#bw-claim-form) #app::after{content:"";display:block;width:240px;height:210px;margin:16px auto 0;background:url("polar-penguin.svg") center / contain no-repeat;pointer-events:none}
-@media(min-width:781px) and (max-width:1150px){
- .polar-grid{gap:14px;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr) minmax(0,1fr)}
- .polar-tile,.polar-vocab{padding:17px}
- .polar-tile-heading{gap:9px}
- .polar-books{width:75px}
- .polar-tile p{font-size:14px}
- .polar-profile{max-width:31%}
- .polar-writing .polar-illustration{width:61px;height:61px}
+.polar-single::before{
+ content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+ border:1px solid transparent;
+ border-image:url("polar-ice-frame.svg") 85 fill / 52px / 0 stretch;
+ filter:drop-shadow(0 7px 7px #345b7b28);
 }
-@media(min-width:781px) and (max-width:1000px){
- .polar-grid{grid-template-columns:1fr 1fr;grid-template-areas:"vocab vocab" "writing writing" "quiz progress"}
- .polar-vocab{min-height:0}
-}
+.polar-single-intro h2{font-size:clamp(27px,3vw,39px);color:#173a58;line-height:1.16}
+.polar-single-intro p{margin-top:8px;color:#36556e}
+.polar-study-form{gap:12px;min-width:0}
+.polar-study-form select{background:#fbfdffeb;max-width:100%;border-color:#91b5d2}
+.polar-study-form .primary{border-radius:28px;padding:12px 20px}
+.polar-saved{border-bottom:1px solid #91b5d28c;padding-bottom:17px;display:grid;gap:8px;overflow-wrap:anywhere}
+.polar-saved p{color:#36556e}
+body:has(#bw-claim-form) #app::after{content:none}
 @media(max-width:780px){
- body:has(.polar-home),body:has(#bw-claim-form){background-attachment:scroll;background-size:auto 100%;background-position:center top}
- body:has(.polar-home) main{padding-top:22px}
- body:has(.polar-home) .sidebar{box-shadow:0 3px 0 #9cb7d34d}
- .polar-welcome{flex-wrap:wrap;gap:11px;margin-bottom:20px}
- .polar-profile{max-width:100%;order:-1;width:auto}
- .polar-welcome h1{font-size:clamp(24px,6vw,34px)}
- .polar-grid{grid-template-columns:1fr 1fr;grid-template-areas:"vocab vocab" "writing writing" "quiz progress";gap:13px}
- .polar-tile,.polar-vocab{padding:17px;border-radius:20px 26px 18px 24px}
- .polar-vocab{min-height:0;gap:16px}
- .polar-writing{min-height:0}
- .polar-tile p{font-size:14px}
- .polar-quiz,.polar-progress{min-height:190px;padding:14px}
- .polar-shore img{margin-left:0}
- .polar-shore span{font-size:11px;margin-bottom:8px}
+ body:has(.polar-single),body:has(#bw-claim-form){background-attachment:scroll;background-size:auto 100%;background-position:center top}
+ .polar-single{max-width:100%;min-height:0;padding:32px 30px 35px;gap:17px}
+ .polar-single::before{border-image-width:35px}
 }
-@media(max-width:380px){
- .polar-grid{grid-template-columns:1fr;grid-template-areas:"vocab" "writing" "quiz" "progress"}
- .polar-quiz,.polar-progress{min-height:0}
-}
-@media(prefers-reduced-motion:reduce){.polar-tile-link{transition:none}}
+@media(max-width:380px){.polar-single{padding:29px 24px 30px}.polar-single::before{border-image-width:28px}.polar-study-form .primary{padding:10px 14px}}
