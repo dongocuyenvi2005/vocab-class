@@ -166,12 +166,12 @@ function renderHome(){
   if(!classProfile){studentClassLogin();return;}
   const published=state.decks.filter(d=>d.published),saved=readProgress();
   html(`<div class="head"><h1>Học từ</h1><small>${esc(classProfile.name)} · ${esc(classProfile.class_name)}</small>${button("change-class-profile","Đổi học sinh")}</div>
-  <details class="panel narrow" style="margin-bottom:18px"><summary>Mã khôi phục cá nhân (chỉ cần khi đổi máy)</summary><p><code>${esc(classProfile.code)}</code></p><small>Không chia sẻ mã cho người khác.</small></details>
+
   ${saved?`<div class="panel narrow" style="margin-bottom:18px"><strong>Lượt học đã lưu</strong><p>${esc(saved.learner)} · ${esc(deckOf(saved.deck)?.name||"Bộ từ")} · ${saved.screen==="cards"?`Đã xem ${saved.seen.length}/${saved.studyWords.length} thẻ`:saved.screen==="quiz"?`Đã trả lời ${saved.answers.filter(x=>x!==null).length}/15 câu`:"Chưa đạt"}</p><div class="row">${button("resume-study","Tiếp tục học",true)}${button("discard-study","Bỏ lượt đã lưu")}</div></div>`:""}
   ${published.length?`<div class="narrow stack"><form id="start-form" class="stack panel"><input type="hidden" name="name" value="${esc(classProfile.name)}">
   <label><span class="label">Bộ từ</span><select name="deck" id="study-deck" required><option value="" disabled ${deckOf(state.deck)?.published?'':'selected'}>Chọn bộ từ</option>${published.map(d=>`<option value="${esc(d.id)}" ${d.id===state.deck?'selected':''}>${esc(d.name)}</option>`).join('')}</select></label>
   <div class="row"><button type="submit" class="primary" name="mode" value="cards">Học Flashcard</button><button type="submit" name="mode" value="quiz">Kiểm tra ngay →</button></div><small>Đã thuộc từ? Có thể làm bài kiểm tra ngay.</small></form></div>`:'<p class="muted">Chưa có bộ từ nào được mở.</p>'}`);
-  bind('change-class-profile',()=>{if(confirm('Đổi học sinh? Lưu mã khôi phục trước.')){B.clear();classProfile=null;state.deck=null;state.learner='';state.decks=[];renderHome();}});
+  bind('change-class-profile',()=>{if(confirm('Đổi học sinh?')){B.clear();classProfile=null;state.deck=null;state.learner='';state.decks=[];renderHome();}});
   bind('resume-study',()=>{const p=readProgress();if(p)resumeProgress(p);else renderHome();});
   bind('discard-study',()=>{if(confirm('Bỏ tiến độ đã lưu trên thiết bị này? Điểm đã nộp vẫn được giữ.')){clearProgress();renderHome();}});
   if($('start-form'))$('start-form').onsubmit=e=>{
