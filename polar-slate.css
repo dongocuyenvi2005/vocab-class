@@ -1,0 +1,172 @@
+/* BANDWING — POLAR SLATE v1
+   Optional theme layer. Load AFTER existing CSS. No typography or application logic changes.
+   Scenic artwork: lightweight original SVG shapes; no external image requests. */
+:root{
+  --ink:#18354b;--muted:#526b7c;--line:#c4d9e5;--soft:#e5f0f6;
+  --accent:#2a668b;--accent-dark:#204b69;--accent-soft:#d9eaf5;
+  --teal:#187967;--red:#b83f57;
+  --polar-navy:#223e55;--polar-deep:#172f44;--polar-gold:#f6c45e;
+  --polar-frost:#f7fcff;--polar-ice:#dcecf6;
+  --shadow:0 10px 24px #284e6810;
+}
+html{color-scheme:light}
+body{
+  color:var(--ink);min-height:100vh;
+  background-color:#eef5f9;
+  background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%201440%20620%22%20preserveAspectRatio%3D%22xMidYMax%20slice%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22sky%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%23f4f9fc%22%20stop-opacity%3D%220%22%2F%3E%3Cstop%20offset%3D%22.62%22%20stop-color%3D%22%23d8e9f3%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23e8f3f8%22%2F%3E%3C%2FlinearGradient%3E%3ClinearGradient%20id%3D%22sea%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%23c3dfed%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23e6f3f7%22%2F%3E%3C%2FlinearGradient%3E%3ClinearGradient%20id%3D%22mount%22%20x2%3D%22.2%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%23c3d9e8%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2391b8d1%22%2F%3E%3C%2FlinearGradient%3E%3ClinearGradient%20id%3D%22sun%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%23ffe5bb%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23f9f7eb%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Cpath%20fill%3D%22url(%23sky)%22%20d%3D%22M0%200h1440v620H0z%22%2F%3E%3Ccircle%20cx%3D%221200%22%20cy%3D%22145%22%20r%3D%2266%22%20fill%3D%22url(%23sun)%22%20opacity%3D%22.85%22%2F%3E%3Cpath%20fill%3D%22%23edf5fa%22%20d%3D%22M0%20320%2090%20280%20205%20300%20370%20190%20425%20219%20525%20140%20620%20206%20690%20185%20820%20270%20943%20133%201000%20177%201088%2093%201170%20165%201250%20122%201440%20241v379H0z%22%2F%3E%3Cpath%20fill%3D%22url(%23mount)%22%20d%3D%22m0%20372%20110-56%2095%2011%20116-75%2085%2052%20120-101%2089%2064%2063-32%20102%2082%20163-153%2069%2077%2081-95%2086%2079%2071-56%20190%20138v313H0z%22%2F%3E%3Cpath%20fill%3D%22%23f6fbff%22%20d%3D%22m321%20252%2085%2052-43-9-32%2014-47-15-25%2014zm205-49%2089%2064-55-17-32%207-32-20-25%2015zm417-39%2069%2077-44-13-26-24-24%2030-32%202zm150-18%2086%2079-52-22-32%208-29-26-23%2029zm157%2023%20190%20138-87-34-41%204-51-48-39%209z%22%2F%3E%3Cpath%20fill%3D%22%23b7d1e3%22%20d%3D%22m943%20164%2032%20105-41%2070-53%2013%2036-103zm150-18%2020%2086-61%2092-63%2016%2041-59zm157%2023%2044%20117%2077%2051-115-23-30-77z%22%2F%3E%3Cpath%20fill%3D%22url(%23sea)%22%20d%3D%22M0%20388q200-16%20390%200t400%200%20650%200v232H0z%22%2F%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%23f8fcff%22%20stroke-linecap%3D%22round%22%20opacity%3D%22.8%22%3E%3Cpath%20d%3D%22M32%20431h212m90%200h96m575%208h290m-940%2049h370m188%2031h270M42%20555h290m430%2024h312%22%20stroke-width%3D%223%22%2F%3E%3Cpath%20d%3D%22M150%20450h110m450%2013h230m285%2040h145M440%20566h210%22%20stroke-width%3D%222%22%2F%3E%3C%2Fg%3E%3Cg%20fill%3D%22%23f6fcff%22%20stroke%3D%22%23b6d5e7%22%20stroke-width%3D%222%22%3E%3Cpath%20d%3D%22m56%20498%2070-17%2084%206%2019%2016-43%2010-110-4z%22%2F%3E%3Cpath%20d%3D%22m410%20428%2039-9%2058%207%209%209-67%208-44-8z%22%2F%3E%3Cpath%20d%3D%22m854%20485%2057-20%2077%208%2026%2019-54%2014-79-4z%22%2F%3E%3Cpath%20d%3D%22m1110%20551%2085-23%20110%2011%2034%2020-76%2014-128-6z%22%2F%3E%3Cpath%20d%3D%22m665%20589%2060-16%2061%207%2019%2012-58%2013-58-5z%22%2F%3E%3C%2Fg%3E%3Cpath%20fill%3D%22%236e879b%22%20d%3D%22m0%20537%2087-13%2072%2022%2058%2074H0z%22%2F%3E%3Cpath%20fill%3D%22%23f7fbfe%22%20d%3D%22m0%20529%2087-14%2072%2021%2021%2026-74-9-38-17L0%20550z%22%2F%3E%3C%2Fsvg%3E");
+  background-position:right bottom;background-size:cover;background-repeat:no-repeat;
+  background-attachment:fixed;
+}
+.sidebar{
+  background-color:var(--polar-navy);
+  background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20260%20960%22%20preserveAspectRatio%3D%22none%22%3E%3Cpath%20fill%3D%22%2329465d%22%20d%3D%22M0%200h260v960H0z%22%2F%3E%3Cpath%20fill%3D%22%2334556e%22%20d%3D%22M0%2066%20112%2018%20260%2078v194L155%20228%2037%20279%200%20252zM0%20578l87-56%20173%2038v205l-132%2066L0%20752z%22%2F%3E%3Cpath%20fill%3D%22%231d384e%22%20d%3D%22m0%20284%20112-62%20148%2060v152l-101%2067L0%20434zm0%20484%20132%2066%20128-64v190H0z%22%2F%3E%3Cpath%20fill%3D%22none%22%20stroke%3D%22%23a2b9ca%22%20stroke-width%3D%221.5%22%20opacity%3D%22.22%22%20d%3D%22m23%200%2033%20112-40%2047%2064%2058m178%2063-99%2064%2020%2091-42%2057m-137%2038%2091-25%2035%2061%2095%2023%2039%2084M18%20785l72%2032-19%2075%2044%2068%22%2F%3E%3Cpath%20fill%3D%22%23f1f9fd%22%20d%3D%22M0%200h260v27l-33-10-35%2014-44-9-34%2016-37-10-38%2013L0%2024z%22%2F%3E%3Cpath%20fill%3D%22%23c8dfe9%22%20d%3D%22m0%2023%2039%2018%2038-13%2037%2010%2034-16%2044%209%2035-14%2033%2010v7l-34-9-34%2012-44-8-35%2016-37-10-38%2012L0%2030z%22%2F%3E%3C%2Fsvg%3E");
+  background-size:100% 100%;background-position:center;
+  border-right:1px solid #526e83;box-shadow:6px 0 22px #17364c15;
+  backdrop-filter:none;padding-top:48px;
+}
+.brand.bandwing-brand{
+  background:#f6fbfd;border:1px solid #d2e5ef;
+  padding:10px 7px;border-radius:14px 19px 12px 17px;
+  box-shadow:0 3px 0 #102b3b35;gap:8px;
+}
+.bandwing-name{color:#193858}
+.bandwing-ielts{color:#a96b08}
+.bandwing-slogan{color:#536279}
+.nav button,.sidebottom button{
+  background:transparent;border:1px solid transparent;color:#eef7fc;
+  border-radius:13px 17px 12px 16px;box-shadow:none;
+}
+.nav button.active{
+  color:#173a55;background:linear-gradient(145deg,#f8fdff,#c9e3f5);
+  border:1px solid #e8f7ff;box-shadow:inset 0 1px 0 #fff,0 3px 0 #122b3b75;
+}
+.nav button:hover:not(:disabled),.sidebottom button:hover:not(:disabled){
+  background:#44647c;border-color:#6f8b9e;color:#fff;box-shadow:none;
+}
+.nav button.active:hover:not(:disabled){background:#d6ebf9;color:#173a55}
+.sidebottom{border-top-color:#70899c55}
+main{min-height:100vh}
+.head,.w-head{gap:16px}
+.head h1,.w-head h1{color:#173a55}
+.head small,.w-head p,.w-item p,.w-note,.w-meta,.w-muted,.w-counts small{color:var(--muted)}
+.head h1::after,.w-head h1::after{
+ content:"";display:block;height:3px;width:52px;border-radius:50%;
+ background:#dfaf50;margin-top:5px;transform:rotate(-2deg);
+}
+/* Ice slabs: readable surfaces, soft facets and a lower edge like layered ice. */
+.panel,.w-panel,.w-item,.deckbtn,.wordlist,.tablewrap,.metric,.metric:last-child,.w-counts div,details{
+ background-color:#f9fdff;
+ background-image:linear-gradient(151deg,#fff 0%,#f4faff 60%,#e6f1f8 100%);
+ border:1px solid #c1d9e7;
+ border-radius:19px 25px 16px 22px;
+ box-shadow:inset 0 2px 0 #ffffff,0 3px 0 #b8d2e3,0 10px 23px #244f6e0d;
+}
+.panel,.w-panel{padding:clamp(17px,2.2vw,26px)}
+.narrow .panel{border-top:4px solid #a1c9e1}
+.w-panel .tablewrap,.w-panel details{box-shadow:none}
+.w-item{border-radius:17px 22px 15px 21px}
+.w-item h3,.wordtext strong{color:var(--ink)}
+.w-list{gap:15px}
+.word,.reviewrow,th,td{border-color:#d9e7ee}
+.word:hover,tbody tr:hover{background:#eaf4fa}
+th{background:#e1edf5;color:#39566d}
+.w-form input[type=checkbox],input[type=checkbox]{accent-color:#2a668b}
+input,select,textarea{
+ background:#fbfdff;color:var(--ink);border-color:#bacfdd;border-radius:10px 13px 10px 12px;
+}
+input::placeholder,textarea::placeholder{color:#728899}
+input:focus,select:focus,textarea:focus{
+ border-color:#538eaf;box-shadow:0 0 0 3px #a3cce34d;
+}
+button,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{
+ outline-color:#36789f;
+}
+button{
+ color:var(--ink);border-color:#bacfdd;background:#f9fdff;
+ border-radius:11px 15px 10px 14px;
+}
+button:hover:not(:disabled){background:#e4f1f9;border-color:#94b9d0;color:#183e5c;box-shadow:0 3px 8px #244f6e10}
+button.primary{
+ background:linear-gradient(145deg,#ffdc8b,#f3bb50);color:#21374b;
+ border:1px solid #d8a146;box-shadow:0 3px 0 #c89a44,0 6px 13px #b7882520;
+}
+button.primary:hover:not(:disabled){
+ background:linear-gradient(145deg,#ffe2a0,#f7c45f);color:#18354b;
+ border-color:#c99a41;box-shadow:0 4px 0 #c89a44,0 7px 14px #b7882525;
+}
+button.primary:active:not(:disabled){transform:translateY(2px);box-shadow:0 1px 0 #c89a44}
+button:disabled{box-shadow:none}
+.deckbtn.active,.option.selected,.w-toolbar button.active,.w-nav-link.active{
+ background:#dbeef9;color:#204d6a;border-color:#85b0cd;box-shadow:inset 3px 0 #558eae;
+}
+.deckbtn:hover:not(:disabled),.option:hover:not(:disabled){background:#edf7fc}
+.iconbtn{color:#42677e}
+.iconbtn:hover:not(:disabled){color:#1a4f71}
+.progress{background:#cfe3ef;border:1px solid #bdd7e6}
+.progress>div{background:linear-gradient(90deg,#4b83a5,#79b8d2,#e2b557)}
+/* Faceted iceberg flashcards; keep the original flip/slide animations untouched. */
+.cardflip,.cardflip:hover:not(:disabled){
+ background:linear-gradient(145deg,#fff 2%,#edf8ff 35%,#d6e9f7 100%);
+ border:1px solid #a5c8df;border-radius:28px 38px 24px 33px;
+ color:#183c58;
+ box-shadow:inset 0 3px 0 #fff,inset 4px 0 0 #ffffff90,0 5px 0 #9ebfd6,0 15px 29px #315d7c23;
+}
+.cardflip::before,.cardflip::after{
+ border-radius:0;opacity:.8;background:none;
+}
+.cardflip::before{
+ width:170px;height:135px;top:0;right:0;
+ background:linear-gradient(130deg,#fff,#a6cfe6);
+ clip-path:polygon(15% 0,100% 0,100% 80%,68% 35%,44% 52%);
+}
+.cardflip::after{
+ width:180px;height:120px;bottom:0;left:0;
+ background:linear-gradient(140deg,#c2e2f2,#9cc6df);
+ clip-path:polygon(0 10%,34% 61%,67% 42%,100% 100%,0 100%);
+}
+.cardflip .ipa,.cardflip .hint{color:#496a7f}
+.cardflip .hint{background:#ffffffc9;border-color:#c9e0ef}
+.cardflip:focus-visible{outline-color:#36789f}
+.cardflip.card-back,.cardflip.card-back:hover:not(:disabled){
+ background:linear-gradient(145deg,#fff,#e8f5f3 65%,#cee6e3);
+ color:#24584f;border-color:#a7ccc7;
+ box-shadow:inset 0 3px 0 #fff,0 5px 0 #a5c9c5,0 15px 29px #315d7c20;
+}
+.cardflip.card-back::before,.cardflip.card-back::after{opacity:.35}
+.study>.panel:not(.resultbox){border-left-color:#91bcd6;background:linear-gradient(120deg,#fff,#edf7fc)}
+.option{background:#fbfdff;border-color:#c4dbe9}
+.option .letter{background:#dfeef7;color:#345c77}
+.option.selected .letter{background:#2a668b;color:#fff}
+.resultbox{background:linear-gradient(140deg,#fff,#e2f0f8)}
+.resultbox:has(.pill.pass){background:linear-gradient(140deg,#fff,#e5f5ee)}
+.metric:first-child{background:#e9f7f1;border-color:#bddfce}
+.metric:nth-child(2){background:#fff2f4;border-color:#efcfd7}
+/* Writing stays bright and distraction-free. Semantic marking colors are unchanged. */
+.w-editor,.w-original,.w-marked{background:#fff;border-color:#c0d6e3}
+.w-prompt{color:#243e51}
+.w-prompt-title,.w-link{color:#285d81}
+.w-grade-box{background:#dcecf7;color:#254f6c}
+.w-scoreboard div{background:#e6f1f7}
+.w-scoreboard strong{color:#234c68}
+.w-scoreboard div:last-child{background:#e0f1e8}
+.w-notice{background:#e0edf6;color:#244d68}
+.w-notice.bad,.error{background:#fff1f4;color:#a8354e;border-color:#edc9d1}
+.w-image-paste{background:#edf7fc;border-color:#9fc3d8;color:#285d81}
+.w-image-paste:focus,.w-image-paste.dragging{background:#dceefa;outline-color:#5088ac}
+.w-image-paste.has-image{background:#fff}
+dialog{border-color:#c7dce8;background:#f9fdff;color:var(--ink)}
+dialog::backdrop{background:#17384d65;backdrop-filter:none}
+@media(max-width:780px){
+ body{background-attachment:scroll;background-size:auto 55vh;background-position:center bottom}
+ .sidebar{padding:13px 13px 10px;background-size:100% auto;background-position:center top;box-shadow:0 3px 12px #17364c18;border-right:0}
+ .brand.bandwing-brand{padding:5px 6px;margin:0 auto 0 0;gap:5px;border-radius:10px}
+ .nav{padding:2px 0 5px}
+ .nav button,.sidebottom button{border-radius:9px 12px 8px 11px}
+ main{min-height:calc(100vh - 110px)}
+ .panel,.w-panel,.w-item{border-radius:15px 20px 14px 18px}
+ .cardflip,.cardflip:hover:not(:disabled){border-radius:22px 28px 18px 25px}
+ .cardflip::before,.cardflip::after{width:80px;height:65px}
+}
+@media(prefers-reduced-motion:reduce){
+ *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+}
