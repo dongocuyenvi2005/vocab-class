@@ -39,7 +39,7 @@ function loginStudent(){
 async function studentDashboard(){
  identity=B.get();
  if(!identity||!validCode(identity.code)){loginStudent();return;}
- try{classProfile=await B.profile(db,identity);}catch(e){if(/Không tìm thấy mã cá nhân|Mã cá nhân không hợp lệ/.test(errorText(e))){B.clear();identity=null;classProfile=null;loginStudent();note('Mã cũ không còn hiệu lực. Dán mã khôi phục mới vào khung bên dưới.',true);return;}throw e;}
+ try{classProfile=await B.profile(db,identity);}catch(e){if(/Không tìm thấy mã cá nhân|Mã cá nhân không hợp lệ/.test(errorText(e))){B.clear();identity=null;classProfile=null;loginStudent();note('Phiên đăng nhập đã hết hiệu lực. Chọn lớp và nhập lại họ tên.',true);return;}throw e;}
  identity={...classProfile,code:identity.code};B.save(identity);
  const p=await rpc('bw_writing_home',{p_code:identity.code});studentHome=p;
  if(!classProfile.active&&!p.submissions?.length){loginStudent();return;}
@@ -50,7 +50,7 @@ function renderStudent(){
  const list=studentHome?.assignments||[];
  show(header('Writing','Xin chào, '+identity.name+(classProfile?.class_name?' · '+classProfile.class_name:' · Hồ sơ cũ'),button('refresh-student','Làm mới')+button('switch-student','Đổi học sinh'))+
  (!classProfile?.active?'<div class="w-panel" style="margin-bottom:16px"><p>Hồ sơ chưa thuộc lớp đang hoạt động. Bài cũ vẫn xem được.</p>'+button('link-class','Chọn lớp',true)+'</div>':'')+
- '<details class="w-panel" style="margin-bottom:18px"><summary style="cursor:pointer;font-weight:700">Mã cá nhân của em · lưu để xem bài trên máy khác</summary><p class="w-note">Không chia sẻ mã này. Ai có mã đều có thể mở hồ sơ của em.</p><p class="w-code" id="private-code">'+esc(identity.code)+'</p>'+button('copy-code','Sao chép mã')+'</details>'+
+
  '<h2 style="margin-bottom:12px">Bài được giao</h2><div class="w-list">'+(list.map(a=>{
    const v=myVersions(a.id),latest=v[0],next=latest?latest.version+1:1,can=!latest&&a.published||latest?.returned_at&&latest.rewrite_required;
    const saved=can&&get(draftKey(a.id,next));
@@ -58,8 +58,8 @@ function renderStudent(){
  }).join('')||'<div class="w-panel w-muted">Chưa có đề Writing được mở.</div>')+'</div>');
  bind('link-class',loginStudent);
  bind('refresh-student',()=>run(studentDashboard));
- bind('switch-student',()=>{if(confirm('Đổi học sinh? Hãy lưu mã cá nhân trước. Bản nháp và bài đã nộp vẫn được giữ.')){B.clear();identity=null;classProfile=null;studentHome=null;loginStudent();}});
- bind('copy-code',()=>run(async()=>{if(navigator.clipboard){await navigator.clipboard.writeText(identity.code);note('Đã sao chép mã cá nhân.');}else note('Hãy chọn và sao chép mã trong khung phía trên.');}));
+ bind('switch-student',()=>{if(confirm('Đổi học sinh? Bản nháp và bài đã nộp vẫn được giữ.')){B.clear();identity=null;classProfile=null;studentHome=null;loginStudent();}});
+
  app.querySelectorAll('[data-write]').forEach(b=>b.onclick=()=>run(()=>openWrite(b.dataset.write)));
  app.querySelectorAll('[data-review]').forEach(b=>b.onclick=()=>run(()=>openReview(b.dataset.review)));
 }
@@ -247,6 +247,6 @@ $('go-teacher').onclick=()=>run(teacherDashboard);
 $('teacher-login').onclick=teacherLogin;
 (async()=>{
  try{if(!window.supabase||!cfg.url||!cfg.key)throw Error('Chưa cấu hình Supabase.');db=window.supabase.createClient(cfg.url,cfg.key,{auth:{storageKey:'vocab-class-auth-v1',persistSession:true,autoRefreshToken:true}});await detectTeacher();if(new URLSearchParams(location.search).get('mode')==='teacher'&&teacher)await teacherDashboard();else await studentDashboard();}
- catch(e){show(header('Writing','Chưa thể mở phân hệ Writing.')+'<div class="w-panel"><p>'+esc(errorText(e))+'</p><p class="w-note">Nếu mới triển khai, giáo viên cần chạy writing-setup.sql trong Supabase. Nếu mất mã cá nhân, dùng hồ sơ cũ hoặc tạo hồ sơ mới.</p>'+button('reset-writing','Về màn hình đăng nhập')+'</div>');bind('reset-writing',()=>{identity=null;remove(identityKey);loginStudent();});}
+ catch(e){show(header('Writing','Chưa thể mở phân hệ Writing.')+'<div class="w-panel"><p>'+esc(errorText(e))+'</p><p class="w-note">Nếu mới triển khai, giáo viên cần chạy writing-setup.sql trong Supabase. Nếu cần đăng nhập lại, chọn lớp và nhập đúng họ tên.</p>'+button('reset-writing','Về màn hình đăng nhập')+'</div>');bind('reset-writing',()=>{identity=null;remove(identityKey);loginStudent();});}
 })();
 })();
