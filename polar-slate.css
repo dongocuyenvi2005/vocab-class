@@ -202,3 +202,27 @@ body:has(#bw-claim-form) #app::after{content:none}
  .polar-single::before{border-image-width:35px}
 }
 @media(max-width:380px){.polar-single{padding:29px 24px 30px}.polar-single::before{border-image-width:28px}.polar-study-form .primary{padding:10px 14px}}
+
+/* POLAR SLATE v4 — shared ice frame for student sign-in. */
+.panel:has(> #bw-claim-form){
+ position:relative;isolation:isolate;min-width:0;
+ background:transparent;border:0;border-radius:0;box-shadow:none;
+ padding:43px 49px 48px;gap:17px;color:#183b59;
+}
+.panel:has(> #bw-claim-form)::before{
+ content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+ border:1px solid transparent;
+ border-image:url("polar-ice-frame.svg") 85 fill / 52px / 0 stretch;
+ filter:drop-shadow(0 7px 7px #345b7b28);
+}
+#bw-claim-form{min-width:0;gap:14px}
+#bw-claim-form input,#bw-claim-form select{background:#fbfdffeb;border-color:#91b5d2}
+#bw-claim-form .primary{border-radius:28px}
+@media(max-width:780px){
+ .panel:has(> #bw-claim-form){padding:32px 30px 35px;gap:15px}
+ .panel:has(> #bw-claim-form)::before{border-image-width:35px}
+}
+@media(max-width:380px){
+ .panel:has(> #bw-claim-form){padding:29px 24px 30px}
+ .panel:has(> #bw-claim-form)::before{border-image-width:28px}
+}
