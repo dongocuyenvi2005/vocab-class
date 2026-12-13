@@ -149,89 +149,49 @@ body:has(#bw-claim-form) #app::after{content:none}
 .sidebar button,.nav button{transition:background-color .12s,color .12s}
 
 /* ===== POLAR ICE FLASHCARD ===== */
-
+/* One continuous SVG instead of a sliced border image, avoiding gradient seams. */
 .cardflip,
 .cardflip:hover:not(:disabled),
 .cardflip.card-back,
 .cardflip.card-back:hover:not(:disabled){
   position:relative;
   isolation:isolate;
-  background:transparent;
+  background:transparent url("polar-flashcard.svg") center / 100% 100% no-repeat;
   border:0;
   border-radius:0;
   box-shadow:none;
   padding:48px 42px;
   color:#183b59;
   overflow:visible;
+  backface-visibility:hidden;
+  -webkit-backface-visibility:hidden;
 }
-
-/* Khung tang bang */
-.cardflip::before{
-  content:"";
-  position:absolute;
-  inset:0;
-  width:auto;
-  height:auto;
-  z-index:-1;
-  pointer-events:none;
-  background:none;
-  border-radius:0;
-  border:1px solid transparent;
-  border-image:
-    url("polar-ice-frame.svg")
-    85 fill / 52px / 0 stretch;
-  opacity:1;
-  filter:none;
-  clip-path:none;
-}
-
-/* Bo lop trang tri thua */
-.cardflip::after{
-  content:none;
-}
-
-/* Phien am */
-.cardflip .ipa{
-  color:#526f85;
-}
-
-/* Huong dan lat the */
-.cardflip .hint{
+.cardflip::before,.cardflip::after{content:none}
+.cardflip .ipa{color:#526f85}
+.cardflip .hint,.cardflip.card-back .hint{
   background:rgba(255,255,255,.65);
   border:1px solid #b9d5e8;
   border-radius:24px;
   padding:6px 15px;
   color:#526f85;
 }
-
-/* Mat sau flashcard */
-.cardflip.card-back{
-  color:#183b59;
+/* Keep keyboard focus visible on the hint, not a rectangle around the ice. */
+.cardflip:focus,.cardflip:focus-visible,.cardflip.card-back:focus-visible{
+  outline:none;
 }
-
-/* Thay vien focus mau tim */
-.cardflip:focus-visible,
-.cardflip.card-back:focus-visible{
-  outline:2px solid #729fbe;
+.cardflip:focus-visible .hint{
+  outline:2px solid #426f8d;
   outline-offset:3px;
 }
-
-/* Dien thoai */
 @media(max-width:780px){
-  .cardflip,
-  .cardflip:hover:not(:disabled),
-  .cardflip.card-back,
-  .cardflip.card-back:hover:not(:disabled){
+  .cardflip,.cardflip:hover:not(:disabled),
+  .cardflip.card-back,.cardflip.card-back:hover:not(:disabled){
     padding:34px 26px;
   }
-
-  .cardflip::before{
-    border-image-width:35px;
-  }
 }
-
 @media(max-width:380px){
-  .cardflip::before{
-    border-image-width:28px;
+  .cardflip,.cardflip:hover:not(:disabled),
+  .cardflip.card-back,.cardflip.card-back:hover:not(:disabled){
+    padding:29px 22px;
   }
 }
