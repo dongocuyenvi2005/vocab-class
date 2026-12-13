@@ -112,3 +112,34 @@ body:has(#bw-claim-form) #app::after{content:none}
 }
 @media(max-width:380px){.sidebar .sidebottom button{font-size:12px;padding:6px 8px}.sidebar .bandwing-name{font-size:17px}.sidebar .bandwing-slogan{font-size:8px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+
+/* Restore the original sculpted snow-capped ice frame, keeping the simple sidebar. */
+.polar-single,.panel:has(> #bw-claim-form){
+ max-width:650px;padding:43px 49px 48px;gap:20px;
+ background:transparent;border:0;box-shadow:none;color:#183b59;
+}
+.polar-single::before,.panel:has(> #bw-claim-form)::before{
+ content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+ clip-path:none;background:none;border:1px solid transparent;
+ border-image:url("polar-ice-frame.svg") 85 fill / 52px / 0 stretch;
+ filter:drop-shadow(0 7px 7px #345b7b28);
+}
+.polar-single::after,.panel:has(> #bw-claim-form)::after{content:none}
+.polar-single-intro h2{font-size:clamp(27px,3vw,39px);color:#173a58;line-height:1.16}
+.polar-single-intro p{color:#36556e;margin-top:8px}
+.polar-study-form select,#bw-claim-form input,#bw-claim-form select{background:#fbfdffeb;border-color:#91b5d2}
+.polar-study-form .primary,#bw-claim-form .primary{border-radius:28px}
+/* Make the teacher entry unmistakable, including hover and keyboard focus. */
+.sidebar .sidebottom button,.sidebar .sidebottom button:hover:not(:disabled){
+ background:#f4cc80;color:#20394f;border:1px solid #ffe1a8;
+ opacity:1;box-shadow:none;transform:none;
+}
+.sidebar .sidebottom button:focus-visible{outline:2px solid #fff;outline-offset:3px}
+@media(max-width:780px){
+ .polar-single,.panel:has(> #bw-claim-form){max-width:100%;padding:32px 30px 35px;gap:17px}
+ .polar-single::before,.panel:has(> #bw-claim-form)::before{border-image-width:35px}
+}
+@media(max-width:380px){
+ .polar-single,.panel:has(> #bw-claim-form){padding:29px 24px 30px}
+ .polar-single::before,.panel:has(> #bw-claim-form)::before{border-image-width:28px}
+}
