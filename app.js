@@ -91,7 +91,7 @@ async function run(fn){
 function navMark(name){
   document.querySelectorAll('[data-nav]').forEach(b=>b.classList.toggle('active',b.dataset.nav===name));
   $('nav-manage').hidden=!state.admin;$('nav-results').hidden=!state.admin;$('nav-classes').hidden=!state.admin;
-  $('teacher-label').textContent=state.admin?'Đăng xuất':'Giáo viên';
+  $('teacher-label').textContent=state.admin?'Đăng xuất giáo viên':'Đăng nhập giáo viên';
 }
 function html(s){$('app').innerHTML=s;}
 function button(id,text,primary=false,extra=''){return `<button type="button" id="${id}" ${primary?'class="primary"':''} ${extra}>${text}</button>`;}
