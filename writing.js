@@ -31,7 +31,7 @@ const stateOf=s=>!s?['Chưa nộp','']:!s.returned_at?[s.version===1?'Đã nộp
 const tag=s=>{const [t,c]=stateOf(s);return '<span class="w-tag '+c+'">'+t+'</span>';};
 const validCode=c=>/^[0-9a-f]{32}$/.test(c);
 const validImage=s=>typeof s==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(s);
-function updateTeacherNav(){$('go-teacher').hidden=!teacher;$('go-classes').hidden=!teacher;$('teacher-login').textContent=teacher?'Đăng xuất giáo viên':'Giáo viên';}
+function updateTeacherNav(){$('go-teacher').hidden=!teacher;$('go-classes').hidden=!teacher;$('teacher-login').textContent=teacher?'Đăng xuất giáo viên':'Đăng nhập giáo viên';}
 async function detectTeacher(){teacher=false;const auth=must(await db.auth.getSession()).session;if(auth){const a=must(await db.from('ev_admins').select('user_id').eq('user_id',auth.user.id).maybeSingle());teacher=!!a;}updateTeacherNav();}
 function loginStudent(){
  B.login(db,app,async p=>{identity=p;classProfile=p;await studentDashboard();},x=>note(x,true),identity);
