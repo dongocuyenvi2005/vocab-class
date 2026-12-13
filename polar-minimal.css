@@ -195,3 +195,49 @@ body:has(#bw-claim-form) #app::after{content:none}
     padding:29px 22px;
   }
 }
+
+/* Flashcard typography — readable Vietnamese, no synthetic bold. */
+.cardflip .term{
+  font-family:inherit;
+  font-synthesis:none;
+  font-weight:400;
+  font-size:clamp(28px,3.6vw,40px);
+  line-height:1.4;
+  letter-spacing:normal;
+  max-width:100%;
+  overflow-wrap:anywhere;
+}
+.cardflip.card-back .term{
+  font-size:clamp(22px,2.7vw,32px);
+  font-weight:400;
+  line-height:1.45;
+  letter-spacing:normal;
+  max-width:min(100%,680px);
+}
+.cardflip .ipa{
+  font-size:18px;
+  font-weight:400;
+  line-height:1.5;
+  letter-spacing:normal;
+}
+.cardflip .lexical-links{
+  font-size:16px;
+  font-weight:400;
+  line-height:1.5;
+  letter-spacing:normal;
+  font-synthesis:none;
+  width:min(100%,620px);
+}
+.cardflip .lexical-item b{font-size:13px;font-weight:400}
+.cardflip .hint,.cardflip.card-back .hint{
+  font-size:12px;
+  font-weight:400;
+  margin-top:10px;
+  letter-spacing:normal;
+}
+@media(max-width:780px){
+  .cardflip .term{font-size:clamp(25px,6.5vw,34px)}
+  .cardflip.card-back .term{font-size:clamp(20px,5vw,26px)}
+  .cardflip .lexical-links{font-size:14px}
+  .cardflip .ipa{font-size:16px}
+}
