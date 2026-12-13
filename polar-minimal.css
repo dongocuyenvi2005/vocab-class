@@ -1,0 +1,114 @@
+/* Bandwing — Polar Minimalism, from the approved interactive preview.
+   Uses the existing font stack and all existing HTML IDs and application logic. */
+:root{--ink:#203d54;--muted:#61788a;--line:#ccdde7;--soft:#e9f3f9;--accent:#23465f;--accent-dark:#203d54;--accent-soft:#e7f2fa;--teal:#087e70;--red:#b83f57;--shadow:0 6px 20px #29485c08;--navy:#233d53;--gold:#edc16c}
+html{color-scheme:light}
+body{min-height:100vh;background:linear-gradient(155deg,#f8fbfd 10%,#edf4f9 68%,#e0edf5);color:var(--ink)}
+main{position:relative;isolation:isolate;min-height:100vh;max-width:none;overflow-x:clip;padding:48px clamp(25px,5.5vw,84px) 70px}
+main::before{content:"";position:fixed;z-index:-1;pointer-events:none;left:244px;right:0;bottom:0;height:min(24vw,260px);background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%201200%20220%22%20preserveAspectRatio%3D%22xMidYMax%20slice%22%3E%3Cpath%20d%3D%22M0%20167%20110%20118%20174%20130%20300%2073%20375%20119%20460%20110%20540%20152%20670%2066%20735%20100%20840%2037%20901%2096%20987%2076%201070%20128%201200%2081v139H0Z%22%20fill%3D%22%23d0e2ee%22%2F%3E%3Cpath%20d%3D%22m670%2066%2065%2034%20105-63%2061%2059%2086-20%2083%2052%20130-47v30l-130%2035-83-48-86%2024-61-62-105%2065-65-33z%22%20fill%3D%22%23f5fafc%22%2F%3E%3Cpath%20d%3D%22M0%20186%20185%20159%20343%20181%20490%20150%20675%20177%20840%20150%201028%20177%201200%20148v72H0Z%22%20fill%3D%22%23dceaf3%22%2F%3E%3Cpath%20d%3D%22M0%20207q300-14%20600%200t600%200%22%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-width%3D%222%22%2F%3E%3C%2Fsvg%3E") center bottom / 100% auto no-repeat;opacity:.65}
+#app,.w-page{max-width:1050px;margin:0 auto}
+.sidebar{position:fixed;inset:0 auto 0 0;width:244px;display:flex;flex-direction:column;gap:0;overflow-y:auto;overflow-x:hidden;padding:33px 18px 22px;background:#233d53;color:#eaf3fa;border:0;box-shadow:none;backdrop-filter:none}
+.sidebar::before,.sidebar::after{content:none}
+.sidebar .brand.bandwing-brand{margin:0 0 20px;padding:0;gap:10px;border:0;background:transparent;box-shadow:none;border-radius:0;flex:none}
+.sidebar .bandwing-mascot{width:52px;flex:0 0 52px;height:auto;background:#fff;border-radius:10px;padding:2px;mix-blend-mode:normal}
+.sidebar .bandwing-name{color:#f8fcff;font-size:23px;letter-spacing:-1px}
+.sidebar .bandwing-ielts{color:var(--gold);font-size:12px}
+.sidebar .bandwing-slogan{color:#c8d8e4;font-size:9px;white-space:normal}
+.sidebar .sidebottom{order:0;margin:0 0 22px;padding:0 0 19px;border:0;border-bottom:1px solid #ffffff22;flex:none}
+.sidebar .nav{order:1;display:grid;gap:8px;padding:0}
+.sidebar .nav button,.sidebar .sidebottom button{display:flex;align-items:center;gap:12px;min-height:47px;background:transparent;color:#c7d8e5;border:1px solid transparent;border-radius:9px;text-align:left;padding:11px 14px;width:100%;box-shadow:none}
+.sidebar .sidebottom button{background:#ffffff0b;border:1px solid #ffffff36;color:#f7e6bd;min-height:43px;padding:10px 12px}
+.sidebar .nav button:hover:not(:disabled),.sidebar .sidebottom button:hover:not(:disabled){background:#ffffff14;color:#fff;transform:none;box-shadow:none;border-color:transparent}
+.sidebar .nav button.active,.sidebar .nav button.active:hover:not(:disabled){background:#e7f2fa;color:#23465f;box-shadow:inset 3px 0 0 #e5b75e;border-color:#eff8ff}
+.sidebar .nav button::before,.sidebar .nav button::after{content:none}
+.sidebar .icon{width:20px;height:20px;flex:none;stroke-width:1.7}
+.sidebar a:focus-visible,.sidebar button:focus-visible{outline:2px solid #edc16c;outline-offset:3px}
+.head,.w-head{gap:14px;margin-bottom:30px}
+.head h1,.w-head h1{font-size:36px;line-height:1.2;color:var(--ink)}
+.head h1::after,.w-head h1::after{content:"";display:block;width:34px;height:3px;border-radius:3px;background:#e2b662;margin-top:12px}
+.head small,.w-head p,.w-item p,.w-note,.w-meta,.w-muted{color:var(--muted)}
+.panel,.w-panel,.w-item,.deckbtn,.wordlist,.tablewrap,.metric,.metric:last-child,.w-counts div,details{background:#fbfdff;border:1px solid #ccdfe9;border-radius:16px;box-shadow:0 6px 20px #29485c08}
+.panel,.w-panel{padding:25px}
+.narrow .panel{border-top:1px solid #ccdfe9}
+.w-panel .tablewrap{box-shadow:none}
+.w-list{gap:12px}
+.word,.reviewrow,th,td{border-color:#dce6ed}
+.word:hover,tbody tr:hover{background:#f0f6fa}
+th{background:#e8f1f7;color:#435f73}
+input,select,textarea{background:#fff;border:1px solid #c8dbe7;border-radius:9px;padding:12px 14px;color:var(--ink)}
+input::placeholder,textarea::placeholder{color:#8b9daa}
+input:focus,select:focus,textarea:focus{border-color:#779fbb;box-shadow:0 0 0 3px #779fbb22}
+input[type=checkbox]{accent-color:#426f8d}
+button{background:#fff;border:1px solid #bed2df;border-radius:9px;color:var(--ink);box-shadow:none}
+button:hover:not(:disabled){background:#e9f3f8;color:#203d54;border-color:#a7c4d5;box-shadow:none;transform:none}
+button.primary,button.primary:hover:not(:disabled){background:#edc16c;border:1px solid #e0b360;color:#263c4e;box-shadow:0 2px 0 #c9a15e;transform:none}
+button.primary:hover:not(:disabled){background:#f3cb7d}
+button:active:not(:disabled),button.primary:active:not(:disabled){transform:translateY(1px)}
+button:disabled{box-shadow:none}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid #779fbb;outline-offset:3px}
+.deckbtn.active,.option.selected,.w-toolbar button.active,.w-nav-link.active{background:#e7f2fa;color:#23465f;border-color:#aecbdf;box-shadow:inset 3px 0 #729cb7}
+.iconbtn{color:#526d80}.iconbtn:hover:not(:disabled){color:#23465f}
+.progress{height:5px;background:#d7e6f0;border-radius:4px}
+.progress>div{background:#729cb7}
+.cardflip,.cardflip:hover:not(:disabled){background:linear-gradient(140deg,#fff,#f8fcfe 68%,#e7f2f8);border:1px solid #b6d0e1;border-radius:16px;color:#203d54;box-shadow:0 4px 0 #b6d0e1;transform:none}
+.cardflip::before,.cardflip::after{content:none}
+.cardflip .ipa,.cardflip .hint{color:#627d91}
+.cardflip .hint{background:transparent;border:0}
+.cardflip.card-back,.cardflip.card-back:hover:not(:disabled){background:linear-gradient(145deg,#fff,#edf7f2);border-color:#bcdacf;color:#24584f;box-shadow:0 4px 0 #c2dfd4}
+.study>.panel:not(.resultbox){border-left:1px solid #ccdfe9;background:#fbfdff}
+.option{background:#fbfdff;border-color:#ccdfe9;border-radius:12px}
+.option .letter{background:#e8f1f7;color:#435f73}
+.option.selected .letter{background:#426f8d;color:#fff}
+.resultbox{background:#fbfdff}
+.resultbox:has(.pill.pass){background:#f4fbf7;border-color:#ccece2}
+.metric:first-child{background:#eaf7f1;border-color:#cceee0}
+.metric:nth-child(2){background:#fff2f4;border-color:#f8dbe1}
+.w-editor,.w-original,.w-marked{background:#fff;border-color:#c8dbe7}
+.w-prompt{color:var(--ink)}
+.w-prompt-title,.w-link{color:#345e7c}
+.w-grade-box,.w-scoreboard div{background:#e8f1f7;color:#23465f}
+.w-scoreboard strong{color:#23465f}
+.w-scoreboard div:last-child{background:#e5f8ef}
+.w-notice{background:#e7f2fa;color:#23465f}
+.w-notice.bad,.error{background:#fff0f4;color:#a8354e}
+.w-image-paste{background:#f1f7fa;border-color:#aecbdf;color:#345e7c}
+.w-image-paste:focus,.w-image-paste.dragging{background:#e7f2fa;outline-color:#779fbb}
+.w-image-paste.has-image{background:#fff}
+dialog{border-color:#ccdde7;background:#fbfdff;color:var(--ink);border-radius:16px}
+dialog::backdrop{background:#203d5466;backdrop-filter:none}
+/* Exact subtle beveled slab treatment from the preview, with a flexible height. */
+.polar-single,.panel:has(> #bw-claim-form){
+ position:relative;isolation:isolate;max-width:600px;min-width:0;
+ min-height:0;padding:36px 39px 39px;margin:0;display:grid;gap:21px;
+ border:0;border-radius:0;background:transparent;box-shadow:none
+}
+.polar-single::before,.polar-single::after,.panel:has(> #bw-claim-form)::before,.panel:has(> #bw-claim-form)::after{
+ content:"";position:absolute;pointer-events:none;z-index:-1;border:0;
+ clip-path:polygon(0 20px,20px 0,calc(100% - 26px) 0,100% 26px,100% calc(100% - 19px),calc(100% - 19px) 100%,24px 100%,0 calc(100% - 24px))
+}
+.polar-single::before,.panel:has(> #bw-claim-form)::before{inset:0;background:linear-gradient(125deg,#f1faff 0%,#b6d0e1 40%,#a0c1d7 100%);filter:none}
+.polar-single::after,.panel:has(> #bw-claim-form)::after{inset:2px 3px 7px 2px;background:linear-gradient(140deg,#fff 0%,#f8fcfe 68%,#e7f2f8 100%);clip-path:polygon(0 19px,19px 0,calc(100% - 25px) 0,100% 25px,100% calc(100% - 17px),calc(100% - 17px) 100%,22px 100%,0 calc(100% - 22px))}
+.polar-single-intro h2,.panel:has(> #bw-claim-form) h2{font-size:27px;line-height:1.3}
+.polar-single-intro p{color:var(--muted);margin-top:5px}
+.polar-study-form,#bw-claim-form{min-width:0;gap:17px}
+.polar-study-form select{max-width:100%}
+.polar-saved{display:grid;gap:8px;padding-bottom:15px;border-bottom:1px solid #ccdde7;overflow-wrap:anywhere}
+body:has(#bw-claim-form) #app::after{content:none}
+@media(max-width:780px){
+ .sidebar{position:sticky;inset:0 auto auto 0;width:100%;height:auto;min-height:0;padding:14px 16px 9px;gap:8px;flex-direction:row;align-items:center;flex-wrap:wrap;overflow:visible}
+ .sidebar .brand.bandwing-brand{order:0;margin:0 auto 0 0;gap:7px}
+ .sidebar .bandwing-mascot{width:40px;flex-basis:40px}
+ .sidebar .bandwing-name{font-size:19px}
+ .sidebar .bandwing-ielts{font-size:10px}
+ .sidebar .sidebottom{order:1;margin:0;padding:0;border:0}
+ .sidebar .sidebottom button{min-height:36px;font-size:13px;padding:7px 9px}
+ .sidebar .nav{order:3;display:flex;overflow-x:auto;width:100%;gap:5px;padding:4px 0}
+ .sidebar .nav button{width:auto;flex:none;white-space:nowrap;min-height:38px;font-size:14px;padding:8px 12px}
+ main{margin-left:0;padding:25px 17px 50px;min-height:65vh}
+ main::before{left:0;height:25vw;max-height:180px}
+ .head h1,.w-head h1{font-size:30px}
+ .head,.w-head{margin-bottom:22px}
+ .panel,.w-panel{padding:18px}
+ .polar-single,.panel:has(> #bw-claim-form){padding:26px 23px 30px;gap:17px}
+}
+@media(max-width:380px){.sidebar .sidebottom button{font-size:12px;padding:6px 8px}.sidebar .bandwing-name{font-size:17px}.sidebar .bandwing-slogan{font-size:8px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
