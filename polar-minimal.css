@@ -146,8 +146,8 @@ body:has(#bw-claim-form) #app::after{content:none}
 
 /* Performance: preserve original artwork and prevent full-app fade/repaint while fetching. */
 #app.loading,#w-app.loading,#class-app.loading{opacity:1;cursor:progress}
-.sidebar button,.nav button{transition:background-color .12s,color .12s
-                           
+.sidebar button,.nav button{transition:background-color .12s,color .12s}
+
 /* ===== POLAR ICE FLASHCARD ===== */
 
 .cardflip,
