@@ -196,11 +196,15 @@ body:has(#bw-claim-form) #app::after{content:none}
   }
 }
 
-/* Flashcard typography — readable Vietnamese, no synthetic bold. */
-.cardflip .term{
-  font-family:inherit;
-  font-synthesis:none;
+/* Flashcard learning text: reliable Vietnamese/IPA glyphs, independent of the local display font. */
+.cardflip{
+  font-family:Arial,"Helvetica Neue",sans-serif;
   font-weight:400;
+  font-synthesis:none;
+}
+.cardflip .term{
+  font-family:Arial,"Helvetica Neue",sans-serif;
+  font-weight:700;
   font-size:clamp(28px,3.6vw,40px);
   line-height:1.4;
   letter-spacing:normal;
@@ -208,28 +212,29 @@ body:has(#bw-claim-form) #app::after{content:none}
   overflow-wrap:anywhere;
 }
 .cardflip.card-back .term{
-  font-size:clamp(22px,2.7vw,32px);
   font-weight:400;
-  line-height:1.45;
-  letter-spacing:normal;
+  font-size:clamp(22px,2.7vw,32px);
+  line-height:1.5;
   max-width:min(100%,680px);
 }
 .cardflip .ipa{
+  font-family:Arial,"Helvetica Neue",sans-serif;
   font-size:18px;
   font-weight:400;
   line-height:1.5;
   letter-spacing:normal;
 }
 .cardflip .lexical-links{
+  font-family:Arial,"Helvetica Neue",sans-serif;
   font-size:16px;
   font-weight:400;
-  line-height:1.5;
+  line-height:1.6;
   letter-spacing:normal;
-  font-synthesis:none;
   width:min(100%,620px);
 }
-.cardflip .lexical-item b{font-size:13px;font-weight:400}
+.cardflip .lexical-item b{font-size:13px;font-weight:700}
 .cardflip .hint,.cardflip.card-back .hint{
+  font-family:Arial,"Helvetica Neue",sans-serif;
   font-size:12px;
   font-weight:400;
   margin-top:10px;
