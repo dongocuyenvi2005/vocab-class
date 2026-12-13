@@ -146,4 +146,92 @@ body:has(#bw-claim-form) #app::after{content:none}
 
 /* Performance: preserve original artwork and prevent full-app fade/repaint while fetching. */
 #app.loading,#w-app.loading,#class-app.loading{opacity:1;cursor:progress}
-.sidebar button,.nav button{transition:background-color .12s,color .12s}
+.sidebar button,.nav button{transition:background-color .12s,color .12s
+                           
+/* ===== POLAR ICE FLASHCARD ===== */
+
+.cardflip,
+.cardflip:hover:not(:disabled),
+.cardflip.card-back,
+.cardflip.card-back:hover:not(:disabled){
+  position:relative;
+  isolation:isolate;
+  background:transparent;
+  border:0;
+  border-radius:0;
+  box-shadow:none;
+  padding:48px 42px;
+  color:#183b59;
+  overflow:visible;
+}
+
+/* Khung tang bang */
+.cardflip::before{
+  content:"";
+  position:absolute;
+  inset:0;
+  width:auto;
+  height:auto;
+  z-index:-1;
+  pointer-events:none;
+  background:none;
+  border-radius:0;
+  border:1px solid transparent;
+  border-image:
+    url("polar-ice-frame.svg")
+    85 fill / 52px / 0 stretch;
+  opacity:1;
+  filter:none;
+  clip-path:none;
+}
+
+/* Bo lop trang tri thua */
+.cardflip::after{
+  content:none;
+}
+
+/* Phien am */
+.cardflip .ipa{
+  color:#526f85;
+}
+
+/* Huong dan lat the */
+.cardflip .hint{
+  background:rgba(255,255,255,.65);
+  border:1px solid #b9d5e8;
+  border-radius:24px;
+  padding:6px 15px;
+  color:#526f85;
+}
+
+/* Mat sau flashcard */
+.cardflip.card-back{
+  color:#183b59;
+}
+
+/* Thay vien focus mau tim */
+.cardflip:focus-visible,
+.cardflip.card-back:focus-visible{
+  outline:2px solid #729fbe;
+  outline-offset:3px;
+}
+
+/* Dien thoai */
+@media(max-width:780px){
+  .cardflip,
+  .cardflip:hover:not(:disabled),
+  .cardflip.card-back,
+  .cardflip.card-back:hover:not(:disabled){
+    padding:34px 26px;
+  }
+
+  .cardflip::before{
+    border-image-width:35px;
+  }
+}
+
+@media(max-width:380px){
+  .cardflip::before{
+    border-image-width:28px;
+  }
+}
