@@ -408,12 +408,37 @@ async function loadReports(){
   if(reportRoster.length&&state.reportDeck&&assignedReportDecks.includes(state.reportDeck)){for(const r of reportRoster){const k=JSON.stringify([state.reportDeck,'roster:'+r.id]);if(!map.has(k))map.set(k,{className:reportClasses.find(c=>c.id===reportClass)?.name||'',rosterId:r.id,deckId:state.reportDeck,studentKey:'roster:'+r.id,day:state.reportDate,deck:deckOf(state.reportDeck)?.name||'Bộ từ',student:r.name,started:0,attempts:0,best:null,last:null,lastAt:null,studySeconds:null,quizSeconds:null});}}
   state.reports=[...map.values()].map(g=>({...g,status:!g.started?'Chưa học':g.best===null?'Chưa kiểm tra':g.best>=10?'Đạt':'Chưa đạt'})).sort((a,b)=>a.deck.localeCompare(b.deck,'vi')||a.student.localeCompare(b.student,'vi'));
 }
+function reportCompletionGroups(roster,rows){
+  const byRoster=new Map();
+  for(const row of rows){
+    if(!row.rosterId)continue;
+    const existing=byRoster.get(row.rosterId);
+    if(!existing){byRoster.set(row.rosterId,row);continue;}
+    byRoster.set(row.rosterId,{...existing,started:existing.started+row.started,attempts:existing.attempts+row.attempts,best:existing.best===null?row.best:row.best===null?existing.best:Math.max(existing.best,row.best)});
+  }
+  const done=[],pending=[];
+  for(const r of roster){
+    const result=byRoster.get(r.id);
+    const completed=!!result&&result.attempts>0&&result.best!==null;
+    const item={name:r.name,detail:completed?result.best+'/15 · '+(result.best>=10?'Đạt':'Chưa đạt'):result?.started?'Đã mở bộ từ, chưa nộp kiểm tra':'Chưa học',passed:completed&&result.best>=10};
+    (completed?done:pending).push(item);
+  }
+  const sort=(a,b)=>a.name.localeCompare(b.name,'vi');
+  return {done:done.sort(sort),pending:pending.sort(sort)};
+}
+function renderCompletionLists(rows){
+  if(!reportClass||reportClass==='legacy'||!state.reportDeck)return '<div class="panel report-completion-note">Chọn một lớp và một bộ từ để xem danh sách học sinh đã làm và chưa làm.</div>';
+  if(!assignedReportDecks.includes(state.reportDeck))return '<div class="panel report-completion-note">Bộ từ này chưa được giao cho lớp đang chọn.</div>';
+  const {done,pending}=reportCompletionGroups(reportRoster,rows);
+  const group=(items,title,kind,empty)=>`<section class="report-completion-card ${kind}"><h2>${title} <span class="report-completion-count">${items.length}</span></h2>${items.length?`<ol class="report-completion-names">${items.map(x=>`<li><span class="report-student-name">${esc(x.name)}</span><small class="${kind==='done'&&!x.passed?'report-not-passed':''}">${esc(x.detail)}</small></li>`).join('')}</ol>`:`<p class="muted">${empty}</p>`}</section>`;
+  return `<div class="report-completion"><div class="report-completion-context"><strong>${esc(reportClasses.find(c=>c.id===reportClass)?.name||'Lớp')} · ${esc(deckOf(state.reportDeck)?.name||'Bộ từ')}</strong><small>Ngày ${esc(state.reportDate.split('-').reverse().join('/'))} · ${reportRoster.length} học sinh đang hoạt động. Đã làm = đã nộp ít nhất một bài kiểm tra, kể cả chưa đạt.</small></div><div class="report-completion-grid">${group(done,'Đã làm','done','Chưa có học sinh nào nộp bài kiểm tra.')}${group(pending,'Chưa làm','pending','Không còn học sinh nào chưa làm.')}</div></div>`;
+}
 function renderResults(){
   state.screen='results';navMark('results');
-  const rows=state.reports,passed=rows.filter(r=>r.status==='Đạt').length,failed=rows.filter(r=>r.status==='Chưa đạt').length;
+  const rows=state.reports;
   html(`<div class="head"><h1>Kết quả</h1><div class="row">${button('refresh-report','Làm mới')}${button('export-report','Xuất CSV',false,rows.length?'':'disabled')}</div></div>
   <div class="filters"><label><span class="label">Lớp</span><select id="report-class"><option value="">Tất cả lớp</option><option value="legacy" ${reportClass==="legacy"?"selected":""}>Dữ liệu cũ chưa phân lớp</option>${reportClasses.map(c=>`<option value="${esc(c.id)}" ${reportClass===c.id?"selected":""}>${esc(c.name)}</option>`).join("")}</select></label><label><span class="label">Ngày học</span><input id="report-date" type="date" value="${esc(state.reportDate)}"></label><label><span class="label">Bộ từ</span><select id="report-deck"><option value="">Tất cả bộ từ</option>${state.decks.map(d=>`<option value="${esc(d.id)}" ${d.id===state.reportDeck?'selected':''}>${esc(d.name)}</option>`).join('')}</select></label></div>
-  <div class="metrics"><div class="metric"><strong>${passed}</strong><small>Đạt</small></div><div class="metric"><strong>${failed}</strong><small>Chưa đạt</small></div><div class="metric"><strong>${rows.length-passed-failed}</strong><small>Chưa kiểm tra / chưa học</small></div></div>
+  ${renderCompletionLists(rows)}
   <div class="tablewrap"><table><thead><tr><th>Họ và tên</th><th>Lớp</th><th>Bộ từ</th><th>Điểm gần nhất</th><th>Điểm cao nhất</th><th>Lần kiểm tra</th><th>Học thẻ</th><th>Làm bài</th><th>Trạng thái</th><th>Xóa</th></tr></thead><tbody>${rows.map((r,i)=>`<tr><td>${esc(r.student)}</td><td>${esc(r.className)}</td><td>${esc(r.deck)}</td><td>${r.last===null?'—':r.last+'/15'}</td><td>${r.best===null?'—':r.best+'/15'}</td><td>${r.attempts}</td><td>${duration(r.studySeconds)}</td><td>${duration(r.quizSeconds)}</td><td><span class="pill ${r.status==='Đạt'?'pass':r.best===null?'pending':''}">${r.status}</span></td><td><button type="button" class="iconbtn" style="color:#b42345" data-delete-result="${i}" ${r.started?"":"disabled"} aria-label="Xóa kết quả" title="Xóa kết quả">${icons.trash}</button></td></tr>`).join('')||'<tr><td colspan="10" class="muted">Chưa có lượt học trong ngày.</td></tr>'}</tbody></table></div>
   <small style="display:block;margin-top:12px">Đạt: có ít nhất một lần đúng 10/15 câu. Ngày tính theo giờ Việt Nam. Thời gian cộng các lượt trong ngày, ước tính khi trang hiển thị. ${reportTimeAvailable?'—: chưa có dữ liệu thời gian.':'Cần chạy learning-upgrade.sql để lưu thời gian.'}</small>
   ${state.reportRows.some(r=>r.score!==null)?`<details style="margin-top:24px"><summary style="cursor:pointer;font-weight:700">Lịch sử từng lượt kiểm tra</summary><div class="tablewrap" style="margin-top:12px"><table><thead><tr><th>Họ và tên</th><th>Bộ từ</th><th>Giờ nộp</th><th>Điểm</th><th>Học thẻ</th><th>Làm bài</th></tr></thead><tbody>${state.reportRows.filter(r=>r.score!==null).sort((a,b)=>b.submitted_at.localeCompare(a.submitted_at)).map(r=>`<tr><td>${esc(r.student_name)}</td><td>${esc(deckOf(r.deck_id)?.name||'')}</td><td>${esc(new Date(r.submitted_at).toLocaleTimeString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'}))}</td><td>${r.score}/15</td><td>${duration(r.study_seconds)}</td><td>${duration(r.quiz_seconds)}</td></tr>`).join('')}</tbody></table></div></details>`:''}`);
