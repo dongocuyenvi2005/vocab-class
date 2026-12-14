@@ -246,3 +246,21 @@ body:has(#bw-claim-form) #app::after{content:none}
   .cardflip .lexical-links{font-size:14px}
   .cardflip .ipa{font-size:16px}
 }
+
+/* Named vocabulary completion lists */
+.report-completion{margin:0 0 22px}
+.report-completion-context{display:grid;gap:4px;margin:0 0 12px}
+.report-completion-context small{color:#34526b}
+.report-completion-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
+.report-completion-card{min-width:0;padding:18px 20px;border:1px solid #ccdfdf;border-radius:16px;background:#f0faf6;color:#165c4e}
+.report-completion-card.pending{background:#fff4f5;border-color:#ecd1d7;color:#9b3b50}
+.report-completion-card h2{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 12px;font-size:22px}
+.report-completion-count{font-size:20px;color:inherit}
+.report-completion-names{padding-left:22px;margin:0;line-height:1.5}
+.report-completion-names li{padding:8px 0;border-top:1px solid #173b591a;overflow-wrap:anywhere}
+.report-student-name{display:block;color:#203d54;font-size:16px}
+.report-completion-names small{display:block;color:#526b7c;font-size:13px}
+.report-completion-names .report-not-passed{color:#a13e50}
+.report-completion-card p{margin:4px 0}
+.report-completion-note{margin-bottom:20px}
+@media(max-width:600px){.report-completion-grid{grid-template-columns:1fr}.report-completion-card{padding:16px}}
