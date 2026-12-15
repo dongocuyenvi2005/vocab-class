@@ -114,7 +114,19 @@ $('modal-form').onsubmit=async e=>{
 function field(name,label,value='',type='text',extra=''){
   return `<label><span class="label">${label}</span><input name="${name}" type="${type}" value="${esc(value)}" ${extra}></label>`;
 }
-function speak(text){if(!window.speechSynthesis){notice('Trình duyệt không hỗ trợ phát âm.');return;}speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='en-US';speechSynthesis.speak(u);}
+function pronunciationText(text){
+  const tags=/^(?:n|v|a|adj|adv|ad|pron|prep|conj|det|interj|int|excl|aux|modal|num|art|phr|phrs|phrase|idiom|collocation|noun|verb|adjective|adverb|pronoun|preposition|conjunction|determiner|interjection|article|numeral|(?:phr|phrasal|phrase)\s*(?:v|verb|n|noun|adj|adv)|(?:n|v|adj|adv|noun|verb|adjective|adverb)\s*(?:phr|phrase)|(?:c|u|uncountable|countable|plural|singular|transitive|intransitive|vt|vi|pl|sg))$/i;
+  let value=String(text??'').trim();
+  for(;;){
+    const m=value.match(/\s*(?:\(([^()]*)\)|\[([^\[\]]*)\])\s*$/);
+    if(!m)break;
+    const parts=(m[1]??m[2]).replace(/\./g,'').trim().split(/\s*(?:[,;/&|]|\band\b)\s*/i);
+    if(!parts.length||!parts.every(p=>tags.test(p.trim())))break;
+    value=value.slice(0,m.index).trim();
+  }
+  return value;
+}
+function speak(text){if(!window.speechSynthesis){notice('Trình duyệt không hỗ trợ phát âm.');return;}const spoken=pronunciationText(text);if(!spoken)return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(spoken);u.lang='en-US';speechSynthesis.speak(u);}
 async function detectAdmin(){
   state.admin=false;
   const session=requireOK(await db.auth.getSession()).session;
