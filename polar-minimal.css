@@ -264,3 +264,43 @@ body:has(#bw-claim-form) #app::after{content:none}
 .report-completion-card p{margin:4px 0}
 .report-completion-note{margin-bottom:20px}
 @media(max-width:600px){.report-completion-grid{grid-template-columns:1fr}.report-completion-card{padding:16px}}
+
+/* Consistent learning typography: flashcards, quizzes and answer review. */
+.study{
+  font-family:Arial,"Helvetica Neue",sans-serif;
+  font-weight:400;
+  font-synthesis:none;
+  letter-spacing:normal;
+}
+.study button,.study input,.study select,.study textarea{
+  font-family:inherit;
+  letter-spacing:normal;
+  font-synthesis:none;
+}
+.study h1,.study h2,.study h3,.study strong,.study b{
+  font-family:inherit;
+  letter-spacing:normal;
+  font-weight:700;
+}
+.study > .panel:not(.resultbox) > h2{
+  font-size:clamp(23px,3vw,32px)!important;
+  line-height:1.45;
+  font-weight:400;
+  overflow-wrap:anywhere;
+}
+.study .option{
+  font-weight:400;
+  font-size:16px;
+  line-height:1.5;
+  overflow-wrap:anywhere;
+}
+.study .option > span:last-child{min-width:0}
+.study .option .letter{font-weight:700;font-size:14px}
+.study .study-actions button{font-size:14px;font-weight:400}
+.study .study-actions button.primary{font-weight:700}
+.study .reviewrow{line-height:1.6;overflow-wrap:anywhere}
+.study .reviewrow strong{letter-spacing:normal}
+@media(max-width:780px){
+  .study .option{font-size:15px}
+  .study > .panel:not(.resultbox) > h2{font-size:clamp(21px,5.2vw,27px)!important}
+}
