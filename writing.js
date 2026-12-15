@@ -20,6 +20,24 @@ async function run(fn){if(busy)return;busy=true;note();try{await fn();}catch(e){
 const rpc=async(name,args)=>must(await db.rpc(name,args));
 const button=(id,label,primary=false)=>'<button type="button" id="'+id+'"'+(primary?' class="primary"':'')+'>'+esc(label)+'</button>';
 const date=v=>v?new Date(v).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'}):'';
+
+const deadlineInput=v=>{if(!v)return '';const d=new Date(v);return Number.isFinite(d.getTime())?new Date(d.getTime()+25200000).toISOString().slice(0,16):'';};
+function parseDeadline(value){
+ const v=String(value||'').trim();if(!v)return null;
+ if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(v))throw Error('Hạn nộp không hợp lệ.');
+ const d=new Date(v+':00+07:00');if(!Number.isFinite(d.getTime())||deadlineInput(d)!==v)throw Error('Hạn nộp không hợp lệ.');
+ return d.toISOString();
+}
+const deadlineLabel=a=>a.deadline_at?'Hạn nộp: '+date(a.deadline_at)+' (giờ VN)':'Không có hạn nộp';
+const overdue=a=>!!a.deadline_at&&Date.now()>Date.parse(a.deadline_at);
+function deadlineStatus(a,versions=[]){
+ if(!a.deadline_at)return '';
+ const first=versions.find(v=>v.version===1);
+ if(first){const late=Date.parse(first.submitted_at)>Date.parse(a.deadline_at);return '<span class="w-tag '+(late?'rewrite':'done')+'">'+(late?'Nộp trễ':'Nộp đúng hạn')+'</span>';}
+ return overdue(a)?'<span class="w-tag rewrite">Quá hạn · Chưa nộp</span>':'';
+}
+const deadlineNote=a=>'<p class="w-note">'+esc(deadlineLabel(a))+'</p>';
+function deadlineError(e){if(['42703','PGRST204'].includes(e?.code)&&/deadline_at/i.test(errorText(e)))throw Error('Cần chạy writing-deadline.sql trong Supabase trước khi lưu hạn nộp.');throw e;}
 const words=t=>(String(t).trim().match(/\S+/g)||[]).length;
 const band=v=>v==null?'—':Number(v).toFixed(1);
 const taskLabel=a=>'Task '+a.task;
@@ -54,7 +72,7 @@ function renderStudent(){
  '<h2 style="margin-bottom:12px">Bài được giao</h2><div class="w-list">'+(list.map(a=>{
    const v=myVersions(a.id),latest=v[0],next=latest?latest.version+1:1,can=!latest&&a.published||latest?.returned_at&&latest.rewrite_required;
    const saved=can&&get(draftKey(a.id,next));
-   return '<div class="w-item"><div><h3>'+esc(a.title)+'</h3><p>'+taskLabel(a)+' · '+(a.published?'Đang mở':'Đã ẩn')+(latest?' · Lần '+latest.version:'')+'</p>'+tag(latest)+(saved?' <span class="w-tag">Có bản nháp</span>':'')+'</div><div class="w-actions">'+(latest?'<button type="button" data-review="'+esc(a.id)+'">Xem bài / nhận xét</button>':'')+(can?'<button class="primary" type="button" data-write="'+esc(a.id)+'">'+(latest?'Viết lại':saved?'Tiếp tục làm':'Làm bài')+'</button>':'')+'</div></div>';
+   return '<div class="w-item"><div><h3>'+esc(a.title)+'</h3><p>'+taskLabel(a)+' · '+(a.published?'Đang mở':'Đã ẩn')+(latest?' · Lần '+latest.version:'')+'</p>'+deadlineNote(a)+tag(latest)+' '+deadlineStatus(a,v)+(saved?' <span class="w-tag">Có bản nháp</span>':'')+'</div><div class="w-actions">'+(latest?'<button type="button" data-review="'+esc(a.id)+'">Xem bài / nhận xét</button>':'')+(can?'<button class="primary" type="button" data-write="'+esc(a.id)+'">'+(latest?'Viết lại':saved?'Tiếp tục làm':'Làm bài')+'</button>':'')+'</div></div>';
  }).join('')||'<div class="w-panel w-muted">Chưa có đề Writing được mở.</div>')+'</div>');
  bind('link-class',loginStudent);
  bind('refresh-student',()=>run(studentDashboard));
@@ -106,7 +124,7 @@ async function openWrite(id){
  if(!prev&&!a.published)throw Error('Đề đã đóng.');
  const version=prev?prev.version+1:1,k=draftKey(id,version),draft=get(k);
  show(header(a.title,taskLabel(a)+' · '+(version===1?'Bài nộp đầu tiên':'Bản viết lại lần '+(version-1)),button('back-student','← Danh sách'))+
- '<div class="w-layout"><section class="w-panel"><h2>Đề bài</h2>'+promptHTML(a)+'<p class="w-note">Đề bài không hỗ trợ sao chép.</p>'+(prev?'<details class="w-revision"><summary style="cursor:pointer;font-weight:700">Xem bài cũ và nhận xét giáo viên</summary>'+feedbackHTML(prev,a)+'</details>':'')+'</section><section class="w-panel"><h2>'+ (prev?'Viết lại bài':'Bài làm của em')+'</h2><form id="essay-form" class="w-form"><textarea class="w-editor" id="essay" name="essay" required maxlength="30000" placeholder="Tự nhập bài viết tại đây…" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off">'+esc(draft?.essay||'')+'</textarea><div class="w-meta"><span id="word-count">0 từ</span><span id="draft-state">Lưu nháp trên thiết bị</span></div><p class="w-note">Không dán văn bản. Mục tiêu tối thiểu '+(a.task===1?150:250)+' từ; số từ chỉ là thông tin tham khảo.</p><button type="submit" id="submit-essay" class="primary">'+(prev?'Nộp bài viết lại':'Nộp bài')+'</button></form></section></div>');
+ '<div class="w-layout"><section class="w-panel"><h2>Đề bài</h2>'+promptHTML(a)+'<p class="w-note">Đề bài không hỗ trợ sao chép.</p>'+deadlineNote(a)+(!prev&&overdue(a)?'<p class="w-tag rewrite">Đã quá hạn. Em vẫn có thể nộp bài, nhưng sẽ được ghi nhận nộp trễ.</p>':'')+(prev?'<details class="w-revision"><summary style="cursor:pointer;font-weight:700">Xem bài cũ và nhận xét giáo viên</summary>'+feedbackHTML(prev,a)+'</details>':'')+'</section><section class="w-panel"><h2>'+ (prev?'Viết lại bài':'Bài làm của em')+'</h2><form id="essay-form" class="w-form"><textarea class="w-editor" id="essay" name="essay" required maxlength="30000" placeholder="Tự nhập bài viết tại đây…" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off">'+esc(draft?.essay||'')+'</textarea><div class="w-meta"><span id="word-count">0 từ</span><span id="draft-state">Lưu nháp trên thiết bị</span></div><p class="w-note">Không dán văn bản. Mục tiêu tối thiểu '+(a.task===1?150:250)+' từ; số từ chỉ là thông tin tham khảo.</p><button type="submit" id="submit-essay" class="primary">'+(prev?'Nộp bài viết lại':'Nộp bài')+'</button></form></section></div>');
  lockPrompt();const el=$('essay');lockEssay(el);
  const save=()=>{const ok=put(k,{essay:el.value,updated:Date.now()});$('word-count').textContent=words(el.value)+' từ';$('draft-state').textContent=ok?'Đã lưu nháp trên máy':'Không lưu được nháp trên máy';};
  el.addEventListener('input',save);save();
@@ -124,7 +142,7 @@ async function openReview(id){
  if(!versions.length)throw Error('Chưa có bài đã nộp.');
  const render=v=>{
   show(header(a.title,'Bài đã nộp · '+taskLabel(a),button('back-student','← Danh sách')+(versions[0].returned_at&&versions[0].rewrite_required?button('rewrite-now','Viết lại và nộp',true):''))+
-  '<div class="w-layout"><section class="w-panel"><h2>Đề bài</h2>'+promptHTML(a)+'<h3>Các lần nộp</h3><div class="w-history">'+versions.map(x=>'<button type="button" data-version="'+x.version+'"'+(x.version===v.version?' class="primary"':'')+'>Lần '+x.version+' · '+esc(date(x.submitted_at))+' · '+esc(stateOf(x)[0])+'</button>').join('')+'</div></section><section class="w-panel"><div class="w-actions"><h2 style="margin:0">Bài lần '+v.version+'</h2>'+tag(v)+'</div><p class="w-note">'+words(v.essay)+' từ · '+esc(date(v.submitted_at))+'</p>'+feedbackHTML(v,a)+(v.rewrite_required?'<p class="w-note">Bài này cần được viết lại. Chỉ hoàn thành khi giáo viên xác nhận bản viết lại.</p>':'')+'</section></div>');
+  '<div class="w-layout"><section class="w-panel"><h2>Đề bài</h2>'+promptHTML(a)+deadlineNote(a)+deadlineStatus(a,versions)+'<h3>Các lần nộp</h3><div class="w-history">'+versions.map(x=>'<button type="button" data-version="'+x.version+'"'+(x.version===v.version?' class="primary"':'')+'>Lần '+x.version+' · '+esc(date(x.submitted_at))+' · '+esc(stateOf(x)[0])+'</button>').join('')+'</div></section><section class="w-panel"><div class="w-actions"><h2 style="margin:0">Bài lần '+v.version+'</h2>'+tag(v)+'</div><p class="w-note">'+words(v.essay)+' từ · '+esc(date(v.submitted_at))+'</p>'+feedbackHTML(v,a)+(v.rewrite_required?'<p class="w-note">Bài này cần được viết lại. Chỉ hoàn thành khi giáo viên xác nhận bản viết lại.</p>':'')+'</section></div>');
   lockPrompt();bind('back-student',()=>run(studentDashboard));bind('rewrite-now',()=>run(()=>openWrite(id)));
   app.querySelectorAll('[data-version]').forEach(b=>b.onclick=()=>render(versions.find(x=>x.version===Number(b.dataset.version))));
  };render(versions[0]);
@@ -138,13 +156,25 @@ function teacherLogin(){
 async function allRows(build){let out=[];for(let i=0;;i+=200){const page=must(await build().range(i,i+199));out.push(...page);if(page.length<200)return out;}}
 async function teacherDashboard(){
  if(!teacher){teacherLogin();return;}
- const list=must(await db.from('bw_writing_assignments').select('id,title,task,published,created_at').order('created_at',{ascending:false}));
+ let result=await db.from('bw_writing_assignments').select('id,title,task,published,created_at,deadline_at').order('created_at',{ascending:false});
+ const deadlineReady=!result.error;
+ if(result.error&&['42703','PGRST204'].includes(result.error.code)&&/deadline_at/i.test(errorText(result.error)))result=await db.from('bw_writing_assignments').select('id,title,task,published,created_at').order('created_at',{ascending:false});
+ const list=must(result);
  show(header('Chấm Writing','Giao đề, theo dõi bài nộp và chấm bài.',button('new-assignment','+ Tạo đề Writing',true)+button('assign-classes','Giao bài theo lớp')+button('refresh-teacher','Làm mới'))+
- '<div class="w-list">'+(list.map(a=>'<div class="w-item"><div><h3>'+esc(a.title)+'</h3><p>'+taskLabel(a)+' · '+esc(date(a.created_at))+'</p><span class="w-tag '+(a.published?'done':'')+'">'+(a.published?'Đang mở':'Bản nháp / đã ẩn')+'</span></div><div class="w-actions"><button type="button" data-toggle="'+a.id+'">'+(a.published?'Ẩn đề':'Mở đề')+'</button><button type="button" class="primary" data-assignment="'+a.id+'">Xem bài nộp</button></div></div>').join('')||'<div class="w-panel w-muted">Chưa có đề Writing. Bấm Tạo đề Writing để bắt đầu.</div>')+'</div>');
+ '<div class="w-list">'+(list.map(a=>'<div class="w-item"><div><h3>'+esc(a.title)+'</h3><p>'+taskLabel(a)+' · '+esc(date(a.created_at))+'</p>'+deadlineNote(a)+'<span class="w-tag '+(a.published?'done':'')+'">'+(a.published?'Đang mở':'Bản nháp / đã ẩn')+'</span></div><div class="w-actions"><button type="button" data-deadline="'+a.id+'">Sửa hạn nộp</button><button type="button" data-toggle="'+a.id+'">'+(a.published?'Ẩn đề':'Mở đề')+'</button><button type="button" class="primary" data-assignment="'+a.id+'">Xem bài nộp</button></div></div>').join('')||'<div class="w-panel w-muted">Chưa có đề Writing. Bấm Tạo đề Writing để bắt đầu.</div>')+'</div>');
+ if(!deadlineReady)note('Chạy writing-deadline.sql để kích hoạt hạn nộp. Các chức năng cũ vẫn sử dụng được.');
+ app.querySelectorAll('[data-deadline]').forEach(b=>b.onclick=()=>editDeadline(list.find(a=>a.id===b.dataset.deadline),teacherDashboard));
  bind('assign-classes',()=>{location.href='classes.html';});
  bind('refresh-teacher',()=>run(teacherDashboard));bind('new-assignment',createAssignment);
  app.querySelectorAll('[data-assignment]').forEach(b=>b.onclick=()=>run(()=>teacherAssignment(b.dataset.assignment)));
  app.querySelectorAll('[data-toggle]').forEach(b=>b.onclick=()=>run(async()=>{const a=list.find(x=>x.id===b.dataset.toggle);must(await db.from('bw_writing_assignments').update({published:!a.published}).eq('id',a.id));await teacherDashboard();}));
+}
+function editDeadline(a,back){
+ if(!teacher||!a)return;
+ show(header('Sửa hạn nộp',a.title,button('cancel-deadline','← Quay lại'))+'<div class="w-panel"><form id="deadline-form" class="w-form"><label>Hạn nộp (giờ Việt Nam)<input type="datetime-local" name="deadline" value="'+esc(deadlineInput(a.deadline_at))+'"></label><p class="w-note">Để trống để bỏ hạn. Hạn dùng chung cho các lớp được giao cùng đề. Đổi hạn cập nhật trạng thái đúng/trễ theo hạn mới. Học sinh vẫn được nộp trễ; hạn này chỉ áp dụng cho lần nộp đầu.</p><div class="w-actions"><button type="submit" class="primary">Lưu hạn nộp</button>'+button('clear-deadline','Bỏ hạn nộp')+'</div></form></div>');
+ bind('cancel-deadline',()=>run(back));
+ bind('clear-deadline',()=>{$('deadline-form').elements.deadline.value='';});
+ form('deadline-form',async f=>{if(!teacher)throw Error('Cần đăng nhập giáo viên.');const deadline_at=parseDeadline(f.get('deadline'));try{must(await db.from('bw_writing_assignments').update({deadline_at}).eq('id',a.id).select('id').single());}catch(e){deadlineError(e);}await back();note('Đã cập nhật hạn nộp.');});
 }
 async function imageToJpeg(file){
  if(!file||!file.size)return '';
@@ -158,7 +188,7 @@ async function imageToJpeg(file){
 function createAssignment(){
  let imageData='',imageGeneration=0,imagePending=false;
  show(header('Tạo đề Writing','Hỗ trợ cả Task 1 và Task 2, có thể kèm ảnh biểu đồ hoặc bản đồ.',button('back-teacher','← Danh sách đề'))+
- '<div class="w-panel"><form id="assignment-form" class="w-form"><label>Tên bài<input name="title" required maxlength="160" placeholder="Ví dụ: Writing Task 1 – Museum visitors"></label><label>Loại bài<select name="task"><option value="1">Task 1</option><option value="2">Task 2</option></select></label><label>Nội dung đề<textarea name="prompt" required maxlength="15000" placeholder="Nhập câu hỏi IELTS Writing…"></textarea></label><div class="w-image-field"><strong>Ảnh đề / biểu đồ (tùy chọn)</strong><div id="image-paste-zone" class="w-image-paste" tabindex="0" role="group" aria-label="Dán ảnh đề bài"><strong>Bấm vào đây rồi dán ảnh</strong><span>Command + V (Mac) / Ctrl + V (Windows)</span><small>Hoặc kéo thả ảnh vào khung này</small><img id="image-preview" alt="Ảnh đề xem trước" hidden></div><div class="w-actions"><label class="w-file-label">Chọn file nếu cần<input type="file" id="assignment-image-file" accept="image/png,image/jpeg,image/webp"></label><button type="button" id="remove-assignment-image" hidden>Xóa ảnh</button></div><p class="w-note" id="image-status" role="status">Có thể copy ảnh từ PDF, Word, Google Docs hoặc ảnh chụp màn hình.</p></div><label class="w-inline" style="display:flex"><input type="checkbox" name="published" checked> Mở đề cho học sinh ngay</label><p class="w-note">Đề được lưu cố định để học sinh làm và viết lại cùng một đề. Có thể ẩn đề để ngừng nhận bài mới; học sinh đã nộp vẫn xem lại được.</p><button class="primary" type="submit">Lưu đề</button></form></div>');
+ '<div class="w-panel"><form id="assignment-form" class="w-form"><label>Tên bài<input name="title" required maxlength="160" placeholder="Ví dụ: Writing Task 1 – Museum visitors"></label><label>Loại bài<select name="task"><option value="1">Task 1</option><option value="2">Task 2</option></select></label><label>Hạn nộp (giờ Việt Nam, tùy chọn)<input type="datetime-local" name="deadline"></label><p class="w-note">Để trống nếu không cần deadline. Quá hạn vẫn nhận bài và đánh dấu nộp trễ.</p><label>Nội dung đề<textarea name="prompt" required maxlength="15000" placeholder="Nhập câu hỏi IELTS Writing…"></textarea></label><div class="w-image-field"><strong>Ảnh đề / biểu đồ (tùy chọn)</strong><div id="image-paste-zone" class="w-image-paste" tabindex="0" role="group" aria-label="Dán ảnh đề bài"><strong>Bấm vào đây rồi dán ảnh</strong><span>Command + V (Mac) / Ctrl + V (Windows)</span><small>Hoặc kéo thả ảnh vào khung này</small><img id="image-preview" alt="Ảnh đề xem trước" hidden></div><div class="w-actions"><label class="w-file-label">Chọn file nếu cần<input type="file" id="assignment-image-file" accept="image/png,image/jpeg,image/webp"></label><button type="button" id="remove-assignment-image" hidden>Xóa ảnh</button></div><p class="w-note" id="image-status" role="status">Có thể copy ảnh từ PDF, Word, Google Docs hoặc ảnh chụp màn hình.</p></div><label class="w-inline" style="display:flex"><input type="checkbox" name="published" checked> Mở đề cho học sinh ngay</label><p class="w-note">Đề được lưu cố định để học sinh làm và viết lại cùng một đề. Có thể ẩn đề để ngừng nhận bài mới; học sinh đã nộp vẫn xem lại được.</p><button class="primary" type="submit">Lưu đề</button></form></div>');
  bind('back-teacher',()=>run(teacherDashboard));
  const zone=$('image-paste-zone'),preview=$('image-preview'),status=$('image-status'),fileInput=$('assignment-image-file'),removeImage=$('remove-assignment-image'),submit=$('assignment-form').querySelector('button[type=submit]');
  async function useImage(file){
@@ -185,7 +215,7 @@ function createAssignment(){
  zone.addEventListener('drop',e=>{e.preventDefault();zone.classList.remove('dragging');const file=Array.from(e.dataTransfer?.files||[]).find(x=>x.type.startsWith('image/'));if(file)void useImage(file);else status.textContent='Hãy kéo thả một file ảnh JPG, PNG hoặc WebP.';});
  fileInput.addEventListener('change',()=>{const file=fileInput.files?.[0];if(file)void useImage(file);fileInput.value='';});
  removeImage.onclick=()=>{imageGeneration++;imagePending=false;submit.disabled=false;imageData='';preview.removeAttribute('src');preview.hidden=true;removeImage.hidden=true;zone.classList.remove('has-image');status.textContent='Đã bỏ ảnh. Có thể dán ảnh mới.';};
- form('assignment-form',async f=>{const title=clean(f.get('title')),prompt=String(f.get('prompt')).trim();if(!title||!prompt)throw Error('Nhập tên và nội dung đề.');if(imagePending)throw Error('Ảnh đang được xử lý.');const image_data=imageData;must(await db.from('bw_writing_assignments').insert({title,task:Number(f.get('task')),prompt,image_data,published:f.get('published')==='on'}));await teacherDashboard();note('Đã lưu đề Writing.');});
+ form('assignment-form',async f=>{const title=clean(f.get('title')),prompt=String(f.get('prompt')).trim();if(!title||!prompt)throw Error('Nhập tên và nội dung đề.');if(imagePending)throw Error('Ảnh đang được xử lý.');const image_data=imageData,deadline_at=parseDeadline(f.get('deadline'));try{must(await db.from('bw_writing_assignments').insert({title,task:Number(f.get('task')),prompt,image_data,published:f.get('published')==='on',...(deadline_at?{deadline_at}:{})}));}catch(e){deadlineError(e);}await teacherDashboard();note('Đã lưu đề Writing.');});
 }
 async function teacherAssignment(id){
  if(!teacher)throw Error('Cần đăng nhập giáo viên.');
@@ -199,16 +229,16 @@ async function teacherAssignment(id){
  const students=[...groups.values()].map(v=>v.sort((a,b)=>b.version-a.version)).sort((a,b)=>a[0].student_name.localeCompare(b[0].student_name,'vi'));
  activeAssignment=id;
  const count=students.length,waiting=students.filter(v=>!v[0].returned_at).length,done=students.filter(v=>v[0].returned_at&&!v[0].rewrite_required).length;
- show(header(a.title,taskLabel(a)+' · Danh sách học sinh đã nộp',button('back-teacher','← Danh sách đề')+button('refresh-assignment','Làm mới'))+
- '<div class="w-panel" style="margin-bottom:14px"><label>Lọc lớp <select id="writing-class-filter"><option value="">Tất cả lớp</option><option value="legacy" '+(writingClass==='legacy'?'selected':'')+'>Dữ liệu cũ chưa phân lớp</option>'+classes.map(c=>'<option value="'+c.id+'" '+(writingClass===c.id?'selected':'')+'>'+esc(c.name)+'</option>').join('')+'</select></label></div>'+
+ show(header(a.title,taskLabel(a)+' · Danh sách học sinh đã nộp',button('back-teacher','← Danh sách đề')+button('edit-assignment-deadline','Sửa hạn nộp')+button('refresh-assignment','Làm mới'))+
+ '<div class="w-panel" style="margin-bottom:14px">'+deadlineNote(a)+'<label>Lọc lớp <select id="writing-class-filter"><option value="">Tất cả lớp</option><option value="legacy" '+(writingClass==='legacy'?'selected':'')+'>Dữ liệu cũ chưa phân lớp</option>'+classes.map(c=>'<option value="'+c.id+'" '+(writingClass===c.id?'selected':'')+'>'+esc(c.name)+'</option>').join('')+'</select></label></div>'+
  '<div class="w-counts"><div><strong>'+count+'</strong><small>Đã nộp</small></div><div><strong>'+waiting+'</strong><small>Chờ chấm</small></div><div><strong>'+done+'</strong><small>Hoàn thành</small></div></div>'+
  '<details class="w-panel" style="margin-bottom:18px"><summary style="cursor:pointer;font-weight:700">Xem đề bài</summary>'+promptHTML(a)+'</details>'+
  '<div class="tablewrap"><table><thead><tr><th>Học sinh</th><th>Lớp</th><th>Lần nộp</th><th>Giờ nộp</th><th>Overall</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>'+
- students.map(v=>{const x=v[0];return '<tr><td>'+esc(x.student_name)+' <small>('+esc(x.student_id.slice(0,6))+')</small></td><td>'+esc(classes.find(c=>c.id===x.class_id)?.name||'Dữ liệu cũ')+'</td><td>'+x.version+'</td><td>'+esc(date(x.submitted_at))+'</td><td>'+band(x.overall)+'</td><td>'+tag(x)+'</td><td><button type="button" data-grade="'+x.id+'">'+(x.returned_at?'Xem nhận xét':'Chấm bài')+'</button>'+(v.length>1?' <button type="button" data-history="'+x.student_id+'">Lịch sử</button>':'')+'</td></tr>';}).join('')+
- missing.map(r=>'<tr><td>'+esc(r.name)+'</td><td>'+esc(classes.find(c=>c.id===writingClass)?.name||'')+'</td><td>—</td><td>—</td><td>—</td><td><span class="w-tag">Chưa nộp</span></td><td>—</td></tr>').join('')+
+ students.map(v=>{const x=v[0];return '<tr><td>'+esc(x.student_name)+' <small>('+esc(x.student_id.slice(0,6))+')</small></td><td>'+esc(classes.find(c=>c.id===x.class_id)?.name||'Dữ liệu cũ')+'</td><td>'+x.version+'</td><td>'+esc(date(x.submitted_at))+'</td><td>'+band(x.overall)+'</td><td>'+tag(x)+' '+deadlineStatus(a,v)+'</td><td><button type="button" data-grade="'+x.id+'">'+(x.returned_at?'Xem nhận xét':'Chấm bài')+'</button>'+(v.length>1?' <button type="button" data-history="'+x.student_id+'">Lịch sử</button>':'')+'</td></tr>';}).join('')+
+ missing.map(r=>'<tr><td>'+esc(r.name)+'</td><td>'+esc(classes.find(c=>c.id===writingClass)?.name||'')+'</td><td>—</td><td>—</td><td>—</td><td><span class="w-tag">Chưa nộp</span>'+deadlineStatus(a)+'</td><td>—</td></tr>').join('')+
  (count||missing.length?'':'<tr><td colspan="7">Chưa có học sinh nộp bài.</td></tr>')+'</tbody></table></div><p class="w-note">Đã nộp tính theo hồ sơ học sinh, không theo số lần nộp. Chọn lớp đã được giao đề để xem cả học sinh chưa nộp. Chưa nộp (danh sách đang chọn): '+missing.length+'. Cần viết lại: '+(count-waiting-done)+'.</p><div id="history-list" class="w-section"></div>');
  $('writing-class-filter').onchange=()=>{writingClass=$('writing-class-filter').value;run(()=>teacherAssignment(id));};
- bind('back-teacher',()=>run(teacherDashboard));bind('refresh-assignment',()=>run(()=>teacherAssignment(id)));
+ bind('back-teacher',()=>run(teacherDashboard));bind('refresh-assignment',()=>run(()=>teacherAssignment(id)));bind('edit-assignment-deadline',()=>editDeadline(a,()=>teacherAssignment(id)));
  app.querySelectorAll('[data-grade]').forEach(b=>b.onclick=()=>run(()=>teacherGrade(b.dataset.grade,a)));
  app.querySelectorAll('[data-history]').forEach(b=>b.onclick=()=>{const v=groups.get(b.dataset.history);$('history-list').innerHTML='<div class="w-panel"><h2>'+esc(v[0].student_name)+' · Lịch sử nộp</h2><div class="w-history">'+v.map(x=>'<button type="button" data-history-grade="'+x.id+'">Lần '+x.version+' · '+esc(date(x.submitted_at))+' · '+band(x.overall)+'</button>').join('')+'</div></div>';app.querySelectorAll('[data-history-grade]').forEach(c=>c.onclick=()=>run(()=>teacherGrade(c.dataset.historyGrade,a)));});
 }
