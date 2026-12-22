@@ -13,10 +13,20 @@ const B=window.BWClass;
 const errorText=e=>e?.message||String(e);
 const must=r=>{if(r.error)throw r.error;return r.data;};
 function note(text='',bad=false){$('w-notice').textContent=text;$('w-notice').classList.toggle('bad',bad);}
-function show(html){app.innerHTML=html;note();}
+let pendingWrite=null,writeTimer;
+function flushWrite(){
+ clearTimeout(writeTimer);
+ const fn=pendingWrite;pendingWrite=null;
+ if(fn)fn();
+}
+function scheduleWrite(fn){clearTimeout(writeTimer);pendingWrite=fn;writeTimer=setTimeout(flushWrite,200);}
+function cancelWrite(){clearTimeout(writeTimer);pendingWrite=null;}
+window.addEventListener('pagehide',flushWrite);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)flushWrite();});
+function show(html){flushWrite();app.innerHTML=html;note();}
 function bind(id,fn){const el=$(id);if(el)el.addEventListener('click',fn);}
 function form(id,fn){const el=$(id);if(el)el.onsubmit=e=>{e.preventDefault();const f=new FormData(el);run(()=>fn(f));};}
-async function run(fn){if(busy)return;busy=true;note();try{await fn();}catch(e){note(errorText(e),true);}finally{busy=false;}}
+async function run(fn){if(busy)return;busy=true;note();try{flushWrite();await fn();}catch(e){note(errorText(e),true);}finally{busy=false;}}
 const rpc=async(name,args)=>must(await db.rpc(name,args));
 const button=(id,label,primary=false)=>'<button type="button" id="'+id+'"'+(primary?' class="primary"':'')+'>'+esc(label)+'</button>';
 const date=v=>v?new Date(v).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'}):'';
@@ -52,6 +62,7 @@ const validImage=s=>typeof s==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=
 function updateTeacherNav(){$('go-teacher').hidden=!teacher;$('go-classes').hidden=!teacher;$('teacher-login').textContent=teacher?'Đăng xuất giáo viên':'Đăng nhập giáo viên';}
 async function detectTeacher(){teacher=false;const auth=must(await db.auth.getSession()).session;if(auth){const a=must(await db.from('ev_admins').select('user_id').eq('user_id',auth.user.id).maybeSingle());teacher=!!a;}updateTeacherNav();}
 function loginStudent(){
+ flushWrite();
  B.login(db,app,async p=>{identity=p;classProfile=p;await studentDashboard();},x=>note(x,true),identity);
 }
 async function studentDashboard(){
@@ -59,11 +70,20 @@ async function studentDashboard(){
  if(!identity||!validCode(identity.code)){loginStudent();return;}
  try{classProfile=await B.profile(db,identity);}catch(e){if(/Không tìm thấy mã cá nhân|Mã cá nhân không hợp lệ/.test(errorText(e))){B.clear();identity=null;classProfile=null;loginStudent();note('Phiên đăng nhập đã hết hiệu lực. Chọn lớp và nhập lại họ tên.',true);return;}throw e;}
  identity={...classProfile,code:identity.code};B.save(identity);
- const p=await rpc('bw_writing_home',{p_code:identity.code});studentHome=p;
+ const p=await rpc('bw_writing_home',{p_code:identity.code});studentHome=p;indexSubmissions(p);
  if(!classProfile.active&&!p.submissions?.length){loginStudent();return;}
  renderStudent();
 }
-function myVersions(a){return (studentHome?.submissions||[]).filter(x=>x.assignment_id===a).sort((a,b)=>b.version-a.version);}
+let versionsByAssignment=new Map();
+function indexSubmissions(home){
+ versionsByAssignment=new Map();
+ for(const sub of home?.submissions||[]){
+  if(!versionsByAssignment.has(sub.assignment_id))versionsByAssignment.set(sub.assignment_id,[]);
+  versionsByAssignment.get(sub.assignment_id).push(sub);
+ }
+ for(const versions of versionsByAssignment.values())versions.sort((a,b)=>b.version-a.version);
+}
+function myVersions(a){return versionsByAssignment.get(a)||[];}
 function renderStudent(){
  const list=studentHome?.assignments||[];
  show(header('Writing','Xin chào, '+identity.name+(classProfile?.class_name?' · '+classProfile.class_name:' · Hồ sơ cũ'),button('refresh-student','Làm mới')+button('switch-student','Đổi học sinh'))+
@@ -126,14 +146,14 @@ async function openWrite(id){
  show(header(a.title,taskLabel(a)+' · '+(version===1?'Bài nộp đầu tiên':'Bản viết lại lần '+(version-1)),button('back-student','← Danh sách'))+
  '<div class="w-layout"><section class="w-panel"><h2>Đề bài</h2>'+promptHTML(a)+'<p class="w-note">Đề bài không hỗ trợ sao chép.</p>'+deadlineNote(a)+(!prev&&overdue(a)?'<p class="w-tag rewrite">Đã quá hạn. Em vẫn có thể nộp bài, nhưng sẽ được ghi nhận nộp trễ.</p>':'')+(prev?'<details class="w-revision"><summary style="cursor:pointer;font-weight:700">Xem bài cũ và nhận xét giáo viên</summary>'+feedbackHTML(prev,a)+'</details>':'')+'</section><section class="w-panel"><h2>'+ (prev?'Viết lại bài':'Bài làm của em')+'</h2><form id="essay-form" class="w-form"><textarea class="w-editor" id="essay" name="essay" required maxlength="30000" placeholder="Tự nhập bài viết tại đây…" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off">'+esc(draft?.essay||'')+'</textarea><div class="w-meta"><span id="word-count">0 từ</span><span id="draft-state">Lưu nháp trên thiết bị</span></div><p class="w-note">Không dán văn bản. Mục tiêu tối thiểu '+(a.task===1?150:250)+' từ; số từ chỉ là thông tin tham khảo.</p><button type="submit" id="submit-essay" class="primary">'+(prev?'Nộp bài viết lại':'Nộp bài')+'</button></form></section></div>');
  lockPrompt();const el=$('essay');lockEssay(el);
- const save=()=>{const ok=put(k,{essay:el.value,updated:Date.now()});$('word-count').textContent=words(el.value)+' từ';$('draft-state').textContent=ok?'Đã lưu nháp trên máy':'Không lưu được nháp trên máy';};
- el.addEventListener('input',save);save();
+ const save=()=>{const ok=put(k,{essay:el.value,updated:Date.now()});$('draft-state').textContent=ok?'Đã lưu nháp trên máy':'Không lưu được nháp trên máy';};
+ el.addEventListener('input',()=>{$('word-count').textContent=words(el.value)+' từ';scheduleWrite(save);});$('word-count').textContent=words(el.value)+' từ';save();
  bind('back-student',()=>run(studentDashboard));
  form('essay-form',async()=>{
   const essay=el.value;if(!essay.trim())throw Error('Em chưa nhập bài viết.');
   if(!confirm('Nộp bài cho giáo viên? Em sẽ không thể sửa bản đã nộp.'))return;
-  const btn=$('submit-essay');btn.disabled=true;save();
-  try{await rpc('bw_writing_submit',{p_code:identity.code,p_assignment:id,p_version:version,p_essay:essay});remove(k);await studentDashboard();note('Đã nộp bài thành công.');}
+  const btn=$('submit-essay');btn.disabled=true;flushWrite();save();
+  try{await rpc('bw_writing_submit',{p_code:identity.code,p_assignment:id,p_version:version,p_essay:essay});cancelWrite();remove(k);await studentDashboard();note('Đã nộp bài thành công.');}
   finally{btn.disabled=false;}
  });
 }
@@ -219,10 +239,13 @@ function createAssignment(){
 }
 async function teacherAssignment(id){
  if(!teacher)throw Error('Cần đăng nhập giáo viên.');
- const a=must(await db.from('bw_writing_assignments').select('*').eq('id',id).single());
- const classes=must(await db.from('bw_classes').select('id,name').order('name'));
- const assigned=must(await db.from('bw_class_writing').select('class_id').eq('assignment_id',id));
- const rows=await allRows(()=>{let q=db.from('bw_writing_submissions').select('id,student_id,student_name,version,submitted_at,returned_at,overall,rewrite_required,class_id,roster_id').eq('assignment_id',id);if(writingClass==='legacy')q=q.is('class_id',null);else if(writingClass)q=q.eq('class_id',writingClass);return q.order('submitted_at',{ascending:false}).order('id');});
+ const [assignmentRes,classesRes,assignedRes,rows]=await Promise.all([
+  db.from('bw_writing_assignments').select('*').eq('id',id).single(),
+  db.from('bw_classes').select('id,name').order('name'),
+  db.from('bw_class_writing').select('class_id').eq('assignment_id',id),
+  allRows(()=>{let q=db.from('bw_writing_submissions').select('id,student_id,student_name,version,submitted_at,returned_at,overall,rewrite_required,class_id,roster_id').eq('assignment_id',id);if(writingClass==='legacy')q=q.is('class_id',null);else if(writingClass)q=q.eq('class_id',writingClass);return q.order('submitted_at',{ascending:false}).order('id');})
+ ]);
+ const a=must(assignmentRes),classes=must(classesRes),assigned=must(assignedRes);
  const roster=writingClass&&writingClass!=='legacy'&&assigned.some(x=>x.class_id===writingClass)?must(await db.from('bw_class_roster').select('id,name').eq('class_id',writingClass).eq('active',true).order('name')):[];
  const submitted=new Set(rows.map(x=>x.roster_id));const missing=roster.filter(r=>!submitted.has(r.id));
  const groups=new Map();for(const r of rows){if(!groups.has(r.student_id))groups.set(r.student_id,[]);groups.get(r.student_id).push(r);}
@@ -266,9 +289,9 @@ async function teacherGrade(id,a){
  app.querySelectorAll('[data-mark-type]').forEach(b=>b.onclick=()=>{select();markType=b.dataset.markType;app.querySelectorAll('[data-mark-type]').forEach(x=>x.classList.toggle('active',x===b));$('replacement-label').hidden=markType!=='replace';});
  bind('apply-mark',()=>{select();if(!selection){note('Bôi đen một đoạn trong bài gốc trước.',true);return;}if(draft.annotations.some(m=>m.start<selection.end&&m.end>selection.start)){note('Đoạn này trùng vùng đã sửa. Hãy bỏ nhận xét cũ trước.',true);return;}if(draft.annotations.length>=250){note('Tối đa 250 vùng sửa cho mỗi bài.',true);return;}const replacement=$('replacement').value,comment=$('mark-comment').value;if(markType==='replace'&&!replacement.trim()){note('Nhập nội dung thay thế.',true);return;}if(markType==='comment'&&!comment.trim()){note('Nhập nhận xét.',true);return;}draft.annotations.push({...selection,type:markType,replacement:markType==='replace'?replacement:'',comment});$('replacement').value='';$('mark-comment').value='';selection=null;original.setSelectionRange(0,0);$('selected-text').textContent='Chưa chọn đoạn.';preview();saveGrade();note();});
  for(const k of ['ta','cc','lr','gra'])$('score-'+k).addEventListener('change',saveGrade);
- $('feedback').addEventListener('input',saveGrade);$('rewrite').addEventListener('change',saveGrade);
+ $('feedback').addEventListener('input',()=>scheduleWrite(saveGrade));$('rewrite').addEventListener('change',saveGrade);
  preview();saveGrade();
- form('grade-form',async()=>{saveGrade();if(['ta','cc','lr','gra'].some(k=>draft[k]===''))throw Error('Nhập đủ 4 tiêu chí.');if(!confirm('Trả bài và điểm cho học sinh? '+(draft.rewrite?'Học sinh sẽ phải viết lại.':'Bài sẽ được đánh dấu hoàn thành.')))return;const b=$('return-button');b.disabled=true;try{await rpc('bw_writing_return',{p_submission:id,p_ta:Number(draft.ta),p_cc:Number(draft.cc),p_lr:Number(draft.lr),p_gra:Number(draft.gra),p_feedback:draft.feedback,p_annotations:draft.annotations,p_rewrite:draft.rewrite});remove(gradeKey(id));await teacherAssignment(a.id);note('Đã trả bài cho học sinh.');}finally{b.disabled=false;}});
+ form('grade-form',async()=>{flushWrite();saveGrade();if(['ta','cc','lr','gra'].some(k=>draft[k]===''))throw Error('Nhập đủ 4 tiêu chí.');if(!confirm('Trả bài và điểm cho học sinh? '+(draft.rewrite?'Học sinh sẽ phải viết lại.':'Bài sẽ được đánh dấu hoàn thành.')))return;const b=$('return-button');b.disabled=true;try{await rpc('bw_writing_return',{p_submission:id,p_ta:Number(draft.ta),p_cc:Number(draft.cc),p_lr:Number(draft.lr),p_gra:Number(draft.gra),p_feedback:draft.feedback,p_annotations:draft.annotations,p_rewrite:draft.rewrite});cancelWrite();remove(gradeKey(id));await teacherAssignment(a.id);note('Đã trả bài cho học sinh.');}finally{b.disabled=false;}});
 }
 $('go-vocab').onclick=()=>{location.href='./';};
 $('go-classes').onclick=()=>{location.href='classes.html';};
