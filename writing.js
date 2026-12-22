@@ -126,15 +126,19 @@ function markHTML(s){
   else if(m.type==='bold')out+='<strong>'+raw+'</strong>';
   else if(m.type==='italic')out+='<em>'+raw+'</em>';
   else out+='<span class="w-comment">'+raw+'</span>';
-  if(m.comment||m.type==='comment'||m.type==='replace'||m.type==='delete')out+='<sup>['+n+']</sup>';
+  if(m.voice||m.comment||m.type==='comment'||m.type==='replace'||m.type==='delete')out+='<sup>['+n+(m.voice?' 🎧':'')+']</sup>';
   pos=m.end;
  }
  return '<div class="w-marked">'+out+esc(essay.slice(pos))+'</div>';
 }
 const typeName={replace:'Sửa từ/cụm từ',delete:'Gạch bỏ',highlight:'Tô sáng',underline:'Gạch chân',comment:'Nhận xét',bold:'In đậm',italic:'In nghiêng'};
+function voicePlayer(data){
+ if(typeof data!=='string'||!/^data:audio\/(webm|ogg|mp4);base64,[A-Za-z0-9+/]+=*$/.test(data))return '';
+ return '<audio controls preload="none" aria-label="Nghe giải thích" style="display:block;width:100%;max-width:360px" src="'+data+'"></audio>';
+}
 function annotationsHTML(s,editable=false){
  const marks=(Array.isArray(s.annotations)?s.annotations:[]).slice().sort((a,b)=>a.start-b.start);
- return marks.map((m,i)=>'<div class="w-annotation"><div class="w-actions"><strong>['+(i+1)+'] '+esc(typeName[m.type]||m.type)+'</strong>'+(editable?'<button type="button" data-remove-mark="'+i+'">Bỏ</button>':'')+'</div><p>“'+esc(String(s.essay).slice(m.start,m.end))+'”'+(m.type==='replace'?' → <strong>'+esc(m.replacement)+'</strong>':'')+'</p>'+(m.comment?'<p>'+esc(m.comment)+'</p>':'')+'</div>').join('');
+ return marks.map((m,i)=>'<div class="w-annotation"><div class="w-actions"><strong>['+(i+1)+'] '+esc(typeName[m.type]||m.type)+'</strong>'+(editable?'<button type="button" data-edit-mark="'+i+'">Sửa / ghi âm</button><button type="button" data-remove-mark="'+i+'">Bỏ</button>':'')+'</div><p>“'+esc(String(s.essay).slice(m.start,m.end))+'”'+(m.type==='replace'?' → <strong>'+esc(m.replacement)+'</strong>':'')+'</p>'+(m.comment?'<p>'+esc(m.comment)+'</p>':'')+voicePlayer(m.voice)+'</div>').join('');
 }
 function scoreHTML(s,a){return '<div class="w-scoreboard">'+[[taskCriterion(a),s.ta],['CC',s.cc],['LR',s.lr],['GRA',s.gra],['Overall',s.overall]].map(([k,v])=>'<div><small>'+k+'</small><strong>'+band(v)+'</strong></div>').join('')+'</div>';}
 function feedbackHTML(s,a){return s.returned_at?scoreHTML(s,a)+markHTML(s)+(s.annotations?.length?'<div class="w-list w-section">'+annotationsHTML(s)+'</div>':'')+'<h3>Nhận xét chung</h3><div class="w-feedback">'+esc(s.feedback||'Không có nhận xét chung.')+'</div>':'<div class="w-marked">'+esc(s.essay)+'</div><p class="w-note">Đang chờ giáo viên chấm.</p>';}
@@ -277,21 +281,199 @@ async function teacherGrade(id,a){
  let selection=null,markType='replace';
  show(header(s.student_name,'Lần '+s.version+' · '+a.title+' · '+words(s.essay)+' từ',button('back-assignment','← Danh sách bài nộp'))+
  '<div class="w-layout"><section class="w-panel"><h2>Đề bài</h2>'+promptHTML(a)+'<details class="w-section"><summary style="cursor:pointer;font-weight:700">Bản gốc</summary><div class="w-marked">'+esc(s.essay)+'</div></details><h3 class="w-section">Bài đã sửa · xem trước</h3><div id="grade-preview"></div><div id="grade-marks" class="w-list w-section"></div></section>'+
- '<section class="w-panel"><h2>Chấm &amp; sửa bài</h2><p class="w-note">Bôi đen đoạn trong bản gốc bên dưới, chọn công cụ, thêm nội dung sửa hoặc nhận xét rồi bấm Áp dụng. Bản gốc không bị ghi đè.</p><textarea class="w-original" id="original" readonly spellcheck="false">'+esc(s.essay)+'</textarea><div class="w-note" id="selected-text">Chưa chọn đoạn.</div><div class="w-toolbar">'+[['replace','Sửa / thay thế'],['delete','Gạch bỏ'],['highlight','Tô sáng'],['underline','Gạch chân'],['comment','Nhận xét'],['bold','B'],['italic','I']].map(([k,l])=>'<button type="button" data-mark-type="'+k+'"'+(k===markType?' class="active"':'')+'>'+l+'</button>').join('')+'</div>'+
- '<div class="w-grade-form"><label id="replacement-label">Nội dung thay thế<input id="replacement" maxlength="1000" placeholder="Nhập từ hoặc câu đúng"></label><label>Giải thích / nhận xét<textarea id="mark-comment" maxlength="3000" placeholder="Ví dụ: GRA – Sửa cấu trúc câu"></textarea></label>'+button('apply-mark','Áp dụng sửa / nhận xét',true)+'</div>'+
+ '<section class="w-panel"><h2>Chấm &amp; sửa bài</h2><p class="w-note">Bôi đen rồi gõ từ mới và nhấn Enter. Delete để gạch bỏ, Esc để hủy. Bản gốc được giữ nguyên.</p><div id="mark-editor"><textarea class="w-original" id="original" readonly spellcheck="false">'+esc(s.essay)+'</textarea><div class="w-note" id="selected-text">Chưa chọn đoạn.</div><div class="w-actions" style="margin-top:8px">'+button('record-mark','Ghi âm',true)+button('cancel-mark','Hủy')+'<small id="voice-budget"></small></div><div id="mark-status" role="status" style="font-weight:700;margin:6px 0"></div><div id="voice-preview"></div><button type="button" id="clear-voice" hidden>Bỏ ghi âm</button><div class="w-toolbar">'+[['replace','Sửa / thay thế'],['delete','Gạch bỏ'],['highlight','Tô sáng'],['underline','Gạch chân'],['comment','Nhận xét'],['bold','B'],['italic','I']].map(([k,l])=>'<button type="button" data-mark-type="'+k+'"'+(k===markType?' class="active"':'')+'>'+l+'</button>').join('')+'</div>'+
+ '<div class="w-grade-form"><label id="replacement-label">Nội dung thay thế<input id="replacement" maxlength="1000" placeholder="Nhập từ hoặc câu đúng"></label><label>Giải thích / nhận xét<textarea id="mark-comment" maxlength="3000" placeholder="Ví dụ: GRA – Sửa cấu trúc câu"></textarea></label>'+button('apply-mark','Áp dụng · Enter',true)+'</div></div>'+
  '<form id="grade-form" class="w-form w-section"><h2>Điểm IELTS Writing</h2><div class="w-grade-grid">'+scoreSelect('ta',taskCriterion(a),draft.ta)+scoreSelect('cc','CC',draft.cc)+scoreSelect('lr','LR',draft.lr)+scoreSelect('gra','GRA',draft.gra)+'<div class="w-grade-box">Overall<strong id="overall">—</strong></div></div><p class="w-note">Overall của bài này = trung bình 4 tiêu chí, làm tròn đến 0.5; không phải điểm Writing chính thức của cả hai task.</p><label>Nhận xét chung<textarea id="feedback" name="feedback" maxlength="20000" placeholder="Điểm mạnh, điểm yếu, cách cải thiện…">'+esc(draft.feedback)+'</textarea></label><label class="w-inline" style="display:flex"><input id="rewrite" type="checkbox" '+(draft.rewrite?'checked ':'')+' > Yêu cầu học sinh viết lại</label><small class="w-note">Bỏ tích nếu bài đã đạt yêu cầu; học sinh sẽ nhận điểm và nhận xét, không cần nộp lại.</small><span class="w-note" id="grade-saved">Lưu bản chấm nháp trên máy.</span><button id="return-button" class="primary" type="submit">Trả bài cho học sinh</button></form></section></div>');
  bind('back-assignment',()=>run(()=>teacherAssignment(a.id)));
- const original=$('original');
- const select=()=>{const st=original.selectionStart,en=original.selectionEnd;if(en>st){selection={start:st,end:en};$('selected-text').textContent='Đã chọn: '+s.essay.slice(st,en).slice(0,160);}};
- for(const evt of ['select','mouseup','keyup','touchend'])original.addEventListener(evt,select);
  function saveGrade(){for(const k of ['ta','cc','lr','gra'])draft[k]=$('score-'+k).value;draft.feedback=$('feedback').value;draft.rewrite=$('rewrite').checked;const values=['ta','cc','lr','gra'].map(k=>draft[k]);$('overall').textContent=values.some(v=>v==='')?'—':band(Math.round(values.reduce((n,v)=>n+Number(v),0)/2)/2);$('grade-saved').textContent=put(gradeKey(id),draft)?'Đã lưu bản chấm nháp trên máy.':'Không lưu được bản chấm nháp.';}
- function preview(){draft.annotations.sort((a,b)=>a.start-b.start);const temp={essay:s.essay,annotations:draft.annotations};$('grade-preview').innerHTML=markHTML(temp);$('grade-marks').innerHTML=annotationsHTML(temp,true)||'<p class="w-note">Chưa có chỗ sửa trực tiếp.</p>';app.querySelectorAll('[data-remove-mark]').forEach(b=>b.onclick=()=>{draft.annotations.splice(Number(b.dataset.removeMark),1);preview();saveGrade();});}
- app.querySelectorAll('[data-mark-type]').forEach(b=>b.onclick=()=>{select();markType=b.dataset.markType;app.querySelectorAll('[data-mark-type]').forEach(x=>x.classList.toggle('active',x===b));$('replacement-label').hidden=markType!=='replace';});
- bind('apply-mark',()=>{select();if(!selection){note('Bôi đen một đoạn trong bài gốc trước.',true);return;}if(draft.annotations.some(m=>m.start<selection.end&&m.end>selection.start)){note('Đoạn này trùng vùng đã sửa. Hãy bỏ nhận xét cũ trước.',true);return;}if(draft.annotations.length>=250){note('Tối đa 250 vùng sửa cho mỗi bài.',true);return;}const replacement=$('replacement').value,comment=$('mark-comment').value;if(markType==='replace'&&!replacement.trim()){note('Nhập nội dung thay thế.',true);return;}if(markType==='comment'&&!comment.trim()){note('Nhập nhận xét.',true);return;}draft.annotations.push({...selection,type:markType,replacement:markType==='replace'?replacement:'',comment});$('replacement').value='';$('mark-comment').value='';selection=null;original.setSelectionRange(0,0);$('selected-text').textContent='Chưa chọn đoạn.';preview();saveGrade();note();});
+ const original=$('original'),replacement=$('replacement'),comment=$('mark-comment'),mic=$('record-mark');
+ let editing=null,voice='',session=null;
+ const status=(msg='')=>{$('mark-status').textContent=msg;};
+ // jsonb adds whitespace after separators. Reserve space for further text edits.
+ function size(marks){
+  return new TextEncoder().encode(JSON.stringify(marks)).length+marks.length*18;
+ }
+ function remaining(){
+  return Math.max(0,190000-size(draft.annotations.filter(m=>m!==editing)));
+ }
+ function setType(type){
+  markType=type;
+  app.querySelectorAll('[data-mark-type]').forEach(x=>x.classList.toggle('active',x.dataset.markType===type));
+  $('replacement-label').style.display=type==='replace'?'':'none';
+ }
+ function setVoice(data){
+  voice=data;
+  $('voice-preview').innerHTML=voicePlayer(data);
+  $('clear-voice').hidden=!data;
+  $('voice-budget').textContent=Math.floor(remaining()/1000)+' KB cho bản thu tiếp theo';
+ }
+ function select(){
+  if(session)return;
+  let start=original.selectionStart,end=original.selectionEnd;
+  const raw=s.essay.slice(start,end);
+  start+=raw.length-raw.trimStart().length;
+  end-=raw.length-raw.trimEnd().length;
+  if(start>=end){
+   if(selection&&!voice&&!replacement.value&&!comment.value){
+    selection=null;editing=null;$('selected-text').textContent='Chưa chọn đoạn.';
+   }
+   return;
+  }
+  if(selection?.start===start&&selection.end===end)return;
+  const match=draft.annotations.find(m=>m.start===start&&m.end===end);
+  if(selection&&(voice!==(editing?.voice||'')||replacement.value!==(editing?.replacement||'')||comment.value!==(editing?.comment||''))){
+   if(!confirm('Bỏ nội dung chưa áp dụng để chọn đoạn khác?')){
+    if(selection)original.setSelectionRange(selection.start,selection.end);
+    return;
+   }
+  }
+  selection={start,end};editing=match||null;
+  replacement.value=match?.replacement||'';comment.value=match?.comment||'';
+  setType(match?.type||'replace');setVoice(match?.voice||'');
+  $('selected-text').textContent='“'+s.essay.slice(start,end).slice(0,160)+'”';
+  status();
+ }
+ function reset(){
+  editing=null;selection=null;replacement.value=comment.value='';
+  setType('replace');setVoice('');original.setSelectionRange(0,0);
+  $('selected-text').textContent='Chưa chọn đoạn.';status();
+ }
+ function preview(){
+  draft.annotations.sort((a,b)=>a.start-b.start);
+  const temp={essay:s.essay,annotations:draft.annotations};
+  $('grade-preview').innerHTML=markHTML(temp);
+  $('grade-marks').innerHTML=annotationsHTML(temp,true)||'<p class="w-note">Chưa có chỗ sửa trực tiếp.</p>';
+  app.querySelectorAll('[data-remove-mark]').forEach(b=>b.onclick=()=>{
+   if(session)return;
+   const m=draft.annotations[b.dataset.removeMark];
+   if(m.voice&&!confirm('Bỏ cả nhận xét và ghi âm?'))return;
+   draft.annotations.splice(Number(b.dataset.removeMark),1);
+   if(editing===m)reset();
+   preview();saveGrade();
+  });
+  app.querySelectorAll('[data-edit-mark]').forEach(b=>b.onclick=()=>{
+   if(session)return;
+   const m=draft.annotations[b.dataset.editMark];
+   original.focus();original.setSelectionRange(m.start,m.end);select();
+   mic.scrollIntoView({block:'nearest'});
+  });
+ }
+ function validRange(){
+  if(!selection){status('Bôi đen từ hoặc câu trong bài gốc trước.');return false;}
+  if(draft.annotations.some(m=>m!==editing&&m.start<selection.end&&m.end>selection.start)){
+   status('Vùng này đã được sửa. Chọn “Sửa / ghi âm” ở nhận xét cũ để bổ sung.');return false;
+  }
+  if(!editing&&draft.annotations.length>=250){status('Đã đủ 250 vùng sửa.');return false;}
+  return true;
+ }
+ function apply(){
+  if(session||!validRange())return false;
+  const type=markType==='replace'&&!replacement.value.trim()&&(voice||comment.value.trim())?'comment':markType;
+  if(type==='replace'&&!replacement.value.trim()){status('Nhập nội dung thay thế.');return false;}
+  if(type==='comment'&&!comment.value.trim()&&!voice){status('Nhập nhận xét hoặc ghi âm.');return false;}
+  const mark={...selection,type,replacement:type==='replace'?replacement.value.trim():'',comment:comment.value,...(voice?{voice}:{})};
+  const next=draft.annotations.filter(m=>m!==editing).concat(mark);
+  if(size(next)>199900){status('Vượt giới hạn 200 KB. Hãy rút ngắn ghi âm hoặc nhận xét.');return false;}
+  draft.annotations=next;
+  const end=selection.end,scroll=original.scrollTop;
+  reset();preview();saveGrade();
+  original.focus({preventScroll:true});original.setSelectionRange(end,end);original.scrollTop=scroll;
+  status('Đã áp dụng.');return true;
+ }
+ for(const evt of ['select','mouseup','keyup','touchend'])original.addEventListener(evt,select);
+ function typeOver(text){
+  select();if(!validRange())return;
+  setType('replace');replacement.focus();replacement.select();
+  if(text.length>replacement.maxLength){status('Tối đa 1.000 ký tự.');return;}
+  replacement.value=text;replacement.setSelectionRange(text.length,text.length);
+ }
+ original.addEventListener('keydown',e=>{
+  if(session||e.isComposing||e.ctrlKey||e.metaKey||e.altKey||original.selectionStart===original.selectionEnd)return;
+  if(e.key.length===1){e.preventDefault();typeOver(e.key);}
+  else if(['Delete','Backspace'].includes(e.key)){e.preventDefault();select();setType('delete');apply();}
+ });
+ original.addEventListener('paste',e=>{
+  if(session||original.selectionStart===original.selectionEnd)return;
+  e.preventDefault();typeOver(e.clipboardData.getData('text/plain'));
+ });
+ replacement.onkeydown=e=>{
+  if(e.key==='Enter'&&!e.isComposing){e.preventDefault();apply();}
+ };
+ app.querySelectorAll('[data-mark-type]').forEach(b=>b.onclick=()=>{
+  setType(b.dataset.markType);
+  if(markType==='replace')replacement.focus();
+  if(markType==='comment')comment.focus();
+ });
+ bind('apply-mark',apply);
+ bind('clear-voice',()=>setVoice(''));
+ function finish(r){
+  clearInterval(r.timer);r.stream?.getTracks().forEach(t=>t.stop());
+  if(session!==r)return;
+  session=null;
+  original.disabled=$('apply-mark').disabled=$('clear-voice').disabled=$('return-button').disabled=false;
+  mic.textContent='Ghi âm';mic.disabled=false;
+ }
+ function cancel(){
+  if(session){const r=session;finish(r);}
+  reset();original.focus({preventScroll:true});
+ }
+ bind('cancel-mark',cancel);
+ $('mark-editor').addEventListener('keydown',e=>{if(e.key==='Escape')cancel();});
+ function leave(){if(session)finish(session);observer.disconnect();window.removeEventListener('pagehide',leavePage);}
+ function leavePage(){if(session)finish(session);}
+ const observer=new MutationObserver(()=>{if(!original.isConnected)leave();});
+ observer.observe(app,{childList:true});window.addEventListener('pagehide',leavePage);
+ bind('record-mark',async()=>{
+  if(session){
+   if(session.rec?.state==='recording'){mic.disabled=true;session.rec.stop();}
+   return;
+  }
+  if(!validRange())return;
+  if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){status('Trình duyệt chưa hỗ trợ ghi âm. Mở trang HTTPS bằng Chrome hoặc Safari.');return;}
+  if(remaining()<6000){status('Không đủ chỗ ghi âm. Hãy bỏ bớt bản thu.');return;}
+  const r=session={};const chunks=[];
+  original.disabled=$('apply-mark').disabled=$('clear-voice').disabled=$('return-button').disabled=mic.disabled=true;
+  status('Đang xin quyền dùng micro…');
+  try{
+   r.stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true}});
+   if(session!==r){finish(r);return;}
+   const mimeType=['audio/webm;codecs=opus','audio/ogg;codecs=opus','audio/mp4'].find(t=>MediaRecorder.isTypeSupported(t));
+   if(!mimeType)throw Error('format');
+   const rec=r.rec=new MediaRecorder(r.stream,{mimeType,audioBitsPerSecond:12000});
+   let bytes=0;
+   const limit=remaining();
+   rec.ondataavailable=e=>{
+    if(session!==r||!e.data.size)return;
+    chunks.push(e.data);bytes+=e.data.size;
+    if(bytes*4/3>limit-4000&&rec.state==='recording')rec.stop();
+   };
+   rec.onerror=()=>{if(session===r){finish(r);status('Lỗi micro. Hãy thu lại.');}};
+   rec.onstop=()=>{
+    if(session!==r)return;
+    clearInterval(r.timer);r.stream.getTracks().forEach(t=>t.stop());r.stream=null;
+    const reader=new FileReader();
+    reader.onloadend=()=>{
+     if(session!==r)return;
+     finish(r);
+     if(!reader.result||!bytes||reader.result.length>limit){status('Bản thu trống hoặc quá dài. Hãy thu lại ngắn hơn.');return;}
+     setVoice(reader.result);if(apply())status('Đã gắn ghi âm. Nghe lại trong phần xem trước.');
+    };
+    reader.readAsDataURL(new Blob(chunks,{type:mimeType.split(';')[0]}));
+   };
+   rec.start(500);mic.disabled=false;mic.textContent='■ Dừng và lưu';
+   const start=Date.now();
+   const tick=()=>status('● Đang thu '+Math.floor((Date.now()-start)/1000)+' giây · còn '+Math.max(0,Math.floor((limit-bytes*4/3)/1000))+' KB');
+   tick();r.timer=setInterval(tick,250);
+  }catch(e){
+   if(session!==r)return;
+   finish(r);status(e.name==='NotAllowedError'?'Hãy cho phép trang dùng micro rồi thử lại.':'Không mở được micro. Kiểm tra thiết bị hoặc thử Chrome.');
+  }
+ });
+ setVoice('');
  for(const k of ['ta','cc','lr','gra'])$('score-'+k).addEventListener('change',saveGrade);
  $('feedback').addEventListener('input',()=>scheduleWrite(saveGrade));$('rewrite').addEventListener('change',saveGrade);
  preview();saveGrade();
- form('grade-form',async()=>{flushWrite();saveGrade();if(['ta','cc','lr','gra'].some(k=>draft[k]===''))throw Error('Nhập đủ 4 tiêu chí.');if(!confirm('Trả bài và điểm cho học sinh? '+(draft.rewrite?'Học sinh sẽ phải viết lại.':'Bài sẽ được đánh dấu hoàn thành.')))return;const b=$('return-button');b.disabled=true;try{await rpc('bw_writing_return',{p_submission:id,p_ta:Number(draft.ta),p_cc:Number(draft.cc),p_lr:Number(draft.lr),p_gra:Number(draft.gra),p_feedback:draft.feedback,p_annotations:draft.annotations,p_rewrite:draft.rewrite});cancelWrite();remove(gradeKey(id));await teacherAssignment(a.id);note('Đã trả bài cho học sinh.');}finally{b.disabled=false;}});
+ form('grade-form',async()=>{if(session)return;if(selection&&(voice||replacement.value||comment.value)&&!apply())return;flushWrite();saveGrade();if(['ta','cc','lr','gra'].some(k=>draft[k]===''))throw Error('Nhập đủ 4 tiêu chí.');if(!confirm('Trả bài và điểm cho học sinh? '+(draft.rewrite?'Học sinh sẽ phải viết lại.':'Bài sẽ được đánh dấu hoàn thành.')))return;const b=$('return-button');b.disabled=true;try{await rpc('bw_writing_return',{p_submission:id,p_ta:Number(draft.ta),p_cc:Number(draft.cc),p_lr:Number(draft.lr),p_gra:Number(draft.gra),p_feedback:draft.feedback,p_annotations:draft.annotations,p_rewrite:draft.rewrite});cancelWrite();remove(gradeKey(id));await teacherAssignment(a.id);note('Đã trả bài cho học sinh.');}finally{b.disabled=false;}});
 }
 $('go-vocab').onclick=()=>{location.href='./';};
 $('go-classes').onclick=()=>{location.href='classes.html';};
