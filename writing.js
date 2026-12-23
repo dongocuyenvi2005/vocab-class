@@ -322,6 +322,11 @@ async function teacherAssignment(id){
  (count||missing.length?'':'<tr><td colspan="7">Chưa có học sinh nộp bài.</td></tr>')+'</tbody></table></div><p class="w-note">Đã nộp tính theo hồ sơ học sinh, không theo số lần nộp. Chọn lớp đã được giao đề để xem cả học sinh chưa nộp. Chưa nộp (danh sách đang chọn): '+missing.length+'. Cần viết lại: '+(count-waiting-done)+'.</p><div id="history-list" class="w-section"></div>');
  $('writing-class-filter').onchange=()=>{writingClass=$('writing-class-filter').value;run(()=>teacherAssignment(id));};
  bind('back-teacher',()=>run(teacherDashboard));bind('refresh-assignment',()=>run(()=>teacherAssignment(id)));bind('edit-assignment-deadline',()=>editDeadline(a,()=>teacherAssignment(id)));
+ const gradeButtons=[...app.querySelectorAll('[data-grade]')];
+ rpc('bw_review_read',{p_assignment:id}).then(ids=>{
+  const ready=new Set(ids);
+  for(const b of gradeButtons)if(ready.has(b.dataset.grade))b.textContent='Duyệt nháp AI';
+ }).catch(()=>{if($('writing-class-filter')&&activeAssignment===id)note('Không tải được trạng thái nháp AI. Vẫn có thể chấm tay.',true);});
  app.querySelectorAll('[data-grade]').forEach(b=>b.onclick=()=>run(()=>teacherGrade(b.dataset.grade,a)));
  app.querySelectorAll('[data-history]').forEach(b=>b.onclick=()=>{const v=groups.get(b.dataset.history);$('history-list').innerHTML='<div class="w-panel"><h2>'+esc(v[0].student_name)+' · Lịch sử nộp</h2><div class="w-history">'+v.map(x=>'<button type="button" data-history-grade="'+x.id+'">Lần '+x.version+' · '+esc(date(x.submitted_at))+' · '+band(x.overall)+'</button>').join('')+'</div></div>';app.querySelectorAll('[data-history-grade]').forEach(c=>c.onclick=()=>run(()=>teacherGrade(c.dataset.historyGrade,a)));});
 }
@@ -333,13 +338,13 @@ async function teacherGrade(id,a){
  if(!teacher)throw Error('Cần đăng nhập giáo viên.');
  const s=must(await db.from('bw_writing_submissions').select('*').eq('id',id).single());
  if(s.returned_at){show(header(s.student_name,'Lần '+s.version+' · '+a.title,button('back-assignment','← Danh sách bài nộp'))+'<div class="w-layout"><section class="w-panel"><h2>Đề bài</h2>'+promptHTML(a)+'</section><section class="w-panel"><h2>Bài đã trả</h2>'+feedbackHTML(s,a)+'</section></div>');bind('back-assignment',()=>run(()=>teacherAssignment(a.id)));return;}
- const cache=get(gradeKey(id))||{},draft={annotations:Array.isArray(cache.annotations)?cache.annotations:[],feedback:cache.feedback||'',ta:cache.ta??'',cc:cache.cc??'',lr:cache.lr??'',gra:cache.gra??'',rewrite:cache.rewrite??(s.version===1)};
+ const cache=get(gradeKey(id))||{},draft={aiVersion:cache.aiVersion||null,annotations:Array.isArray(cache.annotations)?cache.annotations:[],feedback:cache.feedback||'',ta:cache.ta??'',cc:cache.cc??'',lr:cache.lr??'',gra:cache.gra??'',rewrite:cache.rewrite??(s.version===1)};
  let selection=null,markType='replace';
  show(header(s.student_name,'Lần '+s.version+' · '+a.title+' · '+words(s.essay)+' từ',button('back-assignment','← Danh sách bài nộp'))+
  '<div class="w-layout"><section class="w-panel"><h2>Đề bài</h2>'+promptHTML(a)+'<details class="w-section"><summary style="cursor:pointer;font-weight:700">Bản gốc</summary><div class="w-marked">'+esc(s.essay)+'</div></details><h3 class="w-section">Chi tiết chỉnh sửa</h3><div id="grade-marks" class="w-list w-section"></div></section>'+
- '<section class="w-panel"><h2>Chấm &amp; sửa bài</h2><p class="w-note">Đặt con trỏ để chèn, bôi đen rồi gõ để thay thế. Bấm vào chữ xanh để sửa tiếp. Delete để gạch bỏ.</p><div id="mark-editor"><div class="w-toolbar">'+button('undo-edit','↶ Hoàn tác')+button('redo-edit','↷ Làm lại')+'</div><div class="w-marked" id="original" contenteditable="true" role="textbox" aria-label="Chỉnh sửa bài viết" aria-multiline="true" spellcheck="false"></div><div class="w-note" id="selected-text">Chưa chọn đoạn.</div><div class="w-actions" style="margin-top:8px">'+button('record-mark','Ghi âm',true)+button('cancel-mark','Hủy')+'<small id="voice-budget"></small></div><div id="mark-status" role="status" style="font-weight:700;margin:6px 0"></div><div id="voice-preview"></div><button type="button" id="clear-voice" hidden>Bỏ ghi âm</button><div class="w-toolbar">'+[['replace','Chèn / thay thế'],['delete','Gạch bỏ'],['highlight','Tô sáng'],['underline','Gạch chân'],['comment','Nhận xét'],['bold','B'],['italic','I']].map(([k,l])=>'<button type="button" data-mark-type="'+k+'"'+(k===markType?' class="active"':'')+'>'+l+'</button>').join('')+'</div>'+
+ '<section class="w-panel"><h2>Chấm &amp; sửa bài</h2><div id="ai-review" class="w-section"></div><p class="w-note">Đặt con trỏ để chèn, bôi đen rồi gõ để thay thế. Bấm vào chữ xanh để sửa tiếp. Delete để gạch bỏ.</p><div id="mark-editor"><div class="w-toolbar">'+button('undo-edit','↶ Hoàn tác')+button('redo-edit','↷ Làm lại')+'</div><div class="w-marked" id="original" contenteditable="true" role="textbox" aria-label="Chỉnh sửa bài viết" aria-multiline="true" spellcheck="false"></div><div class="w-note" id="selected-text">Chưa chọn đoạn.</div><div class="w-actions" style="margin-top:8px">'+button('record-mark','Ghi âm',true)+button('cancel-mark','Hủy')+'<small id="voice-budget"></small></div><div id="mark-status" role="status" style="font-weight:700;margin:6px 0"></div><div id="voice-preview"></div><button type="button" id="clear-voice" hidden>Bỏ ghi âm</button><div class="w-toolbar">'+[['replace','Chèn / thay thế'],['delete','Gạch bỏ'],['highlight','Tô sáng'],['underline','Gạch chân'],['comment','Nhận xét'],['bold','B'],['italic','I']].map(([k,l])=>'<button type="button" data-mark-type="'+k+'"'+(k===markType?' class="active"':'')+'>'+l+'</button>').join('')+'</div>'+
  '<div class="w-grade-form"><label id="replacement-label">Nội dung thay thế<input id="replacement" maxlength="1000" placeholder="Nhập từ hoặc câu đúng"></label><label>Giải thích / nhận xét<textarea id="mark-comment" maxlength="3000" placeholder="Ví dụ: GRA – Sửa cấu trúc câu"></textarea></label>'+button('apply-mark','Áp dụng',true)+'</div></div>'+
- '<form id="grade-form" class="w-form w-section"><h2>Điểm IELTS Writing</h2><div class="w-grade-grid">'+scoreSelect('ta',taskCriterion(a),draft.ta)+scoreSelect('cc','CC',draft.cc)+scoreSelect('lr','LR',draft.lr)+scoreSelect('gra','GRA',draft.gra)+'<div class="w-grade-box">Overall<strong id="overall">—</strong></div></div><p class="w-note">Overall của bài này = trung bình 4 tiêu chí, làm tròn đến 0.5; không phải điểm Writing chính thức của cả hai task.</p><label>Nhận xét chung<textarea id="feedback" name="feedback" maxlength="20000" placeholder="Điểm mạnh, điểm yếu, cách cải thiện…">'+esc(draft.feedback)+'</textarea></label><label class="w-inline" style="display:flex"><input id="rewrite" type="checkbox" '+(draft.rewrite?'checked ':'')+' > Yêu cầu học sinh viết lại</label><small class="w-note">Bỏ tích nếu bài đã đạt yêu cầu; học sinh sẽ nhận điểm và nhận xét, không cần nộp lại.</small><span class="w-note" id="grade-saved">Lưu bản chấm nháp trên máy.</span><button id="return-button" class="primary" type="submit">Trả bài cho học sinh</button></form></section></div>');
+ '<form id="grade-form" class="w-form w-section"><h2>Điểm IELTS Writing</h2><div class="w-grade-grid">'+scoreSelect('ta',taskCriterion(a),draft.ta)+scoreSelect('cc','CC',draft.cc)+scoreSelect('lr','LR',draft.lr)+scoreSelect('gra','GRA',draft.gra)+'<div class="w-grade-box">Overall<strong id="overall">—</strong></div></div><p class="w-note">Overall của bài này = trung bình 4 tiêu chí, làm tròn đến 0.5; không phải điểm Writing chính thức của cả hai task.</p><label>Nhận xét chung<textarea id="feedback" name="feedback" maxlength="20000" placeholder="Điểm mạnh, điểm yếu, cách cải thiện…">'+esc(draft.feedback)+'</textarea></label><label class="w-inline" style="display:flex"><input id="rewrite" type="checkbox" '+(draft.rewrite?'checked ':'')+' > Yêu cầu học sinh viết lại</label><small class="w-note">Bỏ tích nếu bài đã đạt yêu cầu; học sinh sẽ nhận điểm và nhận xét, không cần nộp lại.</small><span class="w-note" id="grade-saved">Lưu bản chấm nháp trên máy.</span><label id="ai-check" hidden><input type="checkbox" id="ai-approved"> Tôi đã kiểm tra điểm, nhận xét và các chỗ sửa của AI.</label><button id="return-button" class="primary" type="submit">Trả bài cho học sinh</button></form></section></div>');
  bind('back-assignment',()=>run(()=>teacherAssignment(a.id)));
  function saveGrade(){for(const k of ['ta','cc','lr','gra'])draft[k]=$('score-'+k).value;draft.feedback=$('feedback').value;draft.rewrite=$('rewrite').checked;const values=['ta','cc','lr','gra'].map(k=>draft[k]);$('overall').textContent=values.some(v=>v==='')?'—':band(Math.round(values.reduce((n,v)=>n+Number(v),0)/2)/2);$('grade-saved').textContent=put(gradeKey(id),draft)?'Đã lưu bản chấm nháp trên máy.':'Không lưu được bản chấm nháp.';}
  const original=$('original'),replacement=$('replacement'),comment=$('mark-comment'),mic=$('record-mark');
@@ -644,8 +649,52 @@ async function teacherGrade(id,a){
  for(const k of ['ta','cc','lr','gra'])$('score-'+k).addEventListener('change',saveGrade);
  $('feedback').addEventListener('input',()=>scheduleWrite(saveGrade));$('rewrite').addEventListener('change',saveGrade);
  preview();saveGrade();
+ const review=$('ai-review'), criteria=['ta','cc','lr','gra'];
+ function requireReview(){
+  $('ai-check').style.display=draft.aiVersion?'block':'none';
+  $('ai-check').hidden=!draft.aiVersion;
+  $('ai-approved').checked=false;
+ }
+ requireReview();
+ rpc('bw_review_read',{p_assignment:a.id,p_submission:id}).then(ai=>{
+  if(!review.isConnected)return;
+  if(!ai){review.textContent=draft.aiVersion?'Đang dùng nháp trên máy. Hãy kiểm tra lại với đề hiện tại.':'Chưa có nháp AI cho bài này.';return;}
+  if(ai.submission_id!==id)throw Error();
+  const marks=ai.edits.map(e=>{
+   if(typeof e.quote!=='string'||!e.quote||!['replace','delete','comment'].includes(e.type)||
+      !Number.isInteger(e.occurrence??1)||(e.occurrence??1)<1||typeof e.comment!=='string'||
+      (e.type==='replace'&&(typeof e.replacement!=='string'||!e.replacement.trim())))throw Error();
+   let end=0,start;
+   for(let n=0;n<(e.occurrence??1);n++){
+    start=s.essay.indexOf(e.quote,end);
+    if(start<0)throw Error();
+    end=start+e.quote.length;
+   }
+   return {start,end,type:e.type,replacement:e.type==='replace'?e.replacement:'',comment:e.comment};
+  }).sort(compareMarks);
+  if(marks.some((m,i)=>i&&marks[i-1].end>m.start))throw Error();
+  const scores=criteria.map(k=>(k==='ta'?taskCriterion(a):k.toUpperCase())+' '+ai[k]).join(' · ');
+  review.innerHTML='<details><summary style="cursor:pointer"><strong>Nháp AI · Chưa trả bài</strong> — Xem đề xuất</summary><p>'+esc(scores)+'</p><div class="w-feedback">'+esc(ai.feedback)+'</div>'+
+    marks.map((m,i)=>'<label style="display:block"><input type="checkbox" checked data-ai-mark="'+i+'"> '+esc(s.essay.slice(m.start,m.end))+' → '+esc(m.type==='delete'?'Xóa':m.type==='comment'?'Nhận xét':m.replacement)+'<br>'+esc(m.comment)+'</label>').join('')+
+    '<p class="w-note">Giữ điểm và nhận xét đã nhập, bỏ qua vùng đã sửa. Bỏ tích ở những đề xuất không muốn dùng.</p><button type="button" id="use-ai">Áp dụng vào nháp trên máy</button></details><p class="w-note" id="ai-result"></p>';
+  const use=$('use-ai'), result=$('ai-result');
+  if(draft.aiVersion===ai.created_at){use.disabled=true;result.textContent='Đã áp dụng nháp AI trên máy này.';}
+  use.onclick=()=>{
+   if(session||selection){result.textContent='Hãy lưu hoặc hủy phần đang sửa và ghi âm trước.';return;}
+   flushWrite();saveGrade();
+   const chosen=[...review.querySelectorAll('[data-ai-mark]:checked')].map(el=>marks[Number(el.dataset.aiMark)]);
+   const added=chosen.filter(m=>!draft.annotations.some(x=>x.start<m.end&&x.end>m.start));
+   const next=draft.annotations.concat(added).sort(compareMarks);
+   if(next.length>250||size(pack(next))>190000){result.textContent='Hãy chọn ít đề xuất hơn.';return;}
+   if(added.length)commit(next);
+   for(const k of criteria)if(!$('score-'+k).value)$('score-'+k).value=String(ai[k]);
+   if(!$('feedback').value.trim())$('feedback').value=ai.feedback;
+   draft.aiVersion=ai.created_at;requireReview();saveGrade();use.disabled=true;
+   result.textContent='Đã thêm '+added.length+' chỗ sửa, bỏ qua '+(chosen.length-added.length)+' chỗ trùng. Kiểm tra điểm và nhận xét bên dưới trước khi trả bài.';
+  };
+ }).catch(()=>{review.textContent='Không tải được nháp AI hoặc vùng sửa không khớp. Vẫn có thể chấm tay.';});
  rpc('bw_voice_ready',{}).then(ok=>{if(original.isConnected&&ok){cloud=true;setVoice(voice);}}).catch(()=>{});
- form('grade-form',async()=>{if(session)return;if(selection&&(voice!==(editing?.voice||'')||replacement.value!==(editing?.replacement||'')||comment.value!==(editing?.comment||''))&&!apply())return;flushWrite();saveGrade();if(['ta','cc','lr','gra'].some(k=>draft[k]===''))throw Error('Nhập đủ 4 tiêu chí.');if(!confirm('Trả bài và điểm cho học sinh? '+(draft.rewrite?'Học sinh sẽ phải viết lại.':'Bài sẽ được đánh dấu hoàn thành.')))return;const b=$('return-button');b.disabled=true;try{await rpc('bw_writing_return',{p_submission:id,p_ta:Number(draft.ta),p_cc:Number(draft.cc),p_lr:Number(draft.lr),p_gra:Number(draft.gra),p_feedback:draft.feedback,p_annotations:pack(draft.annotations),p_rewrite:draft.rewrite});cancelWrite();discardUnused();remove(gradeKey(id));await teacherAssignment(a.id);note('Đã trả bài cho học sinh.');}finally{b.disabled=false;}});
+ form('grade-form',async()=>{if(session)return;if(selection&&(voice!==(editing?.voice||'')||replacement.value!==(editing?.replacement||'')||comment.value!==(editing?.comment||''))&&!apply())return;flushWrite();saveGrade();if(['ta','cc','lr','gra'].some(k=>draft[k]===''))throw Error('Nhập đủ 4 tiêu chí.');if(draft.aiVersion&&!$('ai-approved').checked)throw Error('Hãy kiểm tra và xác nhận bản chấm AI trước khi trả bài.');if(!confirm('Trả bài và điểm cho học sinh? '+(draft.rewrite?'Học sinh sẽ phải viết lại.':'Bài sẽ được đánh dấu hoàn thành.')))return;const b=$('return-button');b.disabled=true;try{await rpc('bw_writing_return',{p_submission:id,p_ta:Number(draft.ta),p_cc:Number(draft.cc),p_lr:Number(draft.lr),p_gra:Number(draft.gra),p_feedback:draft.feedback,p_annotations:pack(draft.annotations),p_rewrite:draft.rewrite});cancelWrite();discardUnused();remove(gradeKey(id));await teacherAssignment(a.id);note('Đã trả bài cho học sinh.');}finally{b.disabled=false;}});
 }
 $('go-vocab').onclick=()=>{location.href='./';};
 $('go-classes').onclick=()=>{location.href='classes.html';};
