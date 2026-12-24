@@ -51,13 +51,13 @@ window.BWWorkbench=(()=>{
   function start(m,idx){
    if(stopped)return;clearInterval(timer);currentMode=m;section=idx;key=base+':'+m+((m==='practice'||m==='timed')?':'+idx:'');currentReview=null;
    const saved=read(key,null);
-   if(m==='result'){state={answers:[...(a.answers||Array(a.question_count).fill(''))],flags:[],highlights:{}}}
+   if(m==='result'){state={answers:[...(a.answers||Array(a.question_count).fill(''))],flags:[],highlights:{}};currentReview=a.report||null}
    else if(saved&&Array.isArray(saved.answers)&&saved.answers.length===a.question_count){state=saved}
    else state={answers:Array(a.question_count).fill(''),flags:[],highlights:{},started:Date.now(),review:null};
    state.flags=Array.isArray(state.flags)?state.flags:[];state.highlights=state.highlights||{};
    if(m==='timed'||m==='exam'){const minutes=m==='exam'?(skill==='reading'?60:40):(skill==='reading'?20:10);state.deadline=state.deadline||Date.now()+minutes*60000}
    if(m==='practice'||m==='timed')currentReview=state.review||null;
-   persist();render();
+   persist();if(currentReview&&typeof currentReview.blank==='number'){showReport();return}render();
    if(m==='timed'||m==='exam')timer=setInterval(tick,1000);tick();
   }
   const isLocked=()=>currentMode==='result'||(currentMode==='timed'&&!!currentReview)||((currentMode==='timed'||currentMode==='exam')&&Date.now()>=state.deadline);
@@ -80,7 +80,7 @@ window.BWWorkbench=(()=>{
   }
   const simple=(g)=>g.type==='tfng'?['TRUE','FALSE','NOT GIVEN'].map(v=>({value:v,label:v})):['YES','NO','NOT GIVEN'].map(v=>({value:v,label:v}));
   const mark=n=>currentReview?.marks?.find(m=>m.number===n);
-  const feedback=n=>{const m=mark(n);return m?'<div class="wb-feedback '+(m.correct?'wb-correct':'wb-wrong')+'">'+(m.correct?'✓ Đúng':'✕ Chưa đúng')+' · Đáp án: '+esc(m.expected)+'</div>':''};
+  const feedback=n=>{const m=mark(n);return m?'<div class="wb-feedback '+(m.status==='blank'?'wr-status-blank':m.status==='pending'?'wr-status-pending':m.correct?'wb-correct':'wb-wrong')+'">'+(m.status==='blank'?'Bỏ trống':m.status==='pending'?'Chờ chấm':m.correct?'✓ Đúng':'✕ Sai')+(m.expected?' · Đáp án: '+esc(m.expected):'')+'</div>':''};
   const flag=n=>'<button type="button" class="wb-flag'+(state.flags.includes(n)?' wb-flag-on':'')+'" data-flag="'+n+'" aria-label="Đánh dấu câu '+n+'" aria-pressed="'+state.flags.includes(n)+'">⚑</button>';
   const options=(n,opts,locked)=>'<div class="wb-choices">'+opts.map(o=>'<label class="wb-choice"><input type="radio" name="wb-q-'+n+'" data-answer="'+n+'" value="'+esc(o.value)+'" '+(state.answers[n-1]===o.value?'checked ':'')+(locked?'disabled':'')+'><span>'+esc(o.value===o.label?o.label:o.value+'. '+o.label)+'</span></label>').join('')+'</div>';
   const fill=(n,locked)=>'<input class="wb-fill" data-answer="'+n+'" aria-label="Câu '+n+'" maxlength="300" value="'+esc(state.answers[n-1]||'')+'" autocomplete="off" spellcheck="false" '+(locked?'readonly':'')+'>';
@@ -108,7 +108,7 @@ window.BWWorkbench=(()=>{
   }
   function render(){
    const s=a.sections[section],full=currentMode==='exam'||currentMode==='result',locked=isLocked(),modeTitle=currentMode==='practice'?'Luyện tập':currentMode==='timed'?'Thi thử từng phần':currentMode==='exam'?'Thi thử toàn đề':'Bài đã nộp';
-   setFull(true);app.innerHTML='<div class="wb-shell"><header class="wb-toolbar"><div class="wb-headline"><button type="button" id="wb-back" aria-label="Quay lại">←</button><div><strong>'+esc(a.title)+'</strong><small>'+esc(modeTitle)+'</small></div><span id="wb-clock" class="wb-clock"></span></div><div class="wb-tools"><button type="button" id="wb-highlight" aria-pressed="'+highlightMode+'">Bút tô</button><button type="button" id="wb-clear" title="Xóa tô màu ở phần này">Xóa tô</button><button type="button" id="wb-font" aria-label="Đổi cỡ chữ">Aa '+size+'</button><button type="button" id="wb-full" title="Toàn màn hình">⛶</button><button type="button" id="wb-finish" class="primary">'+(currentMode==='result'?'Về danh sách':currentMode==='exam'?'Nộp bài':currentMode==='timed'&&currentReview?'Làm lại':'Kiểm tra')+'</button></div></header>'+
+   setFull(true);app.innerHTML='<div class="wb-shell"><header class="wb-toolbar"><div class="wb-headline"><button type="button" id="wb-back" aria-label="Quay lại">←</button><div><strong>'+esc(a.title)+'</strong><small>'+esc(modeTitle)+'</small></div><span id="wb-clock" class="wb-clock"></span></div><div class="wb-tools"><button type="button" id="wb-highlight" aria-pressed="'+highlightMode+'">Bút tô</button><button type="button" id="wb-clear" title="Xóa tô màu ở phần này">Xóa tô</button><button type="button" id="wb-font" aria-label="Đổi cỡ chữ">Aa '+size+'</button><button type="button" id="wb-full" title="Toàn màn hình">⛶</button><button type="button" id="wb-finish" class="primary">'+(currentMode==='result'?'Báo cáo kết quả':currentMode==='exam'?'Nộp bài':currentMode==='timed'&&currentReview?'Làm lại':'Kiểm tra')+'</button></div></header>'+
    '<div class="wb-subbar"><div class="wb-parts">'+(full?a.sections.map((x,i)=>'<button type="button" data-part="'+i+'" class="'+(i===section?'wb-current':'')+'">'+esc(labelFor(x,i,skill))+'</button>').join(''):'<strong>'+esc(labelFor(s,section,skill))+'</strong>')+'</div><span id="wb-progress"></span></div>'+
    '<nav class="wb-question-nav" aria-label="Đi đến câu hỏi">'+range(s.start,s.end).map(n=>'<button type="button" data-jump="'+n+'">'+n+'</button>').join('')+'</nav>'+
    (skill==='listening'?audio():'')+'<div id="wb-review-banner">'+(currentReview?reviewBanner():currentMode==='result'?'<div class="wb-result-banner">'+(a.score==null?'Đã nộp · Chờ chấm':'Điểm: '+a.score+'/'+a.question_count)+'</div>':'')+'</div>'+
@@ -120,7 +120,7 @@ window.BWWorkbench=(()=>{
    $('wb-highlight').onclick=()=>{highlightMode=!highlightMode;$('wb-highlight').setAttribute('aria-pressed',String(highlightMode));$('wb-passage').classList.toggle('wb-highlight-mode',highlightMode);if(highlightMode)applyHighlight();};
    $('wb-clear').onclick=()=>{if(!confirm('Xóa tất cả phần tô màu ở passage này?'))return;for(const k of Object.keys(state.highlights))if(k.startsWith(section+':'))delete state.highlights[k];persist();refreshPassage()};
    $('wb-passage').classList.toggle('wb-highlight-mode',highlightMode);$('wb-passage').addEventListener('mouseup',()=>{if(highlightMode)applyHighlight()});$('wb-passage').addEventListener('touchend',()=>{if(highlightMode)setTimeout(applyHighlight,100)});
-   $('wb-finish').onclick=()=>{if(currentMode==='result')return goBack();if(currentMode==='timed'&&currentReview){if(confirm('Làm lại phần này?')){remove(key);start('timed',section)}return;}finish(false)};
+   $('wb-finish').onclick=()=>{if(currentMode==='result')return showReport();if(currentMode==='timed'&&currentReview){if(confirm('Làm lại phần này?')){remove(key);start('timed',section)}return;}finish(false)};
    app.querySelectorAll('[data-part]').forEach(b=>b.onclick=()=>{section=Number(b.dataset.part);render();tick()});
    if($('wb-next'))$('wb-next').onclick=()=>{section=(section+1)%a.sections.length;render();tick()};
    app.querySelectorAll('[data-jump]').forEach(b=>b.onclick=()=>{let n=Number(b.dataset.jump);const g=s.groups.find(g=>g.type==='multi'&&n>=g.start&&n<=g.end);$('wb-q-'+(g?g.start:n))?.scrollIntoView({behavior:'smooth',block:'center'})});
@@ -137,7 +137,15 @@ window.BWWorkbench=(()=>{
    const prefix=document.createRange();prefix.selectNodeContents(start);prefix.setEnd(r.startContainer,r.startOffset);const lo=prefix.toString().length,hi=lo+r.toString().length;
    if(hi<=lo)return;const k=section+':'+start.dataset.para,spans=[...(state.highlights[k]||[]),[lo,hi]].sort((a,b)=>a[0]-b[0]),merged=[];for(const span of spans){const last=merged.at(-1);if(last&&last[1]>=span[0])last[1]=Math.max(last[1],span[1]);else merged.push(span)}state.highlights[k]=merged;sel.removeAllRanges();persist();refreshPassage();
   }
-  function reviewBanner(){return '<div class="wb-result-banner">'+(currentReview.score==null?'Đề chưa có đáp án để chấm tự động.':'Kết quả: '+currentReview.score+'/'+currentReview.total+' · '+(currentMode==='practice'?'Sửa đáp án rồi kiểm tra lại nếu cần.':'Đã kết thúc phần thi thử.'))+'</div>'}
+  function reviewBanner(){return '<div class="wb-result-banner">'+(currentReview.score==null?'Đề chưa có đáp án để chấm tự động.':'Kết quả: '+currentReview.score+'/'+currentReview.total+(currentReview.wrong!=null?' · Sai '+currentReview.wrong+' · Trống '+currentReview.blank:''))+'</div>'}
+  function showReport(){
+   if(!currentReview||typeof currentReview.blank!=='number'){render();return}
+   clearInterval(timer);setFull(false);
+   const full=currentMode==='result',sec=a.sections[section],time=full?a.duration_seconds:currentReview.duration_seconds,submitted=full?a.submitted_at:currentReview.submitted_at;
+   app.innerHTML='<div class="wr-page"><div class="wr-report-head"><div><div class="wb-kicker">'+esc(skill==='reading'?'Reading':'Listening')+' · '+esc(full?'Thi toàn đề':currentMode==='timed'?'Thi thử từng phần':'Luyện tập')+'</div><h1>Kết quả bài làm</h1><p>'+esc(full?a.title:sec.title)+'</p></div><button id="wb-report-back" type="button">← Danh sách đề</button></div>'+BWReports.summary(currentReview,{duration:time,submitted,sections:full?a.sections:[]})+'<div class="wr-actions"><button id="wb-report-review" type="button" class="primary">'+(currentMode==='practice'?'Xem lại và sửa bài':'Xem lại bài làm')+'</button>'+(currentMode==='timed'?'<button id="wb-report-retry" type="button">Làm lại phần này</button>':'')+'<span>'+ (currentMode==='practice'||currentMode==='timed'?'Kết quả gần nhất đã lưu cho giáo viên.':'Bài thi đã được nộp cho giáo viên.')+'</span></div>'+BWReports.table(currentReview)+'</div>';
+   $('wb-report-back').onclick=goBack;$('wb-report-review').onclick=()=>{render();tick()};if($('wb-report-retry'))$('wb-report-retry').onclick=()=>{if(confirm('Làm lại phần này?')){remove(key);start('timed',section)}};BWReports.bind(app);
+  }
+  function elapsed(){let end=Date.now();if(currentMode==='timed'||currentMode==='exam')end=Math.min(end,state.deadline||end);return Math.min(604800,Math.max(0,Math.round((end-(state.started||end))/1000)))}
   async function finish(expired){
    if(processing||stopped)return;
    const visible=activeRange(),blanks=visible.filter(n=>!state.answers[n-1]?.trim()).length;
@@ -146,10 +154,10 @@ window.BWWorkbench=(()=>{
    processing=true;const b=$('wb-finish');if(b)b.disabled=true;
    try{
     if(currentMode==='exam'){
-     const result=await rpc('bw_practice_submit',{p_code:profile.code,p_assignment:a.id,p_answers:state.answers});
-     a.answers=result.answers;a.score=result.score;a.submitted_at=result.submitted_at;remove(key);clearInterval(timer);start('result',section);note('Đã nộp bài thành công.');
+     const result=await rpc('bw_practice_submit_report',{p_code:profile.code,p_assignment:a.id,p_answers:state.answers,p_duration:elapsed()});
+     a.answers=result.answers;a.score=result.score;a.submitted_at=result.submitted_at;a.report=result.report;a.duration_seconds=result.duration_seconds;remove(key);clearInterval(timer);start('result',section);note('Đã nộp bài thành công.');
     }else{
-     const s=a.sections[section];currentReview=await rpc('bw_practice_review',{p_code:profile.code,p_assignment:a.id,p_section:section,p_answers:state.answers.slice(s.start-1,s.end)});state.review=currentReview;persist();if(currentMode==='timed')clearInterval(timer);const left=$('wb-passage')?.scrollTop||0,right=$('wb-questions')?.scrollTop||0;render();$('wb-passage').scrollTop=left;$('wb-questions').scrollTop=right;tick();note(expired?'Hết thời gian. Đã kiểm tra bài.':'');
+     const s=a.sections[section];currentReview=await rpc('bw_practice_record_section',{p_code:profile.code,p_assignment:a.id,p_section:section,p_mode:currentMode,p_answers:state.answers.slice(s.start-1,s.end),p_duration:elapsed()});state.review=currentReview;persist();if(currentMode==='timed')clearInterval(timer);showReport();note(expired?'Hết thời gian. Đã kiểm tra bài.':'');
     }
    }catch(e){note(e.message||String(e),true);if(expired){render();note('Hết giờ. Không gửi được kết quả; chọn Kiểm tra/Nộp bài để thử lại.',true)}}
    finally{processing=false;if($('wb-finish'))$('wb-finish').disabled=false}
