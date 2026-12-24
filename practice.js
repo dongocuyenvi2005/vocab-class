@@ -1,0 +1,97 @@
+'use strict';
+(()=>{
+ const $=id=>document.getElementById(id),app=$('practice-app'),B=window.BWClass,esc=B.esc,clean=B.clean,cfg=window.VOCAB_CONFIG;
+ const params=new URLSearchParams(location.search),skill=params.get('skill')==='listening'?'listening':'reading',label=skill==='reading'?'Reading':'Listening';
+ let db,teacher=false,profile=null,classId=params.get('class')||'',classInfo=null,busy=false,pdfUrl=null,saveDraft=null;
+ const must=r=>{if(r.error)throw r.error;return r.data};
+ const note=(s='',bad=false)=>{$('practice-note').textContent=s;$('practice-note').classList.toggle('bad',bad)};
+ const button=(id,t,p=false)=>'<button type="button" id="'+id+'"'+(p?' class="primary"':'')+'>'+esc(t)+'</button>';
+ const head=(t,s,actions='')=>'<div class="w-head"><div><h1>'+esc(t)+'</h1><p>'+esc(s)+'</p></div><div class="w-actions">'+actions+'</div></div>';
+ const bind=(id,fn)=>{const e=$(id);if(e)e.onclick=fn};
+ const form=(id,fn)=>{$(id).onsubmit=e=>{e.preventDefault();const f=new FormData(e.currentTarget);run(()=>fn(f))}};
+ async function run(fn){if(busy)return;busy=true;note();try{await fn()}catch(e){note(e.message||String(e),true)}finally{busy=false}}
+ function show(html){if(saveDraft)saveDraft();saveDraft=null;if(pdfUrl){URL.revokeObjectURL(pdfUrl);pdfUrl=null}app.innerHTML=html}
+ const date=v=>v?new Date(v).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'}):'';
+ const url=v=>{try{const u=new URL(v);return u.protocol==='https:'?u.href:''}catch{return ''}};
+ function previewLink(v){const u=url(v);if(!u)return '';const m=u.match(/^https:\/\/drive\.google\.com\/file\/d\/([A-Za-z0-9_-]+)/);return m?'https://drive.google.com/file/d/'+m[1]+'/preview':u}
+ const rpc=(n,a={})=>B.rpc(db,n,a);
+ async function pickClass(){
+  const list=must(await db.from('bw_classes').select('id,name,active').eq('active',true).order('name'));
+  show(head(label,'Chọn lớp để giao đề',button('back-classes','← Lớp học'))+'<div class="w-list">'+(list.map(c=>'<div class="w-item"><h3>'+esc(c.name)+'</h3><button type="button" class="primary" data-class="'+esc(c.id)+'">Chọn lớp</button></div>').join('')||'<div class="w-panel">Chưa có lớp đang hoạt động.</div>')+'</div>');
+  bind('back-classes',()=>location.href='classes.html');
+  app.querySelectorAll('[data-class]').forEach(b=>b.onclick=()=>run(()=>{classId=b.dataset.class;return teacherHome()}));
+ }
+ async function teacherHome(){
+  if(!classId)return pickClass();
+  classInfo=must(await db.from('bw_classes').select('id,name,active').eq('id',classId).single());
+  const list=must(await db.from('bw_practice_assignments').select('id,title,question_count,published,created_at,file_chunks,pdf_link,answer_key').eq('class_id',classId).eq('skill',skill).order('created_at',{ascending:false}));
+  show(head(label,classInfo.name,button('back-class','← Lớp học')+button('change-class','Đổi lớp')+button('new-test','+ Tạo đề '+label,true))+'<div class="w-list">'+(list.map(a=>'<div class="w-item"><div><h3>'+esc(a.title)+'</h3><p>'+a.question_count+' câu · '+(a.answer_key?.length?'Có đáp án':'Chưa có đáp án')+' · '+(a.published?'Đang mở':'Bản nháp')+'</p></div><div class="w-actions"><button type="button" data-result="'+a.id+'">Kết quả / Đáp án</button><button type="button" data-publish="'+a.id+'">'+(a.published?'Ẩn đề':'Mở đề')+'</button></div></div>').join('')||'<div class="w-panel">Chưa có đề '+label+' cho lớp này.</div>')+'</div>');
+  bind('back-class',()=>location.href='classes.html?class='+encodeURIComponent(classId));bind('change-class',()=>run(()=>{classId='';return pickClass()}));bind('new-test',()=>createTest());
+  app.querySelectorAll('[data-result]').forEach(b=>b.onclick=()=>run(()=>teacherResults(b.dataset.result)));
+  app.querySelectorAll('[data-publish]').forEach(b=>b.onclick=()=>run(async()=>{const a=list.find(x=>x.id===b.dataset.publish);if(!a.published){const parts=must(await db.from('bw_practice_documents').select('part').eq('assignment_id',a.id));if(parts.length!==a.file_chunks||(!parts.length&&!a.pdf_link))throw Error('Đề chưa đủ file.');}must(await db.from('bw_practice_assignments').update({published:!a.published}).eq('id',a.id));await teacherHome()}));
+ }
+ function parseKey(v,n){const raw=String(v||'').trim();if(!raw)return [];const out=raw.split(/\r?\n/).map(x=>x.replace(/^\s*\d+(?:[.)]\s+|\s+-\s+)/,'').trim()).filter(Boolean);if(out.length!==n||out.some(x=>x.length>300||!x.split('|').every(y=>y.trim())))throw Error('Nhập đúng '+n+' dòng đáp án, mỗi câu một dòng.');return out}
+ function parseGroups(v,n){const raw=String(v||'').trim();if(!raw)return [];const seen=new Set();return raw.split(/[,;\n]/).map(x=>{const match=x.trim().match(/^(\d+)\s*-\s*(\d+)$/);if(!match)throw Error('Nhóm câu có dạng 21-23, 24-26.');const a=Number(match[1]),b=Number(match[2]);if(a<1||b>n||a>=b)throw Error('Nhóm câu không hợp lệ.');for(let i=a;i<=b;i++){if(seen.has(i))throw Error('Nhóm câu bị trùng.');seen.add(i)}return [a,b]})}
+ function keyFields(key=[],groups=[]){return '<label>Đáp án (tùy chọn, mỗi dòng 1 câu; phương án tương đương cách nhau bằng |)<textarea name="key" rows="8" placeholder="A&#10;TRUE&#10;example | examples">'+esc(key.join('\n'))+'</textarea></label><label>Nhóm câu chấm không phụ thuộc thứ tự (ví dụ 21-23, 24-26)<input name="groups" value="'+esc(groups.map(g=>g.join('-')).join(', '))+'" placeholder="21-23, 24-26"></label>'}
+ function createTest(){
+  show(head('Tạo đề '+label,classInfo.name,button('back','← Danh sách đề'))+'<div class="w-panel"><form class="w-form" id="create-test"><label>Tên đề<input name="title" required maxlength="160" placeholder="Test 1"></label><label>Số câu<input type="number" name="count" min="1" max="100" value="40" required></label><label>File PDF đề (không kèm đáp án; tối đa 10 MB)<input type="file" name="pdf" accept="application/pdf,.pdf"></label><label>Hoặc link PDF/Google Drive mà học sinh được phép xem<input name="pdf_link" type="url" placeholder="https://..."></label>'+(skill==='listening'?'<label>Link audio (MP3 hoặc Google Drive cho phép học sinh nghe)<input name="audio" type="url" required placeholder="https://..."></label>':'')+keyFields()+'<label class="w-inline"><input type="checkbox" name="publish" checked> Mở đề ngay cho lớp '+esc(classInfo.name)+'</label><button class="primary" type="submit">Lưu đề</button></form></div>');
+  bind('back',()=>run(teacherHome));
+  form('create-test',async f=>{
+   const title=clean(f.get('title')),n=Number(f.get('count')),file=f.get('pdf'),pdfLink=url(String(f.get('pdf_link')||'')),audio=url(String(f.get('audio')||''));
+   if(!title||!Number.isInteger(n)||n<1||n>100)throw Error('Tên đề hoặc số câu không hợp lệ.');
+   const fileSize=file?.size||0;if(!fileSize&&!pdfLink)throw Error('Chọn PDF hoặc link đề.');
+   if(fileSize>10*1024*1024)throw Error('PDF tối đa 10 MB.');if(fileSize&&file.type!=='application/pdf'&&!file.name.toLowerCase().endsWith('.pdf'))throw Error('Chọn file PDF.');
+   if(skill==='listening'&&!audio)throw Error('Nhập link audio HTTPS.');
+   const key=parseKey(f.get('key'),n),groups=parseGroups(f.get('groups'),n),count=Math.ceil(fileSize/300000);
+   const a=must(await db.from('bw_practice_assignments').insert({class_id:classId,skill,title,question_count:n,answer_key:key,unordered_groups:groups,pdf_link:fileSize?'':pdfLink,audio_link:audio,file_chunks:count,published:false}).select('id').single());
+   try{
+    for(let i=0;i<count;i++){const bytes=new Uint8Array(await file.slice(i*300000,(i+1)*300000).arrayBuffer());const hex=Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');await must(await db.from('bw_practice_documents').insert({assignment_id:a.id,part:i,payload:'\\x'+hex}));}
+    if(f.get('publish')==='on')must(await db.from('bw_practice_assignments').update({published:true}).eq('id',a.id));
+   }catch(e){try{must(await db.from('bw_practice_assignments').delete().eq('id',a.id))}catch{}throw Error('Không lưu đủ file đề; vui lòng thử lại. '+(e.message||''))}
+   await teacherHome();note('Đã lưu đề cho '+classInfo.name+'.');
+  });
+ }
+ async function teacherResults(id){
+  const [aRes,tRes,rRes]=await Promise.all([db.from('bw_practice_assignments').select('*').eq('id',id).eq('class_id',classId).single(),db.from('bw_practice_attempts').select('*').eq('assignment_id',id).order('submitted_at',{ascending:false}),db.from('bw_class_roster').select('id,name').eq('class_id',classId).eq('active',true).order('name')]);
+  const a=must(aRes),attempts=must(tRes),roster=must(rRes),byRoster=new Map(attempts.map(t=>[t.roster_id,t]));
+  show(head(a.title,classInfo.name+' · '+a.question_count+' câu',button('back','← Danh sách đề'))+'<div class="w-panel"><h2>Đáp án và cách chấm</h2><form id="key-form" class="w-form">'+keyFields(a.answer_key,a.unordered_groups)+'<button class="primary" type="submit">Lưu đáp án & chấm lại</button></form></div><div class="w-panel w-section"><h2>Kết quả · '+attempts.length+'/'+roster.length+' đã nộp</h2><div class="tablewrap"><table><thead><tr><th>Học sinh</th><th>Điểm</th><th>Nộp lúc</th><th>Chi tiết</th></tr></thead><tbody>'+roster.map(r=>{const t=byRoster.get(r.id);return '<tr><td>'+esc(r.name)+'</td><td>'+(t?t.score==null?'Chờ chấm':t.score+'/'+a.question_count:'Chưa nộp')+'</td><td>'+esc(date(t?.submitted_at))+'</td><td>'+(t?'<button type="button" data-attempt="'+t.id+'">Xem bài</button>':'—')+'</td></tr>'}).join('')+'</tbody></table></div><div id="attempt-detail" class="w-section"></div></div>');
+  bind('back',()=>run(teacherHome));form('key-form',async f=>{const key=parseKey(f.get('key'),a.question_count),groups=parseGroups(f.get('groups'),a.question_count);await rpc('bw_practice_set_key',{p_assignment:a.id,p_key:key,p_groups:groups});await teacherResults(id);note('Đã cập nhật đáp án và điểm.')});
+  app.querySelectorAll('[data-attempt]').forEach(b=>b.onclick=()=>{const t=attempts.find(x=>x.id===b.dataset.attempt);$('attempt-detail').innerHTML='<h3>'+esc(t.student_name)+'</h3><div class="tablewrap"><table><thead><tr><th>Câu</th><th>Học sinh</th><th>Đáp án</th></tr></thead><tbody>'+t.answers.map((x,i)=>'<tr><td>'+(i+1)+'</td><td>'+esc(x||'—')+'</td><td>'+esc(a.answer_key[i]||'—')+'</td></tr>').join('')+'</tbody></table></div>'+(a.unordered_groups?.length?'<p class="w-note">Nhóm câu chấm theo tập đáp án, không theo vị trí từng câu.</p>':'')});
+ }
+ async function studentHome(){
+  const id=B.get();
+  if(!id?.code){await B.login(db,app,p=>{profile=p;return studentHome()},e=>note(e,true));return}
+  try{profile=await B.profile(db,id)}catch(e){if(/mã cá nhân/i.test(e.message||'')){B.clear();await B.login(db,app,p=>{profile=p;return studentHome()},x=>note(x,true));return}throw e}
+  if(!profile?.active){B.clear();await B.login(db,app,p=>{profile=p;return studentHome()},e=>note(e,true));return}
+  const list=await rpc('bw_practice_home',{p_code:profile.code,p_skill:skill});
+  show(head(label,profile.name+' · '+profile.class_name,button('switch','Đổi học sinh'))+'<div class="w-list">'+(list.map(a=>'<div class="w-item"><div><h3>'+esc(a.title)+'</h3><p>'+a.question_count+' câu · '+(a.submitted_at?(a.score==null?'Đã nộp · Chờ chấm':'Điểm '+a.score+'/'+a.question_count):'Chưa nộp')+'</p></div><button type="button" class="primary" data-open="'+a.id+'">'+(a.submitted_at?'Xem bài':'Làm bài')+'</button></div>').join('')||'<div class="w-panel">Chưa có đề '+label+' được giao.</div>')+'</div>');
+  bind('switch',()=>{if(confirm('Đổi học sinh?')){B.clear();run(studentHome)}});app.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>run(()=>openTest(b.dataset.open)));
+ }
+ function localGet(k,n){try{const a=JSON.parse(localStorage.getItem(k)||'null');if(Array.isArray(a)&&a.length===n)return a.map(x=>typeof x==='string'?x:'')}catch{}return Array(n).fill('')}
+ function localPut(k,a){try{localStorage.setItem(k,JSON.stringify(a))}catch{}}
+ async function openTest(id){
+  const a=await rpc('bw_practice_open',{p_code:profile.code,p_assignment:id}),k='bw-practice:'+profile.id+':'+id,done=!!a.submitted_at,answers=done?a.answers:localGet(k,a.question_count);
+  if(saveDraft)saveDraft();saveDraft=null;if(pdfUrl){URL.revokeObjectURL(pdfUrl);pdfUrl=null}
+  if(a.chunks?.length){const buffers=a.chunks.map(chunk=>Uint8Array.from(atob(chunk),x=>x.charCodeAt(0)));pdfUrl=URL.createObjectURL(new Blob(buffers,{type:'application/pdf'}))}
+  const src=pdfUrl||previewLink(a.pdf_link),audio=url(a.audio_link),driveAudio=audio&&/https:\/\/drive\.google\.com\/file\/d\//.test(audio);
+  const groups=(a.unordered_groups||[]).map(g=>g.join('-')).join(', ');
+  // Do not revoke the fresh object URL before appending the iframe.
+  app.innerHTML=head(a.title,profile.class_name+' · '+a.question_count+' câu',button('back','← Danh sách'))+
+  (audio?'<div class="w-panel practice-audio"><h2>Audio</h2>'+(driveAudio?'<iframe title="Audio" src="'+esc(previewLink(audio))+'" allow="autoplay"></iframe>':'<audio controls preload="metadata" src="'+esc(audio)+'"></audio>')+'<p><a href="'+esc(audio)+'" target="_blank" rel="noopener">Mở audio ở tab mới</a></p></div>':'')+
+  '<div class="practice-grid"><section class="w-panel practice-doc"><div class="w-actions"><h2>Đề bài</h2>'+(src?'<a href="'+esc(src)+'" target="_blank" rel="noopener">Mở đề ở tab mới</a>':'')+'</div>'+(src?'<iframe title="Đề '+label+'" src="'+esc(src)+'" loading="eager"></iframe>':'<p>Không có file đề.</p>')+'</section><section class="w-panel practice-answer"><h2>'+(done?(a.score==null?'Đã nộp · Chờ chấm':'Kết quả: '+a.score+'/'+a.question_count):'Phiếu trả lời')+'</h2>'+(groups?'<p class="w-note">Nhóm '+esc(groups)+': điền từng lựa chọn vào một ô, thứ tự không quan trọng.</p>':'')+'<form id="answer-form"><p class="w-note" id="answer-count"></p><div class="practice-fields">'+answers.map((x,i)=>'<label><span>'+(i+1)+'</span><input data-q="'+i+'" aria-label="Câu '+(i+1)+'" maxlength="300" autocomplete="off" spellcheck="false" value="'+esc(x)+'" '+(done?'readonly':'')+'></label>').join('')+'</div>'+(done?'<p class="w-note">Đã nộp lúc '+esc(date(a.submitted_at))+'</p>':'<div class="w-actions"><button type="submit" class="primary">Nộp bài</button></div>')+'</form></section></div>';
+  const count=()=>{$('answer-count').textContent='Đã trả lời '+answers.filter(x=>x.trim()).length+'/'+a.question_count+' câu'};
+  count();bind('back',()=>run(studentHome));
+  if(!done){
+   const fields=[...app.querySelectorAll('[data-q]')];saveDraft=()=>localPut(k,answers);
+   fields.forEach(input=>input.addEventListener('input',()=>{answers[Number(input.dataset.q)]=input.value;count();saveDraft?.()}));
+   form('answer-form',async()=>{const blanks=answers.filter(x=>!x.trim()).length;if(!confirm(blanks?'Còn '+blanks+' câu trống. Vẫn nộp bài?':'Nộp bài? Sau khi nộp không sửa đáp án được.'))return;await rpc('bw_practice_submit',{p_code:profile.code,p_assignment:id,p_answers:answers});saveDraft=null;try{localStorage.removeItem(k)}catch{}await openTest(id);note('Đã nộp bài thành công.')});
+  }
+ }
+ window.addEventListener('pagehide',()=>saveDraft?.());
+ (async()=>{try{
+  db=window.supabase.createClient(cfg.url,cfg.key,{auth:{storageKey:'vocab-class-auth-v1',persistSession:true,autoRefreshToken:true}});const ses=must(await db.auth.getSession()).session;
+  teacher=!!(ses&&must(await db.from('ev_admins').select('user_id').eq('user_id',ses.user.id).maybeSingle()));
+  $('practice-reading').classList.toggle('active',skill==='reading');$('practice-listening').classList.toggle('active',skill==='listening');$('practice-classes').hidden=!teacher;
+  if(teacher){await teacherHome();if(params.get('create')==='1'&&classInfo)createTest()}else await studentHome();
+ }catch(e){note(e.message||String(e),true);show('<div class="w-panel">Không thể mở '+label+'. <a href="./">Về trang chủ</a></div>')}})();
+})();

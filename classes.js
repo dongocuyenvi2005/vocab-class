@@ -15,19 +15,28 @@ async function home(){
  app.querySelectorAll('[data-class]').forEach(b=>b.onclick=()=>run(()=>openClass(b.dataset.class)));
 }
 async function openClass(id){
- const [c,roster,claimed,decks,writing,vd,wd]=await Promise.all([
+ const [c,roster,claimed,decks,writing,vd,wd,practice]=await Promise.all([
  db.from('bw_classes').select('*').eq('id',id).single().then(must),
  db.from('bw_class_roster').select('*').eq('class_id',id).order('name').then(must),
  B.rpc(db,'bw_class_claimed',{p_class:id}),
  db.from('ev_decks').select('id,name,published').order('name').then(must),
  db.from('bw_writing_assignments').select('id,title,published').order('title').then(must),
  db.from('bw_class_vocab').select('deck_id').eq('class_id',id).then(must),
- db.from('bw_class_writing').select('assignment_id').eq('class_id',id).then(must)]);
+ db.from('bw_class_writing').select('assignment_id').eq('class_id',id).then(must),
+ db.from('bw_practice_assignments').select('id,title,skill,published').eq('class_id',id).order('created_at',{ascending:false}).then(must)]);
  const assignedV=new Set(vd.map(x=>x.deck_id)),assignedW=new Set(wd.map(x=>x.assignment_id)),claimedSet=new Set(claimed);
  const assignments=(items,assigned,type)=>items.map(x=>'<label class="w-inline" style="padding:7px 0"><input type="checkbox" data-assignment="'+x.id+'" data-kind="'+type+'" '+(assigned.has(x.id)?'checked':'')+'> '+esc(x.name||x.title)+(x.published?'':' (chưa mở)')+'</label>').join('')||'<p class="w-note">Chưa có bài.</p>';
  app.innerHTML=head(c.name,roster.filter(x=>x.active).length+' học sinh đang hoạt động',btn('back','← Danh sách lớp')+btn('rename-class','Đổi tên lớp')+btn('toggle',c.active?'Ẩn lớp':'Mở lớp'))+
  '<div class="w-layout"><div class="w-panel"><h2>Danh sách học sinh</h2><form id="roster-add" class="w-form"><label>Thêm hàng loạt (mỗi dòng một họ tên)<textarea name="names" required placeholder="Nguyễn Văn An&#10;Trần Minh Anh"></textarea></label><button class="primary">Thêm học sinh</button></form><p class="w-note">Tên trùng trong cùng lớp cần thêm ký hiệu phân biệt. Học sinh nhập đúng tên này. Không cần PIN hay mã hồ sơ.</p><div class="tablewrap"><table><thead><tr><th>Họ tên</th><th>Hồ sơ</th><th>Thao tác</th></tr></thead><tbody>'+roster.map(r=>'<tr><td>'+esc(r.name)+(r.archived_at?' (đã xóa tạm)':r.active?'':' (đã ẩn)')+'</td><td>'+(claimedSet.has(r.id)?'Đã mở':'Chưa mở')+'</td><td>'+(r.archived_at?'':'<button data-roster="'+r.id+'">'+(r.active?'Ẩn':'Mở')+'</button>')+' <button type="button" style="color:#b42345;border-color:#f0ccd5" data-remove-student="'+r.id+'">Xóa</button></td></tr>').join('')+'</tbody></table></div>'+'</div>'+
- '<div class="w-panel"><h2>Giao bài cho lớp</h2><p class="w-note">Tích vào bài cần giao; thay đổi lưu ngay. Bộ từ/đề phải được mở ở trang quản lý tương ứng. Có thể giao cùng một bài cho nhiều lớp.</p><h3>Vocabulary</h3>'+assignments(decks,assignedV,'vocab')+'<h3 class="w-section">Writing</h3>'+assignments(writing,assignedW,'writing')+'</div></div>';
+ '<div class="w-panel"><h2>Giao bài cho lớp</h2><p class="w-note">Tích vào bài cần giao; thay đổi lưu ngay. Bộ từ/đề phải được mở ở trang quản lý tương ứng. Có thể giao cùng một bài cho nhiều lớp.</p><h3>Vocabulary</h3>'+btn('create-vocab','+ Bộ từ mới',true)+assignments(decks,assignedV,'vocab')+'<h3 class="w-section">Writing</h3>'+btn('create-writing','+ Đề Writing mới',true)+assignments(writing,assignedW,'writing')+
+ ['reading','listening'].map(s=>'<h3 class="w-section">'+(s==='reading'?'Reading':'Listening')+'</h3><div class="w-actions">'+btn('create-'+s,'+ Tạo đề',true)+btn('view-'+s,'Quản lý đề / Kết quả')+'</div>'+(practice.filter(a=>a.skill===s).map(a=>'<p>'+esc(a.title)+' · '+(a.published?'Đang mở':'Bản nháp')+'</p>').join('')||'<p class="w-note">Chưa có đề.</p>')).join('')+'</div></div>';
+ const target=encodeURIComponent(id);
+ bind('create-vocab',()=>location.href='./?mode=teacher&create=1&class='+target);
+ bind('create-writing',()=>location.href='writing.html?mode=teacher&create=1&class='+target);
+ for(const skill of ['reading','listening']){
+  bind('create-'+skill,()=>location.href='practice.html?skill='+skill+'&class='+target+'&create=1');
+  bind('view-'+skill,()=>location.href='practice.html?skill='+skill+'&class='+target);
+ }
  bind('rename-class',()=>{
  if(busy)return;
  const dialog=document.createElement('dialog');
@@ -62,7 +71,7 @@ async function openClass(id){
  run(async()=>{b.disabled=true;try{await B.rpc(db,'bw_class_delete_student',{p_class:id,p_roster:r.id});await openClass(id);note('Đã xóa vĩnh viễn '+r.name+'.')}catch(e){if(e.code==='PGRST202')throw Error('Cần chạy permanent-delete-student.sql trong Supabase trước.');throw e;}finally{b.disabled=false}});
  });
 
- app.querySelectorAll('[data-assignment]').forEach(b=>b.onchange=()=>run(async()=>{const type=b.dataset.kind,table=type==='vocab'?'bw_class_vocab':'bw_class_writing',col=type==='vocab'?'deck_id':'assignment_id';try{if(b.checked)must(await db.from(table).insert({class_id:id,[col]:b.dataset.assignment}));else must(await db.from(table).delete().eq('class_id',id).eq(col,b.dataset.assignment));note('Đã cập nhật giao bài.')}catch(e){b.checked=!b.checked;throw e}}));
+ app.querySelectorAll('[data-assignment]').forEach(b=>b.onchange=async()=>{const checked=b.checked,type=b.dataset.kind,table=type==='vocab'?'bw_class_vocab':'bw_class_writing',col=type==='vocab'?'deck_id':'assignment_id';b.disabled=true;try{if(checked)must(await db.from(table).insert({class_id:id,[col]:b.dataset.assignment}));else must(await db.from(table).delete().eq('class_id',id).eq(col,b.dataset.assignment));note('Đã cập nhật giao bài.')}catch(e){b.checked=!checked;note(e.message||String(e),true)}finally{b.disabled=false}});
 }
-(async()=>{try{db=window.supabase.createClient(cfg.url,cfg.key,{auth:{storageKey:'vocab-class-auth-v1',persistSession:true,autoRefreshToken:true}});const ses=must(await db.auth.getSession()).session;if(!ses||!must(await db.from('ev_admins').select('user_id').eq('user_id',ses.user.id).maybeSingle())){app.innerHTML='<div class="w-panel"><h2>Chỉ giáo viên</h2><p>Đăng nhập giáo viên tại trang Vocabulary hoặc Writing.</p><a href="./">Về Vocabulary</a></div>';return}await home()}catch(e){app.innerHTML='<div class="w-panel"><h2>Chưa mở được quản lý lớp</h2><p>Chạy classroom-setup.sql sau writing-setup.sql.</p></div>';note(e.message||String(e),true)}})();
+(async()=>{try{db=window.supabase.createClient(cfg.url,cfg.key,{auth:{storageKey:'vocab-class-auth-v1',persistSession:true,autoRefreshToken:true}});const ses=must(await db.auth.getSession()).session;if(!ses||!must(await db.from('ev_admins').select('user_id').eq('user_id',ses.user.id).maybeSingle())){app.innerHTML='<div class="w-panel"><h2>Chỉ giáo viên</h2><p>Đăng nhập giáo viên tại trang Vocabulary hoặc Writing.</p><a href="./">Về Vocabulary</a></div>';return}const selected=new URLSearchParams(location.search).get('class');if(selected)await openClass(selected);else await home()}catch(e){app.innerHTML='<div class="w-panel"><h2>Chưa mở được quản lý lớp</h2><p>Chạy classroom-setup.sql sau writing-setup.sql.</p></div>';note(e.message||String(e),true)}})();
 })();

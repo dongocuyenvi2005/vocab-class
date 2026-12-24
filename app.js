@@ -13,6 +13,7 @@ const icons={
 };
 let db, busy=false, modalAction=null, generation=0;
 // Save only the active learner's session; never store teacher credentials.
+const classParams=new URLSearchParams(location.search);let teacherClass=classParams.get('class')||'',teacherClassName='';
 let classProfile=null,reportClasses=[],reportRoster=[],reportClass='',assignedReportDecks=[];
 let progressKey='vocab-class-learner-v2';
 const B=window.BWClass;
@@ -147,6 +148,7 @@ async function loadDecks(){
   let q=db.from('ev_decks').select('id,name,published,created_at').order('created_at',{ascending:true}).order('id');
   if(state.screen==='study'){await loadClassProfile();state.decks=classProfile?.decks||[];return;}
   if(!state.admin){state.decks=[];return;}
+  if(state.screen==='manage'&&teacherClass){const assigned=requireOK(await db.from('bw_class_vocab').select('deck_id').eq('class_id',teacherClass));if(!assigned.length){state.decks=[];return;}q=q.in('id',assigned.map(x=>x.deck_id));}
   state.decks=requireOK(await q);
 }
 async function loadWords(id){
@@ -177,7 +179,7 @@ $('teacher-btn').onclick=()=>{
     requireOK(await db.auth.signInWithPassword({email:String(f.get('email')).trim(),password:String(f.get('password'))}));
     await detectAdmin();
     if(!state.admin)throw new Error('Tài khoản này không có quyền giáo viên.');
-    await navigate('manage',false);
+    location.href='classes.html';
   },'Đăng nhập');
 };
 function renderHome(){
@@ -371,14 +373,15 @@ function renderScore(){
 function renderManage(){
   state.screen='manage';navMark('manage');
   const d=deckOf(state.deck),words=state.words;
-  html(`<div class="head"><h1>Bộ từ</h1>${button('new-deck','+ Bộ mới',true)}</div>
+  html(`<div class="head"><div><h1>Bộ từ</h1>${teacherClassName?`<small>${esc(teacherClassName)}</small>`:''}</div><div class="row">${teacherClass?button('back-class','← Về lớp'):''}${button('new-deck','+ Bộ mới',true)}</div></div>
   <div class="layout"><div id="deck-list" class="stack">${state.decks.map(x=>`<button class="deckbtn ${d?.id===x.id?'active':''}" data-deck="${esc(x.id)}">${esc(x.name)}<small>${x.published?'Đang mở':'Bản nháp'}</small></button>`).join('')||'<small>Chưa có bộ từ.</small>'}</div>
   <div>${d?`<div class="row between"><div><h2>${esc(d.name)}</h2><small>${words.length} từ · ${d.published?'Đang mở':'Bản nháp'}</small></div><div class="row">${button('rename-deck',icons.edit,false,'aria-label="Đổi tên"')}${button('publish-deck',d.published?'Ẩn bộ':'Mở bộ',!d.published)}${button('delete-deck','Xóa bộ',false,'style="color:#b42345;border-color:#efc0cb"')}${button('bulk-add','Nhập hàng loạt')}${button('add-word','+ Thêm từ',true)}</div></div>
   <input id="search-words" placeholder="Tìm từ hoặc nghĩa..." style="margin-top:18px"><div id="word-list" class="wordlist"></div>`:'<p class="muted">Tạo bộ từ để bắt đầu.</p>'}</div></div>`);
-  bind('new-deck',()=>modal('Bộ từ mới',field('name','Tên bộ từ','','text','required maxlength="160"'),async f=>{
+  bind('back-class',()=>{location.href='classes.html?class='+encodeURIComponent(teacherClass);});
+  bind('new-deck',()=>{if(!teacherClass){location.href='classes.html';return;}modal('Bộ từ mới',field('name','Tên bộ từ','','text','required maxlength="160"'),async f=>{
     const name=clean(f.get('name'));if(!name)throw Error('Nhập tên bộ từ.');
-    const data=requireOK(await db.from('ev_decks').insert({name}).select('id').single());state.deck=data.id;await navigate('manage',false);
-  }));
+    const id=await B.rpc(db,'bw_create_class_vocab',{p_class:teacherClass,p_name:name});state.deck=id;await navigate('manage',false);notice('Đã tạo và giao bộ từ cho lớp. Hãy nhập từ rồi mở bộ.');
+  });});
   document.querySelectorAll('[data-deck]').forEach(b=>b.onclick=()=>run(async()=>{state.deck=b.dataset.deck;state.words=await loadWords(state.deck);renderManage();}));
   if(!d)return;
   bind('rename-deck',()=>modal('Đổi tên bộ từ',field('name','Tên bộ từ',d.name,'text','required maxlength="160"'),async f=>{requireOK(await db.from('ev_decks').update({name:clean(f.get('name'))}).eq('id',d.id));await navigate('manage',false);}));
@@ -563,6 +566,6 @@ function exportReport(){
   if(!window.supabase||!cfg.url||!cfg.key||cfg.key.includes('YOUR_')||cfg.url.includes('YOUR_')){
     html('<div class="head"><h1>Học từ</h1></div><div class="panel narrow"><strong>Chưa kết nối cơ sở dữ liệu.</strong><p>Giáo viên cần điền URL và Publishable key vào config.js.</p></div>');navMark('study');return;
   }
-  try{db=window.supabase.createClient(cfg.url,cfg.key,{auth:{storageKey:'vocab-class-auth-v1',persistSession:true,autoRefreshToken:true}});await detectAdmin();await navigate('study',false);}
+  try{db=window.supabase.createClient(cfg.url,cfg.key,{auth:{storageKey:'vocab-class-auth-v1',persistSession:true,autoRefreshToken:true}});await detectAdmin();if(state.admin&&classParams.get('mode')==='teacher'){if(!teacherClass){location.href='classes.html';return;}const c=requireOK(await db.from('bw_classes').select('id,name,active').eq('id',teacherClass).single());if(!c.active)throw Error('Lớp chưa hoạt động.');teacherClassName=c.name;await navigate('manage',false);if(classParams.get('create')==='1')$('new-deck')?.click();}else await navigate('study',false);}
   catch(e){notice('Không thể kết nối: '+err(e));html('<button type="button" onclick="location.reload()">Tải lại</button>');}
 })();
