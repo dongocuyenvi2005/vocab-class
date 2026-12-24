@@ -7,6 +7,25 @@ window.BWWorkbench=(()=>{
  const store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
  const remove=k=>{try{localStorage.removeItem(k)}catch{}};
  const display=(v)=>String(v??'');
+ function catalog(list,render,empty){
+  const number=a=>Number(String(a.title).match(/^Vol\s+(\d+)/i)?.[1]||0);
+  const vols=[...new Set(list.map(number))].sort((a,b)=>a-b), collator=new Intl.Collator(undefined,{numeric:true,sensitivity:'base'});
+  if(!vols.some(Boolean))return '<div class="w-list">'+(list.map(render).join('')||empty)+'</div>';
+  const initial=vols.find(Boolean),options=vols.map(v=>'<option value="'+v+'" '+(v===initial?'selected':'')+'>'+(v?'Volume '+v:'Đề riêng')+' ('+list.filter(a=>number(a)===v).length+')</option>').join('');
+  return '<div class="wb-catalog"><div class="wb-catalog-bar"><label>Volume <select id="wb-vol">'+options+'</select></label><label>Tìm đề <input id="wb-search" type="search" placeholder="Tên bài hoặc test"></label><span id="wb-catalog-count"></span></div><div class="wb-catalog-grid" id="wb-catalog-grid"></div></div>';
+ }
+ function bindCatalog(list,render,binder,empty){
+  const grid=$('wb-catalog-grid');if(!grid){binder();return}
+  const vol=$('wb-vol'),search=$('wb-search'),key='bw-catalog:'+location.pathname+':'+location.search;
+  const saved=read(key,null);if(saved!=null&&[...vol.options].some(x=>x.value===String(saved)))vol.value=String(saved);
+  const collator=new Intl.Collator(undefined,{numeric:true,sensitivity:'base'});
+  const update=()=>{const q=search.value.trim().toLowerCase(),v=Number(vol.value);
+   const filtered=list.filter(a=>q?([a.title,...(a.sections||[]).map(s=>s.title)].join(' ').toLowerCase().includes(q)):Number(String(a.title).match(/^Vol\s+(\d+)/i)?.[1]||0)===v).sort((a,b)=>collator.compare(a.title,b.title));
+   $('wb-catalog-count').textContent=filtered.length+' đề · '+filtered.reduce((n,a)=>n+a.question_count,0)+' câu';
+   grid.innerHTML=filtered.map(render).join('')||empty;store(key,v);binder();
+  };
+  let timer;vol.onchange=()=>{search.value='';update()};search.oninput=()=>{clearTimeout(timer);timer=setTimeout(update,120)};update();
+ }
  function reportSections(sections,n){
   if(!Array.isArray(sections)||!sections.length||sections.length>10)throw Error('Cần mảng passage/part, tối đa 10 phần.');
   let next=1;
@@ -31,7 +50,7 @@ window.BWWorkbench=(()=>{
  function card(a,skill,profile){
   const sections=a.sections||[],done=!!a.submitted_at,base='bw-wb:'+profile.id+':'+a.id;
   if(!sections.length)return '<div class="w-item"><div><h3>'+esc(a.title)+'</h3><p>'+a.question_count+' câu · '+(done?(a.score==null?'Đã nộp · Chờ chấm':'Điểm '+a.score+'/'+a.question_count):'Chưa nộp')+'</p></div><button type="button" class="primary" data-open="'+esc(a.id)+'">'+(done?'Xem bài':'Làm bài')+'</button></div>';
-  return '<article class="wb-test"><div class="wb-test-head"><div class="wb-book" aria-hidden="true"><span>'+esc(skill==='reading'?'R':'L')+'</span><small>IELTS</small></div><div><h2>'+esc(a.title)+'</h2><p>'+sections.length+' '+(skill==='reading'?'passage':'part')+' · '+a.question_count+' câu · '+esc(profile.class_name)+'</p></div></div><div class="wb-sections">'+sections.map((s,i)=>{const score=read(base+':practice:'+i,null)?.review?.score,attempt=read(base+':practice:'+i,null);const status=score!=null?score+'/'+(s.end-s.start+1):attempt?.answers?.some(Boolean)?'Đang luyện':'Chưa làm';return '<button class="wb-section-card" type="button" data-open="'+esc(a.id)+'" data-section="'+i+'"><span class="wb-section-no">'+(i+1)+'</span><span class="wb-section-info"><strong>'+esc(s.title)+'</strong><small>'+esc(labelFor(s,i,skill))+' · Câu '+s.start+'–'+s.end+'</small><span>'+esc((s.types||[]).join(' · '))+'</span></span><span class="wb-section-status">'+status+'</span><span class="wb-arrow" aria-hidden="true">›</span></button>'}).join('')+'</div><div class="wb-test-actions"><span>'+esc(done?(a.score==null?'Đã nộp · Chờ chấm':'Kết quả thi: '+a.score+'/'+a.question_count):'Luyện từng phần hoặc làm trọn đề.')+'</span><button type="button" data-source="'+esc(a.id)+'">PDF gốc</button><button class="primary" type="button" data-open="'+esc(a.id)+'" data-mode="'+(done?'result':'exam')+'">'+(done?'Xem kết quả':'Thi thử toàn đề')+'</button></div></article>';
+  return '<article class="wb-test"><div class="wb-test-head"><div class="wb-book" aria-hidden="true"><span>'+esc(skill==='reading'?'R':'L')+'</span><small>IELTS</small></div><div><h2>'+esc(a.title)+'</h2><p>'+sections.length+' '+(skill==='reading'?'passage':'part')+' · '+a.question_count+' câu · '+esc(profile.class_name)+'</p></div></div><div class="wb-sections">'+sections.map((s,i)=>{const score=read(base+':practice:'+i,null)?.review?.score,attempt=read(base+':practice:'+i,null);const status=score!=null?score+'/'+(s.end-s.start+1):attempt?.answers?.some(Boolean)?'Đang luyện':'Chưa làm';return '<button class="wb-section-card" type="button" data-open="'+esc(a.id)+'" data-section="'+i+'"><span class="wb-section-no">'+(i+1)+'</span><span class="wb-section-info"><strong>'+esc(s.title)+'</strong><small>'+esc(labelFor(s,i,skill))+' · Câu '+s.start+'–'+s.end+'</small><span>'+esc((s.types||[]).join(' · '))+'</span></span><span class="wb-section-status">'+status+'</span><span class="wb-arrow" aria-hidden="true">›</span></button>'}).join('')+'</div><div class="wb-test-actions"><span>'+esc(done?(a.score==null?'Đã nộp · Chờ chấm':'Kết quả thi: '+a.score+'/'+a.question_count):'Luyện từng phần hoặc làm trọn đề.')+'</span>'+(/^Vol\s+\d+/i.test(a.title)?'':'<button type="button" data-source="'+esc(a.id)+'">PDF gốc</button>')+'<button type="button" data-open="'+esc(a.id)+'" data-mode="practice">Luyện tập</button><button class="primary" type="button" data-open="'+esc(a.id)+'" data-mode="'+(done?'result':'exam')+'">'+(done?'Xem kết quả':'Thi thử toàn đề')+'</button></div></article>';
  }
  function mount(ctx,a,initial,mode){
   const {app,profile,skill,rpc,back,note,run}=ctx;
@@ -45,7 +64,7 @@ window.BWWorkbench=(()=>{
   const goBack=()=>{persist();close();back()};
   const modeMenu=idx=>{
    section=idx;setFull(false);const s=a.sections[idx];
-   app.innerHTML='<div class="wb-mode-wrap"><button id="wb-back" type="button">← Danh sách đề</button><div class="wb-mode-intro"><span class="wb-kicker">'+esc(labelFor(s,idx,skill))+' · Câu '+s.start+'–'+s.end+'</span><h1>'+esc(s.title)+'</h1><p>Chọn chế độ làm bài.</p></div><div class="wb-modes"><button type="button" id="wb-practice-mode"><span class="wb-mode-icon">↗</span><strong>Luyện tập</strong><span>Không giới hạn giờ. Kiểm tra đáp án ngay sau khi làm.</span></button><button type="button" id="wb-time-mode"><span class="wb-mode-icon">◷</span><strong>'+ (skill==='reading'?'Thi thử passage':'Thi thử part')+'</strong><span>'+(skill==='reading'?'20 phút cho phần này.':'10 phút luyện tập có tính giờ.')+' Xem kết quả khi kết thúc.</span></button></div><div class="wb-mode-foot"><button type="button" id="wb-exam-mode" class="primary">'+(a.submitted_at?'Xem bài thi đã nộp':'Thi thử toàn đề')+'</button><span>'+a.question_count+' câu · '+(skill==='reading'?'60':'40')+' phút</span></div></div>';
+   app.innerHTML='<div class="wb-mode-wrap"><button id="wb-back" type="button">← Danh sách đề</button><div class="wb-mode-intro"><span class="wb-kicker">'+esc(labelFor(s,idx,skill))+' · Câu '+s.start+'–'+s.end+'</span><h1>'+esc(s.title)+'</h1><p>Chọn chế độ làm bài.</p></div><div class="wb-modes"><button type="button" id="wb-practice-mode"><span class="wb-mode-icon">↗</span><strong>Luyện tập</strong><span>Không giới hạn giờ. Kiểm tra đáp án ngay sau khi làm.</span></button><button type="button" id="wb-time-mode"><span class="wb-mode-icon">◷</span><strong>'+ (skill==='reading'?'Thi thử passage':'Thi thử part')+'</strong><span>'+(skill==='reading'?'20 phút cho phần này.':'10 phút luyện tập có tính giờ.')+' Xem kết quả khi kết thúc.</span></button></div><div class="wb-mode-foot"><button type="button" id="wb-exam-mode" class="primary">'+(a.submitted_at?'Xem bài thi đã nộp':'Thi thử toàn đề')+'</button><span>'+a.question_count+' câu · '+(skill==='reading'?20*a.sections.length:10*a.sections.length)+' phút</span></div></div>';
    $('wb-back').onclick=goBack;$('wb-practice-mode').onclick=()=>start('practice',idx);$('wb-time-mode').onclick=()=>start('timed',idx);$('wb-exam-mode').onclick=()=>start(a.submitted_at?'result':'exam',0);
   };
   function start(m,idx){
@@ -55,7 +74,7 @@ window.BWWorkbench=(()=>{
    else if(saved&&Array.isArray(saved.answers)&&saved.answers.length===a.question_count){state=saved}
    else state={answers:Array(a.question_count).fill(''),flags:[],highlights:{},started:Date.now(),review:null};
    state.flags=Array.isArray(state.flags)?state.flags:[];state.highlights=state.highlights||{};
-   if(m==='timed'||m==='exam'){const minutes=m==='exam'?(skill==='reading'?60:40):(skill==='reading'?20:10);state.deadline=state.deadline||Date.now()+minutes*60000}
+   if(m==='timed'||m==='exam'){const minutes=m==='exam'?(skill==='reading'?20*a.sections.length:10*a.sections.length):(skill==='reading'?20:10);state.deadline=state.deadline||Date.now()+minutes*60000}
    if(m==='practice'||m==='timed')currentReview=state.review||null;
    persist();if(currentReview&&typeof currentReview.blank==='number'){showReport();return}render();
    if(m==='timed'||m==='exam')timer=setInterval(tick,1000);tick();
@@ -165,5 +184,5 @@ window.BWWorkbench=(()=>{
   if(mode)start(mode,initial??0);else modeMenu(initial??0);
   return close;
  }
- return {card,mount,reportSections};
+ return {card,catalog,bindCatalog,mount,reportSections};
 })();
