@@ -37,6 +37,59 @@ window.BWListening=(()=>{
   if(seen.size!==questions.length)throw Error('Thiếu vị trí trả lời trên đề.');
   return html;
  }
+ // Structured text from the assigned unit. All content is escaped; only explicit
+ // placeholders and known question metadata create interactive controls.
+ function textPaper(paper,questions,answers,imageUrls={}){
+  const lines=paper.split(/\r?\n/).filter(Boolean), seen=new Set();
+  const mark=n=>{const i=questions.findIndex(q=>q.number===n);if(i<0||seen.has(i))throw Error('Số câu không khớp đề.');seen.add(i);return i};
+  const gap=n=>{
+   const i=mark(n),q=questions[i],attrs=' class="lis-text-field" id="lis-field-'+i+'" data-qa="'+i+'" aria-label="Câu '+n+'"';
+   const control=q.options.length?'<select'+attrs+'><option value="">—</option>'+q.options.map(v=>'<option value="'+esc(v)+'"'+(answers[i]===v?' selected':'')+'>'+esc(v)+'</option>').join('')+'</select>':'<input type="text"'+attrs+' value="'+esc(answers[i])+'" maxlength="300" autocomplete="off" spellcheck="false" autocapitalize="off">';
+   return '<span class="lis-text-gap"><span class="lis-q-badge" aria-hidden="true">'+n+'</span>'+control+'</span>';
+  };
+  const format=s=>s.split(' ~ ').map(line=>line.split(/(\{\d+\})/).map(v=>/^\{\d+\}$/.test(v)?gap(Number(v.slice(1,-1))):esc(v)).join('')).join('<br>');
+  const optionLines=(start)=>{let i=start,opts=[];while(i<lines.length&&/^>[A-Z] /.test(lines[i])){opts.push([lines[i][1],lines[i].slice(3)]);i++}return {i,opts}};
+  let html='',i=0;
+  while(i<lines.length){
+   const line=lines[i++];
+   if(line.startsWith('|')){
+    const rows=[line];while(i<lines.length&&lines[i].startsWith('|'))rows.push(lines[i++]);
+    const data=rows.map(r=>r.slice(1).split('|')),cols=data[0].length;
+    const header=cols>2||data[0][1]==='Letter';
+    if(data.some(r=>r.length!==cols))throw Error('Số cột không khớp.');
+    html+='<div class="lis-text-table-wrap"><table class="lis-text-table '+(header?'lis-text-grid':'lis-text-form')+'">'+(header?'<thead><tr>'+data.shift().map(c=>'<th scope="col">'+format(c.replace(/^!/,''))+'</th>').join('')+'</tr></thead>':'')+'<tbody>'+data.map(r=>'<tr>'+r.map((c,k)=>{
+     const tag=!header&&k===0?'th':'td';
+     return '<'+tag+(tag==='th'?' scope="row"':'')+'>'+format(c.replace(/^!/,''))+'</'+tag+'>'
+    }).join('')+'</tr>').join('')+'</tbody></table></div>';continue;
+   }
+   if(line.startsWith('?')){
+    const m=/^\?([\d,]+) (.*)$/.exec(line);if(!m)throw Error('Câu trắc nghiệm không hợp lệ.');
+    const ns=m[1].split(',').map(Number),ids=ns.map(mark),{i:next,opts}=optionLines(i);i=next;
+    if(!opts.length||ids.some(k=>opts.map(o=>o[0]).join('|')!==questions[k].options.join('|')))throw Error('Phương án không khớp đề.');
+    const group=ids.length>1;
+    html+='<fieldset class="lis-text-mcq"><legend><span class="lis-q-badge">'+ns.join('–')+'</span> '+esc(m[2])+'</legend>'+opts.map(([v,s])=>'<button type="button" class="lis-inline-option lis-text-option'+(group?' lis-inline-multi':'')+'" '+(group?'data-group="'+ids.join(',')+'"':'data-qi="'+ids[0]+'"')+' data-val="'+esc(v)+'" aria-pressed="'+ids.some(k=>answers[k]===v)+'"><span class="lis-option-letter">'+esc(v)+'</span><span>'+esc(s)+'</span></button>').join('')+'</fieldset>';continue;
+   }
+   if(line==='@bank'){
+    const {i:next,opts}=optionLines(i);i=next;
+    html+='<div class="lis-text-bank">'+opts.map(([v,s])=>'<div><strong>'+esc(v)+'</strong> '+esc(s)+'</div>').join('')+'</div>';continue;
+   }
+   if(line.startsWith('@figure ')){
+    const args=line.slice(8).split(' ').map(Number),[page,l,t,r,b]=args,w=r-l,h=b-t;
+    if(args.length!==5||args.some(v=>!Number.isInteger(v))||page<0||l<0||t<0||r>619||b>875||w<=0||h<=0||!imageUrls[page])throw Error('Không tải được sơ đồ.');
+    const pct=(a,z)=>(100*a/z).toFixed(5)+'%';
+    html+='<div class="lis-figure"><div style="aspect-ratio:'+w+'/'+h+'"><img src="'+esc(imageUrls[page])+'" alt="Sơ đồ trong đề gốc" style="left:'+pct(-l,w)+';top:'+pct(-t,h)+';width:'+pct(619,w)+';height:'+pct(875,h)+'"></div></div>';continue;
+   }
+   if(line.startsWith('### ')){html+='<h4>'+format(line.slice(4))+'</h4>';continue}
+   if(line.startsWith('## ')){html+='<h3 class="lis-text-range">'+format(line.slice(3))+'</h3>';continue}
+   if(line.startsWith('# ')){html+='<h2 class="lis-text-title">'+format(line.slice(2))+'</h2>';continue}
+   if(line.startsWith('!')){html+='<p class="lis-text-instruction">'+format(line.slice(1))+'</p>';continue}
+   if(line.startsWith('- ')){html+='<p class="lis-text-bullet">'+format(line.slice(2))+'</p>';continue}
+   html+='<p>'+format(line)+'</p>';
+  }
+  if(seen.size!==questions.length)throw Error('Thiếu câu hỏi trên đề.');
+  return '<article class="lis-text-document" lang="en">'+html+'</article>';
+ }
+
  function choosePair(answers,ids,value){
   const selected=ids.map(i=>answers[i]).filter(Boolean);
   if(selected.includes(value))selected.splice(selected.indexOf(value),1);
@@ -131,8 +184,8 @@ window.BWListening=(()=>{
    try{const saved=JSON.parse(localStorage.getItem(draftKey)||'null');if(saved?.answers?.length===10&&saved.answers.every(x=>typeof x==='string')){answers=saved.answers;started=Number(saved.started)||started}}catch{}
    const save=()=>{try{localStorage.setItem(draftKey,JSON.stringify({answers,started}))}catch{}};
    save();
-   const first=(db.part-1)*10+1,layout=inlineLayouts[db.test+'-'+db.part];
-   set(head(2,'Câu '+first+'–'+(first+9))+'<section class="w-panel lis-audio lis-inline-toolbar"><div class="lis-inline-nav"><div class="lis-number-strip">'+material.questions.map((q,i)=>'<button type="button" data-lis-nav="'+i+'" aria-label="Đến câu '+q.number+'">'+q.number+'</button>').join('')+'</div><span id="lis-count" aria-live="polite"></span><button type="submit" form="lis-submit" class="primary" id="lis-submit-button" disabled>Nộp Part '+db.part+'</button></div><audio id="lis-player" controls preload="metadata"></audio><div class="lis-audio-foot"><span id="lis-audio-status">Đang tải audio…</span>'+btn('lis-audio-retry','Tải lại')+'</div></section><section class="w-panel lis-inline-paper"><p class="lis-inline-mobile">Vuốt ngang để xem hết bảng hoặc sơ đồ.</p><form id="lis-submit"><div id="lis-pages"><p>Đang tải đề gốc…</p></div></form></section>');
+   const first=(db.part-1)*10+1,layout=inlineLayouts[db.test+'-'+db.part],paper=material.questions[0]?.paper;
+   set(head(2,'Câu '+first+'–'+(first+9))+'<section class="w-panel lis-audio lis-inline-toolbar"><div class="lis-inline-nav"><div class="lis-number-strip">'+material.questions.map((q,i)=>'<button type="button" data-lis-nav="'+i+'" aria-label="Đến câu '+q.number+'">'+q.number+'</button>').join('')+'</div><span id="lis-count" aria-live="polite"></span><label class="lis-font-label">Cỡ chữ <select id="lis-font"><option value="18">18</option><option value="20" selected>20</option><option value="22">22</option><option value="24">24</option></select></label><button type="submit" form="lis-submit" class="primary" id="lis-submit-button" disabled>Nộp Part '+db.part+'</button></div><audio id="lis-player" controls preload="metadata"></audio><div class="lis-audio-foot"><span id="lis-audio-status">Đang tải audio…</span>'+btn('lis-audio-retry','Tải lại')+'</div></section><section class="w-panel lis-inline-paper"><div class="lis-text-paper-head"><strong>Part '+db.part+' · Câu '+first+'–'+(first+9)+'</strong><span>Vol 3 · Test '+db.test+'</span></div><p class="lis-inline-mobile">Vuốt ngang nếu bảng rộng hơn màn hình.</p><form id="lis-submit"><div id="lis-pages"><p>Đang tải đề gốc…</p></div></form></section>');
    const count=()=>{
     get('lis-count').textContent='Đã trả lời '+answers.filter(v=>v.trim()).length+'/10 câu';
     app.querySelectorAll('[data-lis-nav]').forEach((b,i)=>{const done=!!answers[i].trim();b.classList.toggle('answered',done);b.setAttribute('aria-label','Đến câu '+material.questions[i].number+(done?' – đã trả lời':''))});
@@ -148,13 +201,22 @@ window.BWListening=(()=>{
    get('lis-submit').onsubmit=e=>{e.preventDefault();if(!pagesReady)return;run(async()=>{let blanks=answers.filter(v=>!v.trim()).length;if(!confirm(blanks?'Còn '+blanks+' câu bỏ trống. Vẫn nộp?':'Nộp Part '+db.part+'?'))return;await rpc('bw_practice_submit_report',{...args,p_answers:answers,p_duration:Math.min(604800,Math.max(0,Math.round((Date.now()-started)/1000)))});try{localStorage.removeItem(draftKey)}catch{}get('lis-player')?.pause();await result();note('Đã nộp bài.');})};
    bind('lis-audio-retry',()=>attachAudio());
    const pages=get('lis-pages');
+   get('lis-font').onchange=e=>pages.style.setProperty('--lis-paper-size',Number(e.target.value)+'px');
    async function loadPages(){
     pagesReady=false;get('lis-submit-button').disabled=true;pages.innerHTML='<p>Đang tải đề gốc…</p>';
     try{
-     const images=await Promise.all(Array.from({length:material.page_count},(_,i)=>fetchChunk('page',i+1,0)));
-     if(closed||get('lis-pages')!==pages)return;
-     const imageUrls=images.map(im=>makeUrl([im],'image/jpeg'));
-     pages.innerHTML=inlinePaper(layout,material.questions,answers,imageUrls);
+     if(typeof paper==='string'&&paper.trim()){
+      const imageUrls={};
+      const figs=[...new Set([...paper.matchAll(/^@figure (\d+) /gm)].map(m=>Number(m[1])))];
+      await Promise.all(figs.map(async i=>{if(i>=material.page_count)throw Error('Thiếu sơ đồ.');imageUrls[i]=makeUrl([await fetchChunk('page',i+1,0)],'image/jpeg')}));
+      if(closed||get('lis-pages')!==pages)return;
+      pages.innerHTML=textPaper(paper,material.questions,answers,imageUrls);
+     }else{
+      const images=await Promise.all(Array.from({length:material.page_count},(_,i)=>fetchChunk('page',i+1,0)));
+      if(closed||get('lis-pages')!==pages)return;
+      const imageUrls=images.map(im=>makeUrl([im],'image/jpeg'));
+      pages.innerHTML=inlinePaper(layout,material.questions,answers,imageUrls);
+     }
      pages.querySelectorAll('[data-qa]').forEach(e=>{const update=()=>{answers[Number(e.dataset.qa)]=e.value;changed()};if(e.tagName==='SELECT')e.onchange=update;else{e.oninput=update;e.onkeydown=ev=>{if(ev.key==='Enter'){ev.preventDefault();if(Number(e.dataset.qa)<9)app.querySelector('[data-lis-nav="'+(Number(e.dataset.qa)+1)+'"]')?.click()}}}});
      pages.querySelectorAll('[data-qi],[data-group]').forEach(e=>e.onclick=()=>{
       if(e.dataset.group){if(!choosePair(answers,e.dataset.group.split(',').map(Number),e.dataset.val)){note('Chỉ chọn hai đáp án. Bỏ chọn một đáp án trước khi đổi.',true);return}}
@@ -180,3 +242,4 @@ window.BWListening=(()=>{
  }
  return {is,part,offset,displayReport,catalog,teacherProgress,mount};
 })();
+
