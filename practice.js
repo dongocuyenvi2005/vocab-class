@@ -24,9 +24,11 @@
   BWTeacher.mount(db,classInfo,'listening');
   const list=must(await db.from('bw_practice_assignments').select('id,title,question_count,published,created_at,file_chunks,pdf_link,answer_key').eq('class_id',classId).eq('skill',skill).order('created_at',{ascending:false}));
   const render=a=>'<div class="w-item"><div><h3>'+esc(a.title)+'</h3><p>'+a.question_count+' câu · '+(a.answer_key?.length?'Có đáp án':'Chưa có đáp án')+' · '+(a.published?'Đang mở':'Bản nháp')+'</p></div><div class="w-actions"><button type="button" data-result="'+a.id+'">Kết quả / Đáp án</button><button type="button" data-publish="'+a.id+'">'+(a.published?'Ẩn đề':'Mở đề')+'</button></div></div>',empty='<div class="w-panel">Chưa có đề '+label+' cho lớp này.</div>';
-  show(head(label,classInfo.name,button('new-test','+ Tạo đề '+label,true))+BWWorkbench.catalog(list,render,empty));
+  const gated=list.filter(BWListening.is),legacy=list.filter(a=>!BWListening.is(a));
+  show(head(label,classInfo.name,button('new-test','+ Tạo đề '+label,true))+BWListening.catalog(gated,render)+(legacy.length||!gated.length?BWWorkbench.catalog(legacy,render,empty):''));
+  BWListening.bindVolumes(app,'teacher:'+classId);
   bind('new-test',()=>createTest());
-  BWWorkbench.bindCatalog(list,render,()=>{app.querySelectorAll('[data-result]').forEach(b=>b.onclick=()=>run(()=>teacherResults(b.dataset.result)));
+  BWWorkbench.bindCatalog(legacy,render,()=>{app.querySelectorAll('[data-result]').forEach(b=>b.onclick=()=>run(()=>teacherResults(b.dataset.result)));
   app.querySelectorAll('[data-publish]').forEach(b=>b.onclick=()=>run(async()=>{const a=list.find(x=>x.id===b.dataset.publish);if(!a.published&&!BWListening.is(a)){const parts=must(await db.from('bw_practice_documents').select('part').eq('assignment_id',a.id));if(parts.length!==a.file_chunks)throw Error('Đề chưa đủ file.');if(!parts.length&&!a.pdf_link){const meta=must(await db.from('bw_practice_assignments').select('sections').eq('id',a.id).single());if(!meta.sections?.length)throw Error('Đề chưa có nội dung.');}}must(await db.from('bw_practice_assignments').update({published:!a.published}).eq('class_id',classId).eq('id',a.id));await teacherHome()}));},empty);
  }
  function parseKey(v,n){const raw=String(v||'').trim();if(!raw)return [];const out=raw.split(/\r?\n/).map(x=>x.replace(/^\s*\d+(?:[.)]\s+|\s+-\s+)/,'').trim()).filter(Boolean);if(out.length!==n||out.some(x=>x.length>300||!x.split('|').every(y=>y.trim())))throw Error('Nhập đúng '+n+' dòng đáp án, mỗi câu một dòng.');return out}
@@ -71,6 +73,7 @@
   const render=a=>BWWorkbench.card(a,skill,profile),empty='<div class="w-panel">Chưa có đề '+label+' được giao.</div>';
   show(head(label,profile.name+' · '+profile.class_name,button('switch','Đổi học sinh'))+(gated.length?BWListening.catalog(gated):'')+(legacy.length||!gated.length?BWWorkbench.catalog(legacy,render,empty):''));
   bind('switch',()=>{if(confirm('Đổi học sinh?')){B.clear();run(studentHome)}});
+  BWListening.bindVolumes(app,'student:'+profile.class_name+':'+profile.name);
   app.querySelectorAll('[data-lis]').forEach(b=>b.onclick=()=>run(async()=>{const row=gated.find(a=>a.id===b.dataset.lis);if(row)workbenchClose=await BWListening.mount({app,profile,rpc,back:()=>run(studentHome),note,run},row)}));
   BWWorkbench.bindCatalog(legacy,render,()=>{app.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>run(async()=>{const row=legacy.find(a=>a.id===b.dataset.open);if(!row?.sections?.length)return openTest(b.dataset.open);const a=await rpc('bw_practice_material',{p_code:profile.code,p_assignment:row.id});if(a.submitted_at){const info=await rpc('bw_practice_get_report',{p_code:profile.code,p_assignment:a.id});a.report=info.report;a.duration_seconds=info.duration_seconds;}const selected=b.dataset.section==null?0:Number(b.dataset.section);workbenchClose=BWWorkbench.mount({app,profile,skill,rpc,back:()=>run(studentHome),note,run},a,selected,b.dataset.mode||'');}));app.querySelectorAll('[data-source]').forEach(b=>b.onclick=()=>{const tab=window.open('about:blank','_blank');if(tab)tab.opener=null;originalPdf(b.dataset.source,tab)});},empty);
  }
