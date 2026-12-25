@@ -58,6 +58,7 @@
  .teacher-mode .sidebar .t-nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
  .teacher-mode .t-nav a{min-height:36px;justify-content:center;min-width:0;font-size:13px;padding:7px 2px}
  .teacher-mode .t-nav a:nth-child(-n+2){grid-column:span 2}
+ .teacher-mode .t-nav a:only-child{grid-column:1/-1}
  .teacher-mode .t-nav .t-current{font-size:15px;min-height:36px}
  .t-picker{width:100%}
  .t-picker .w-head{padding-right:110px}

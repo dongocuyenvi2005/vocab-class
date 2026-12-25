@@ -14,11 +14,12 @@ async function home(){
  const hidden=view==='hidden';
  T.mount(db,null,hidden?'hidden':'pick');
  const cs=must(await db.from('bw_classes').select('id,name,active,bw_class_roster(count)').eq('active',!hidden).eq('bw_class_roster.active',true));
+ if(hidden&&!cs.length)return T.goHome();
  cs.sort((a,b)=>a.name.localeCompare(b.name,'vi',{numeric:true}));
  app.className='t-picker';
  const cards=cs.map(c=>'<a class="t-card" href="'+esc(T.links(c.id).overview)+'"><span><strong>'+esc(c.name)+'</strong><small>'+(c.bw_class_roster?.[0]?.count||0)+' học sinh</small></span>'+arrow+'</a>').join('');
  app.innerHTML='<div class="w-head"><div><h1>'+(hidden?'Lớp đã ẩn':'Chọn lớp')+'</h1></div><div class="w-actions">'+(hidden?btn('active-classes','← Lớp học'):btn('create-class-btn','+ Tạo lớp',true))+'</div></div>'+
- '<div class="t-classes">'+(cards||'<div class="w-panel">'+(hidden?'Chưa có lớp nào bị ẩn.':'Tạo lớp đầu tiên để thêm học sinh và giao bài.')+'</div>')+'</div>';
+ '<div class="t-classes">'+(cards||'<div class="w-panel">Tạo lớp đầu tiên để thêm học sinh và giao bài.</div>')+'</div>';
  bind('active-classes',()=>location.href='classes.html');
  bind('create-class-btn',()=>{
    app.className='';

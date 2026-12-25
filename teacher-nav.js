@@ -36,7 +36,7 @@ window.BWTeacher=(()=>{
         link(url.students,'Học sinh','students');
       document.title=c.name+' | '+({vocab:'Học từ',writing:'Writing',listening:'Listening',overview:'Lớp học'}[area]||'Giáo viên')+' · Bandwing IELTS';
     }else{
-      nav=link('classes.html','Lớp học','pick')+link('classes.html?view=hidden','Lớp đã ẩn','hidden');
+      nav=link('classes.html','Lớp học','pick');
     }
     rail.insertAdjacentHTML('beforeend','<nav class="nav t-nav" aria-label="Quản lý lớp">'+nav+'</nav><div class="sidebottom"><button id="t-logout" type="button">Đăng xuất giáo viên</button></div>');
     const logout=document.getElementById('t-logout');
