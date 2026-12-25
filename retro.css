@@ -25,16 +25,8 @@ main::before{content:"";position:absolute;pointer-events:none;z-index:-2;inset:a
 main:has(#bw-claim-form,.polar-single,#switch-student,#new-class,#switch,.resultbox){
  min-height:max(100svh,55vw);
 }
-main:has(#bw-claim-form,.polar-single,#switch-student,#new-class,#switch,.resultbox) .retro-art{
+main:has(#bw-claim-form,#switch-student,#new-class,#switch,.resultbox) .retro-art{
  top:auto;bottom:clamp(20px,5.55vw,116px);right:4.4%;width:40.8%;max-width:39vw;
-}
-main:has(.polar-single) .retro-art::before{
- content:"ĐI THÔI!";position:absolute;right:1%;top:-18%;transform:rotate(8deg);
- padding:.55em .73em;color:white;background:var(--red);border:var(--outline);font:400 clamp(17px,1.7vw,33px)/1.1 var(--display)
-}
-main:has(.polar-single) .retro-art::after{
- content:"";position:absolute;top:-5%;right:9%;width:3.7%;aspect-ratio:1;border-radius:100%;background:var(--cream);
- z-index:-1
 }
 #app,.w-page{max-width:1580px;margin:0 auto;min-width:0}
 #app:has(.polar-single,#bw-claim-form),.w-page:has(#bw-claim-form,#switch-student,#new-class,#switch){max-width:none}
@@ -259,8 +251,30 @@ body.wb-active .w-page{max-width:none}
 .wr-report-head{padding-right:105px;background:var(--penguin) right center/90px auto no-repeat;min-height:115px}
 .wb-active main{min-height:0}
 @media(min-width:781px){
+ /* Keep the entire illustration below the student controls, even if the name wraps. */
+ main:has(.polar-single){
+  display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto 1fr;
+  align-items:start;padding-bottom:min(64px,3vw)
+ }
+ main:has(.polar-single) #notice{grid-area:1/1}
+ #app:has(.polar-single){display:contents}
+ #app:has(#change-class-profile) .head{grid-area:2/1;margin-bottom:0}
+ .polar-single{grid-area:3/1;margin-top:clamp(40px,5.2vw,105px)}
+ .retro-stats{grid-area:4/1}
+ main:has(.polar-single) .retro-art{
+  grid-area:3/1/5/2;place-self:end;position:relative;inset:auto;
+  width:min(40%,max(340px,57svh));max-width:none;margin:4.8em 1.5% 0 0;
+  font:400 clamp(17px,1.7vw,33px)/1.1 var(--display)
+ }
+ main:has(.polar-single) .retro-art::before{
+  content:"ĐI THÔI!";position:absolute;right:1%;bottom:calc(100% + 1.1em);transform:rotate(8deg);
+  padding:.55em .73em;color:white;background:var(--red);border:var(--outline);white-space:nowrap
+ }
+ main:has(.polar-single) .retro-art::after{
+  content:"";position:absolute;bottom:calc(100% - .2em);right:9%;width:.8em;aspect-ratio:1;border-radius:100%;background:var(--cream)
+ }
  /* Leave room for the winter mascot's trailing scarf beside the student form. */
- body[data-page=study] main:has(#bw-claim-form,.polar-single) .retro-art{max-width:38.5%}
+ body[data-page=study] main:has(#bw-claim-form) .retro-art{max-width:38.5%}
  main:has(#switch-student,#new-class,#switch,.resultbox){background-attachment:fixed}
  main:has(#switch-student,#new-class,#switch,.resultbox)::before{position:fixed;left:0}
  main:has(#switch-student,#new-class,#switch,.resultbox) .retro-art{
@@ -272,9 +286,9 @@ body.wb-active .w-page{max-width:none}
 }
 @media(min-width:781px) and (min-aspect-ratio: 5/3){
  main:has(.polar-single,#bw-claim-form){padding-top:2.2vw;padding-bottom:2.5vw}
- :is(#app,.w-page):has(.polar-single,#bw-claim-form) .head{margin-bottom:3.8vw}
- main:has(.polar-single,#bw-claim-form) .retro-art{bottom:3.4vw;width:37.6%;right:5%}
- main:has(.polar-single) .retro-art::before{top:-16%}
+ :is(#app,.w-page):has(#bw-claim-form) .head{margin-bottom:3.8vw}
+ .polar-single{margin-top:3.8vw}
+ main:has(#bw-claim-form) .retro-art{bottom:3.4vw;width:37.6%;right:5%}
  #app:has(.polar-single)::before{top:7.9vw;box-shadow:-9.6vw 3.3vw var(--cream)}
  .retro-stats{margin-top:4.8vw}
 }
@@ -284,7 +298,8 @@ body.wb-active .w-page{max-width:none}
 }
 @media(max-width:1160px){
  .polar-single,.panel:has(>#bw-claim-form){width:59%;padding:22px}
- main:has(.polar-single,#bw-claim-form) .retro-art{width:36%;right:3%}
+ main:has(#bw-claim-form) .retro-art{width:36%;right:3%}
+ main:has(.polar-single) .retro-art{width:37%;margin-right:0}
  .polar-study-form button{font-size:13px;padding:.78em .7em}
  .retro-stats{gap:16px}
  .retro-stats>div{min-width:20%;padding:.85em}
@@ -314,7 +329,7 @@ body.wb-active .w-page{max-width:none}
  .retro-art,main:has(#bw-claim-form,.polar-single,#switch-student,#new-class,#switch,.resultbox) .retro-art{
   width:102px;right:13px;top:13px;bottom:auto
  }
- main:has(.wb-mode-wrap,.wr-page) .retro-art,#app:has(.polar-single)::before,main:has(.polar-single) .retro-art::before,main:has(.polar-single) .retro-art::after{display:none}
+ main:has(.wb-mode-wrap,.wr-page) .retro-art,#app:has(.polar-single)::before{display:none}
  .polar-single,.panel:has(>#bw-claim-form){width:calc(100% - 5px);padding:clamp(16px,4.7vw,27px);gap:16px}
  .polar-single-intro h2{font-size:clamp(25px,7.5vw,40px)}
  .polar-single-intro p{font-size:15px;margin-top:10px}
