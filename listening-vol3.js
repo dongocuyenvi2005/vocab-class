@@ -120,7 +120,7 @@ window.BWListening=(()=>{
  }
  async function mount(ctx,a){
   const {app,profile,rpc,back,note,run}=ctx;
-  let closed=false,urls=[],audioUrl=null,loadingAudio=null;
+  let closed=false,urls=[],audioUrl=null,loadingAudio=null,currentStage=0,navBusy=false;
   const args={p_code:profile.code,p_assignment:a.id},call=(n,x={})=>rpc(n,{...args,...x});
   const get=id=>app.querySelector('#'+id),bind=(id,fn)=>{const e=get(id);if(e)e.onclick=fn};
   const db=await call('bw_lis_start');
@@ -133,12 +133,39 @@ window.BWListening=(()=>{
    studySync=(async()=>{for(const i of viewed)if(!seen.has(i)){const v=await call('bw_lis_study',{p_index:i});seen=new Set(v)}})().finally(()=>{studySync=null});
    return studySync;
   }
-  const draftKey='bw-lis:'+profile.id+':'+a.id;
-  function head(stage,sub,action=''){
-   let steps=['Học từ vựng','Khảo 10 câu','Listening','Kết quả'];
-   return '<div class="w-head"><div><h1>'+esc('Vol 3 · Test '+db.test+' · Part '+db.part)+'</h1><p>'+esc(db.topic+' · '+sub)+'</p></div><div class="w-actions">'+action+btn('lis-back','← Danh sách')+'</div></div><nav class="lis-steps" aria-label="Quy trình làm bài">'+steps.map((s,i)=>'<span class="'+(i===stage?'current':i<stage?'complete':'')+'"><b>'+(i<stage?'✓':i+1)+'</b>'+esc(s)+'</span>').join('')+'</nav>';
+  const draftBase='bw-lis:'+profile.id+':'+a.id;
+  const draftKey=()=>draftBase+(db.retake_started_at?':'+db.retake_started_at:'');
+  const quizDraftKey=draftBase+':quiz';
+  function restoreQuiz(){try{const saved=JSON.parse(localStorage.getItem(quizDraftKey)||'null');if(saved?.quiz===JSON.stringify(quiz)&&saved.chosen?.length===10&&saved.chosen.every(v=>v===null||(Number.isInteger(v)&&v>=0&&v<4)))chosen=saved.chosen}catch{}}
+  function saveQuiz(){try{localStorage.setItem(quizDraftKey,JSON.stringify({quiz:JSON.stringify(quiz),chosen}))}catch{}}
+  if(quiz)restoreQuiz();
+  const unlocked=()=>[true,viewed.size>=db.vocab.length,!!db.passed,!!db.submitted_at&&!db.retake_started_at];
+  const completed=()=>[viewed.size>=db.vocab.length,!!db.passed,!!db.submitted_at&&!db.retake_started_at,!!db.submitted_at&&!db.retake_started_at];
+  async function openQuiz(){
+   if(viewed.size<db.vocab.length)return;
+   await syncStudy();
+   if(closed)return;
+   if(!quiz){quiz=await call('bw_lis_quiz');chosen=Array(10).fill(null);restoreQuiz()}
+   if(!closed)renderQuiz();
   }
-  const set=(html)=>{if(closed)return;app.innerHTML=html;bind('lis-back',back)};
+  async function go(stage){
+   if(closed||navBusy||stage===currentStage||!unlocked()[stage])return;
+   navBusy=true;
+   try{if(stage===0){flipped=false;study()}else if(stage===1)await openQuiz();else if(stage===2)await listening();else if(stage===3)await result()}
+   finally{navBusy=false}
+  }
+  async function beginRetake(){
+   if(closed||navBusy||!db.passed||!db.submitted_at)return;
+   if(!db.retake_started_at&&!confirm('Làm lại bài nghe từ đầu? Kết quả lần trước vẫn được lưu cho đến khi nộp bài mới.'))return;
+   navBusy=true;
+   try{const t=await call('bw_lis_begin_retake');if(closed)return;db.retake_started_at=t.retake_started_at;material=null;await listening();note('Đã mở lần làm lại. Tiến độ học từ và khảo được giữ nguyên.')}
+   finally{navBusy=false}
+  }
+  function head(stage,sub,action=''){
+   let steps=['Học từ vựng','Khảo 10 câu','Listening','Kết quả'];const open=unlocked(),done=completed();currentStage=stage;
+   return '<div class="w-head"><div><h1>'+esc('Vol 3 · Test '+db.test+' · Part '+db.part)+'</h1><p>'+esc(db.topic+' · '+sub)+'</p></div><div class="w-actions">'+action+btn('lis-back','← Danh sách')+'</div></div><nav class="lis-steps" aria-label="Quy trình làm bài">'+steps.map((label,i)=>'<button type="button" data-lis-stage="'+i+'" class="'+(i===stage?'current':done[i]?'complete':'')+'" '+(i===stage?'aria-current="step" disabled':!open[i]?'disabled title="Hoàn thành bước trước để mở"':'')+'><b>'+(done[i]&&i!==stage?'✓':i+1)+'</b>'+esc(label)+(!open[i]?' <small aria-label="Chưa mở">🔒</small>':'')+'</button>').join('')+'</nav>';
+  }
+  const set=(html)=>{if(closed)return;get('lis-player')?.pause();get('lis-review-player')?.pause();if('speechSynthesis' in window)speechSynthesis.cancel();app.innerHTML=html;bind('lis-back',back);bind('lis-retake',()=>run(beginRetake));bind('lis-view-result',()=>run(()=>go(3)));app.querySelectorAll('[data-lis-stage]:not([disabled])').forEach(b=>b.onclick=()=>run(()=>go(Number(b.dataset.lisStage))))};
   const safe=fn=>()=>run(async()=>{if(!closed)await fn()});
   function moveCard(delta,focus=false){
    const next=index+delta;if(closed||!get('lis-flip')||next<0||next>=db.vocab.length)return;
@@ -165,7 +192,7 @@ window.BWListening=(()=>{
    get('lis-prev').disabled=index===0;bind('lis-prev',()=>moveCard(-1));
    get('lis-next').disabled=index===total-1;bind('lis-next',()=>moveCard(1));
    bind('lis-tts',()=>{if('speechSynthesis' in window){speechSynthesis.cancel();const utter=new SpeechSynthesisUtterance(word.word);utter.lang='en-GB';speechSynthesis.speak(utter)}else note('Thiết bị không hỗ trợ phát âm.',true)});
-   bind('lis-quiz-start',safe(async()=>{if(viewed.size<total)return;await syncStudy();if(closed||!get('lis-flip'))return;quiz=await call('bw_lis_quiz');if(closed)return;chosen=Array(10).fill(null);renderQuiz()}));
+   bind('lis-quiz-start',safe(()=>go(1)));
    if(focus)card.focus({preventScroll:true});
    if(!studySync&&Array.from(viewed).some(i=>!seen.has(i)))syncStudy().catch(e=>{if(!closed&&get('lis-flip'))note('Chưa lưu được tiến độ. Sẽ thử lại khi chuyển thẻ hoặc bắt đầu khảo.',true)});
   }
@@ -178,8 +205,8 @@ window.BWListening=(()=>{
     b.onclick=()=>{if(closed)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(q.speech||q.word);u.lang='en-GB';u.rate=.9;u.onerror=e=>{if(e.error!=='canceled'&&e.error!=='interrupted')fallback()};speechSynthesis.speak(u)}catch{fallback()}};
    });
    const count=()=>get('lis-quiz-count').textContent='Đã trả lời '+chosen.filter(x=>x!==null).length+'/10';
-   get('lis-quiz-form').onchange=e=>{const m=e.target.name.match(/^q(\d+)$/);if(m){chosen[Number(m[1])]=Number(e.target.value);count()}};
-   count();get('lis-quiz-form').onsubmit=e=>{e.preventDefault();if('speechSynthesis' in window)speechSynthesis.cancel();run(async()=>{if(chosen.some(x=>x===null))throw Error('Trả lời đủ 10 câu.');const result=await call('bw_lis_quiz_submit',{p_answers:chosen});db.score=result.score;db.passed=result.passed;quiz=null;if(!result.passed){note('Kết quả '+result.score+'/10. Hãy ôn lại rồi khảo lại.',true);index=0;flipped=false;study();return}note('Đạt '+result.score+'/10. Đã mở bài nghe!');await listening()})};
+   get('lis-quiz-form').onchange=e=>{const m=e.target.name.match(/^q(\d+)$/);if(m){chosen[Number(m[1])]=Number(e.target.value);saveQuiz();count()}};
+   count();get('lis-quiz-form').onsubmit=e=>{e.preventDefault();if('speechSynthesis' in window)speechSynthesis.cancel();run(async()=>{if(chosen.some(x=>x===null))throw Error('Trả lời đủ 10 câu.');const result=await call('bw_lis_quiz_submit',{p_answers:chosen});db.score=db.passed?Math.max(db.score||0,result.score):result.score;db.passed=result.passed;quiz=null;chosen=Array(10).fill(null);try{localStorage.removeItem(quizDraftKey)}catch{}if(!result.passed){note('Kết quả '+result.score+'/10. Hãy ôn lại rồi khảo lại.',true);index=0;flipped=false;study();return}note(result.attempt_passed===false?'Lần ôn này: '+result.score+'/10. Quyền làm bài nghe đã đạt trước đó vẫn được giữ.':'Đạt '+result.score+'/10. Đã mở bài nghe!');await listening()})};
   }
   const fetchChunk=async(kind,item,no)=>{const b64=await call('bw_lis_asset',{p_kind:kind,p_item:item,p_chunk:no});if(closed)throw Error('Đã đóng bài.');return Uint8Array.from(atob(b64),c=>c.charCodeAt(0))};
   function makeUrl(chunks,type){const url=URL.createObjectURL(new Blob(chunks,{type}));if(closed){URL.revokeObjectURL(url);return ''}urls.push(url);return url}
@@ -194,13 +221,16 @@ window.BWListening=(()=>{
 
   async function listening(){
    material=await call('bw_lis_material');
-   if(material.submitted_at)return result();
-   let answers=Array(10).fill(''),started=Date.now(),pagesReady=false;
-   try{const saved=JSON.parse(localStorage.getItem(draftKey)||'null');if(saved?.answers?.length===10&&saved.answers.every(x=>typeof x==='string')){answers=saved.answers;started=Number(saved.started)||started}}catch{}
-   const save=()=>{try{localStorage.setItem(draftKey,JSON.stringify({answers,started}))}catch{}};
+   if(closed)return;
+   db.retake_started_at=material.retake_started_at||null;
+   const readOnly=!!material.submitted_at&&!db.retake_started_at;
+   if(readOnly)db.submitted_at=material.submitted_at;
+   let answers=readOnly&&Array.isArray(material.answers)?material.answers.slice():Array(10).fill(''),started=Date.now(),pagesReady=false;
+   if(!readOnly)try{const saved=JSON.parse(localStorage.getItem(draftKey())||'null');if(saved?.answers?.length===10&&saved.answers.every(x=>typeof x==='string')){answers=saved.answers;started=Number(saved.started)||started}}catch{}
+   const save=()=>{if(readOnly)return;try{localStorage.setItem(draftKey(),JSON.stringify({answers,started}))}catch{}};
    save();
    const first=(db.part-1)*10+1,layout=inlineLayouts[db.test+'-'+db.part],paper=material.questions[0]?.paper;
-   set(head(2,'Câu '+first+'–'+(first+9))+'<section class="w-panel lis-audio lis-inline-toolbar"><div class="lis-inline-nav"><div class="lis-number-strip">'+material.questions.map((q,i)=>'<button type="button" data-lis-nav="'+i+'" aria-label="Đến câu '+q.number+'">'+q.number+'</button>').join('')+'</div><span id="lis-count" aria-live="polite"></span><label class="lis-font-label">Cỡ chữ <select id="lis-font"><option value="18">18</option><option value="20" selected>20</option><option value="22">22</option><option value="24">24</option></select></label><button type="submit" form="lis-submit" class="primary" id="lis-submit-button" disabled>Nộp Part '+db.part+'</button></div><audio id="lis-player" controls preload="metadata"></audio><div class="lis-audio-foot"><span id="lis-audio-status">Đang tải audio…</span>'+btn('lis-audio-retry','Tải lại')+'</div></section><section class="w-panel lis-inline-paper"><div class="lis-text-paper-head"><strong>Part '+db.part+' · Câu '+first+'–'+(first+9)+'</strong><span>Vol 3 · Test '+db.test+'</span></div><p class="lis-inline-mobile">Vuốt ngang nếu bảng rộng hơn màn hình.</p><form id="lis-submit"><div id="lis-pages"><p>Đang tải đề gốc…</p></div></form></section>');
+   set(head(2,(readOnly?'Bài đã nộp · ':db.retake_started_at?'Đang làm lại · ':'')+'Câu '+first+'–'+(first+9),readOnly?btn('lis-view-result','Xem kết quả')+btn('lis-retake','Làm lại bài nghe',true):'')+'<section class="w-panel lis-audio lis-inline-toolbar"><div class="lis-inline-nav"><div class="lis-number-strip">'+material.questions.map((q,i)=>'<button type="button" data-lis-nav="'+i+'" aria-label="Đến câu '+q.number+'">'+q.number+'</button>').join('')+'</div><span id="lis-count" aria-live="polite"></span><label class="lis-font-label">Cỡ chữ <select id="lis-font"><option value="18">18</option><option value="20" selected>20</option><option value="22">22</option><option value="24">24</option></select></label><button type="submit" form="lis-submit" class="primary" id="lis-submit-button" disabled>'+ (readOnly?'Đã nộp':'Nộp Part '+db.part)+'</button></div><audio id="lis-player" controls preload="metadata"></audio><div class="lis-audio-foot"><span id="lis-audio-status">Đang tải audio…</span>'+btn('lis-audio-retry','Tải lại')+'</div></section><section class="w-panel lis-inline-paper"><div class="lis-text-paper-head"><strong>Part '+db.part+' · Câu '+first+'–'+(first+9)+'</strong><span>Vol 3 · Test '+db.test+'</span></div><p class="lis-inline-mobile">Vuốt ngang nếu bảng rộng hơn màn hình.</p><form id="lis-submit"><div id="lis-pages"><p>Đang tải đề gốc…</p></div></form></section>');
    const count=()=>{
     get('lis-count').textContent='Đã trả lời '+answers.filter(v=>v.trim()).length+'/10 câu';
     app.querySelectorAll('[data-lis-nav]').forEach((b,i)=>{const done=!!answers[i].trim();b.classList.toggle('answered',done);b.setAttribute('aria-label','Đến câu '+material.questions[i].number+(done?' – đã trả lời':''))});
@@ -213,7 +243,7 @@ window.BWListening=(()=>{
     if(target){target.scrollIntoView({block:'center',inline:'center',behavior:'smooth'});target.focus({preventScroll:true})}
    });
    count();
-   get('lis-submit').onsubmit=e=>{e.preventDefault();if(!pagesReady)return;run(async()=>{let blanks=answers.filter(v=>!v.trim()).length;if(!confirm(blanks?'Còn '+blanks+' câu bỏ trống. Vẫn nộp?':'Nộp Part '+db.part+'?'))return;await rpc('bw_practice_submit_report',{...args,p_answers:answers,p_duration:Math.min(604800,Math.max(0,Math.round((Date.now()-started)/1000)))});try{localStorage.removeItem(draftKey)}catch{}get('lis-player')?.pause();await result();note('Đã nộp bài.');})};
+   get('lis-submit').onsubmit=e=>{e.preventDefault();if(!pagesReady||readOnly)return;run(async()=>{let blanks=answers.filter(v=>!v.trim()).length;if(!confirm(blanks?'Còn '+blanks+' câu bỏ trống. Vẫn nộp?':'Nộp Part '+db.part+'?'))return;const submitted=await call('bw_lis_submit_attempt',{p_answers:answers,p_duration:Math.min(604800,Math.max(0,Math.round((Date.now()-started)/1000))),p_retake_started_at:db.retake_started_at||null});try{localStorage.removeItem(draftKey())}catch{}if(closed)return;db.submitted_at=submitted.submitted_at;db.retake_started_at=null;material=null;get('lis-player')?.pause();await result();note('Đã nộp bài.');})};
    bind('lis-audio-retry',()=>attachAudio());
    const pages=get('lis-pages');
    get('lis-font').onchange=e=>pages.style.setProperty('--lis-paper-size',Number(e.target.value)+'px');
@@ -241,15 +271,15 @@ window.BWListening=(()=>{
      // Wait for the original images to decode before accepting a submission.
      await Promise.all(Array.from(pages.querySelectorAll('img'),im=>im.decode()));
      if(closed||get('lis-pages')!==pages)return;
-     pagesReady=true;get('lis-submit-button').disabled=false;count();
+     if(readOnly)pages.querySelectorAll('[data-qa],[data-qi],[data-group]').forEach(e=>{e.disabled=true});pagesReady=true;get('lis-submit-button').disabled=readOnly;count();
     }catch(e){if(!closed&&get('lis-pages')===pages){pages.innerHTML='<p>Không tải được bố cục đề. '+btn('lis-page-retry','Thử lại')+'</p>';bind('lis-page-retry',loadPages)}}
    }
    loadPages();attachAudio();
   }
   async function result(){
-   const x=await call('bw_lis_review'),r=displayReport(x.report,a),by=new Map(x.review.map(q=>[q.number,q])),marks=new Map(r.marks.map(m=>[m.number,m])),bad=r.marks.filter(m=>m.status==='wrong'||m.status==='blank');
+   if(db.retake_started_at)return;const x=await call('bw_lis_review');if(closed)return;db.submitted_at=x.submitted_at;const r=displayReport(x.report,a),by=new Map(x.review.map(q=>[q.number,q])),marks=new Map(r.marks.map(m=>[m.number,m])),bad=r.marks.filter(m=>m.status==='wrong'||m.status==='blank');
    let active=null,seq=0;const clips=new Map(),pending=new Map();
-   set(head(3,'Đã hoàn thành Part '+db.part)+BWReports.summary(r,{duration:x.duration_seconds,submitted:x.submitted_at})+'<section class="w-panel lis-review-workspace"><div class="lis-review-nav"><h2>Chữa bài Listening</h2><div class="lis-review-numbers" aria-label="Câu cần chữa">'+r.marks.map(m=>m.status==='correct'?'<span class="correct" aria-label="Câu '+m.number+' đúng">'+m.number+'</span>':'<button type="button" data-review-q="'+m.number+'" aria-label="Nghe dẫn chứng câu '+m.number+'" aria-pressed="false">'+m.number+'</button>').join('')+'</div></div><div class="lis-review-split"><aside id="lis-evidence-panel" class="lis-review-pane" aria-label="Dẫn chứng"><div id="lis-evidence-content"></div></aside><section class="lis-review-paper" aria-label="Đề đã chấm"><div class="lis-review-paper-head">Đề bài · Part '+db.part+'</div><div id="lis-review-paper">'+r.marks.map(reviewControl).join(' ')+'</div></section></div></section>');
+   set(head(3,'Đã hoàn thành Part '+db.part,btn('lis-retake','Làm lại bài nghe',true))+BWReports.summary(r,{duration:x.duration_seconds,submitted:x.submitted_at})+'<section class="w-panel lis-review-workspace"><div class="lis-review-nav"><h2>Chữa bài Listening</h2><div class="lis-review-numbers" aria-label="Câu cần chữa">'+r.marks.map(m=>m.status==='correct'?'<span class="correct" aria-label="Câu '+m.number+' đúng">'+m.number+'</span>':'<button type="button" data-review-q="'+m.number+'" aria-label="Nghe dẫn chứng câu '+m.number+'" aria-pressed="false">'+m.number+'</button>').join('')+'</div></div><div class="lis-review-split"><aside id="lis-evidence-panel" class="lis-review-pane" aria-label="Dẫn chứng"><div id="lis-evidence-content"></div></aside><section class="lis-review-paper" aria-label="Đề đã chấm"><div class="lis-review-paper-head">Đề bài · Part '+db.part+'</div><div id="lis-review-paper">'+r.marks.map(reviewControl).join(' ')+'</div></section></div></section>');
    const pane=get('lis-evidence-content');
    function selection(){
     app.querySelectorAll('[data-review-q]').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.reviewQ)===active)));
@@ -260,7 +290,7 @@ window.BWListening=(()=>{
     return pending.get(n);
    }
    async function select(n,autoplay=false){
-    const m=marks.get(n),e=by.get(n);if(closed||!m||m.status==='correct')return;
+    const m=marks.get(n),e=by.get(n);if(closed||get('lis-evidence-content')!==pane||!m||m.status==='correct')return;
     const generation=++seq;get('lis-review-player')?.pause();active=n;selection();
     pane.innerHTML='<div class="lis-evidence-heading"><span>Câu '+n+' · '+(m.status==='blank'?'Bỏ trống':'Sai')+'</span><h3>Đáp án: <strong>'+esc(m.expected||'—')+'</strong></h3></div>'+(e?'<div class="lis-evidence-audio"><button type="button" id="lis-play-evidence" class="primary">▶ Nghe dẫn chứng</button><audio id="lis-review-player" controls preload="metadata" hidden></audio><p id="lis-clip-status" role="status">Bấm nghe để phát đúng đoạn dẫn chứng.</p></div><h4>Script dẫn chứng</h4><blockquote class="lis-quote" lang="en">'+esc(e.evidence)+'</blockquote><div class="lis-evidence-explain"><h4>Dịch nghĩa</h4><p>'+esc(e.translation)+'</p><h4>Paraphrasing</h4><p>'+esc(e.paraphrase)+'</p></div>'+((e.uncertain||e.clip?.approximate)?'<p class="lis-review-note">'+(e.uncertain?'Transcript cần đối chiếu thêm với audio gốc. ':'')+(e.clip?.approximate?'Đoạn cắt theo mốc ước lượng, có thêm ngữ cảnh.':'')+'</p>':''):'<p>Chưa có dẫn chứng cho câu này.</p>');
     if(!e)return;
@@ -268,7 +298,7 @@ window.BWListening=(()=>{
     async function listen(){
      if(!e.clip){status.textContent='Chưa có mốc audio cho câu này.';return}
      play.disabled=true;status.textContent='Đang tải đoạn dẫn chứng…';
-     try{const url=await clipUrl(n);if(closed||generation!==seq)return;player.src=url;player.hidden=false;status.textContent='Audio dẫn chứng · '+Math.round(e.clip.end-e.clip.start)+' giây';try{await player.play()}catch{if(generation===seq)status.textContent='Bấm nút phát trên thanh audio để nghe.'}}
+     try{const url=await clipUrl(n);if(closed||generation!==seq||get('lis-evidence-content')!==pane)return;player.src=url;player.hidden=false;status.textContent='Audio dẫn chứng · '+Math.round(e.clip.end-e.clip.start)+' giây';try{await player.play()}catch{if(generation===seq)status.textContent='Bấm nút phát trên thanh audio để nghe.'}}
      catch(err){if(!closed&&generation===seq)status.textContent='Không tải được đoạn dẫn chứng. Bấm nghe để thử lại.'}
      finally{if(!closed&&generation===seq)play.disabled=false}
     }
@@ -289,7 +319,7 @@ window.BWListening=(()=>{
    }catch(err){if(!closed&&get('lis-review-paper')===paperEl)paperEl.insertAdjacentHTML('beforeend','<p class="lis-review-note">Không tải được bố cục đề. Vẫn có thể nghe từng câu ở danh sách trên.</p>')}
    BWReports.bind(app);
   }
-  if(a.submitted_at)await result();else if(db.passed)await listening();else if(quiz)renderQuiz();else study();
+  if(db.retake_started_at&&db.passed)await listening();else if(db.submitted_at)await result();else if(db.passed)await listening();else if(quiz)renderQuiz();else study();
   document.addEventListener('keydown',studyKeys);
   return ()=>{closed=true;document.removeEventListener('keydown',studyKeys);get('lis-player')?.pause();get('lis-review-player')?.pause();if('speechSynthesis' in window)speechSynthesis.cancel();urls.forEach(u=>URL.revokeObjectURL(u));urls=[]};
  }

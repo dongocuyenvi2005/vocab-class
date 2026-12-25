@@ -122,3 +122,15 @@
 .lis-review-option{display:flex;align-items:center;gap:10px;padding:6px 10px;margin:4px 0;border-radius:6px}.lis-review-option.correct{background:#eaf7ef;color:#17734f}.lis-review-option.wrong{background:#ffefef;color:#b03a3f}
 .lis-review-chips{display:flex;gap:5px;flex-wrap:wrap;margin-top:8px}
 @media(max-width:800px){.lis-review-split{display:flex;flex-direction:column}.lis-review-pane,.lis-review-paper{position:static;width:100%;max-height:none;overflow:visible;box-sizing:border-box}.lis-review-pane{padding:17px}.lis-review-paper{border-left:0;border-top:1px solid #c4d6e4;padding:10px}.lis-review-nav{padding:12px}.lis-review-paper .lis-text-document{--lis-paper-size:16px}}
+
+/* Workflow tabs respect the same Bandwing palette; only unlocked stages are interactive. */
+.lis-steps>button{flex:1;min-width:110px;display:flex;align-items:center;gap:8px;padding:10px 8px!important;color:var(--ink,#173652);border:2px solid var(--ink,#173652);background:var(--cream,#fbf2d8);border-radius:2px;box-shadow:2px 2px var(--ink,#173652);font-family:inherit;font-size:.9rem;text-align:left;line-height:1.4;min-height:48px}
+.lis-steps>button.current{background:var(--yellow,#ffc72d)!important;opacity:1!important;cursor:default;color:var(--ink,#173652)!important;font-weight:700}
+.lis-steps>button.complete b{background:#d9f0db;color:#205d42}
+.lis-steps>button:not([disabled]):hover{background:#fff1bc;transform:translateY(-1px)}
+.lis-steps>button:not([disabled]):focus-visible{outline:3px solid #0c7e9e;outline-offset:2px}
+.lis-steps>button:disabled:not(.current){opacity:.65;cursor:not-allowed}
+.lis-steps>button small{font-size:.72em;margin-left:auto}
+.lis-text-document button.lis-text-option:disabled{opacity:1;cursor:default;pointer-events:none}
+.lis-text-document .lis-text-field:disabled{opacity:1;color:#172c40!important;background:#f2f6fa!important;cursor:default}
+@media(max-width:850px){.lis-steps>button{min-width:38%}}
