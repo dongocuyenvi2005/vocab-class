@@ -1,7 +1,10 @@
 'use strict';
 (()=>{
  const $=id=>document.getElementById(id),app=$('practice-app'),B=window.BWClass,esc=B.esc,clean=B.clean,cfg=window.VOCAB_CONFIG;
- const params=new URLSearchParams(location.search),skill=params.get('skill')==='listening'?'listening':'reading',label=skill==='reading'?'Reading':'Listening';
+ const params=new URLSearchParams(location.search),skill='listening',label='Listening';
+ // Reading is disabled in the public UI; retain its data and reusable workbench.
+ // Legacy Reading URLs return to the home page rather than opening another skill or creating a task.
+ if(params.get('skill')==='reading'){location.replace('./');return;}
  let db,teacher=false,profile=null,classId=params.get('class')||'',classInfo=null,busy=false,pdfUrl=null,saveDraft=null,workbenchClose=null;
  const must=r=>{if(r.error)throw r.error;return r.data};
  const note=(s='',bad=false)=>{$('practice-note').textContent=s;$('practice-note').classList.toggle('bad',bad)};
@@ -102,7 +105,7 @@
  (async()=>{try{
   db=window.supabase.createClient(cfg.url,cfg.key,{auth:{storageKey:'vocab-class-auth-v1',persistSession:true,autoRefreshToken:true}});const ses=must(await db.auth.getSession()).session;
   teacher=!!(ses&&must(await db.from('ev_admins').select('user_id').eq('user_id',ses.user.id).maybeSingle()));
-  $('practice-reading').classList.toggle('active',skill==='reading');$('practice-listening').classList.toggle('active',skill==='listening');$('practice-classes').hidden=!teacher;
+  $('practice-listening').classList.add('active');$('practice-classes').hidden=!teacher;
   if(teacher){await teacherHome();if(params.get('create')==='1'&&classInfo)createTest()}else await studentHome();
  }catch(e){note(e.message||String(e),true);show('<div class="w-panel">Không thể mở '+label+'. <a href="./">Về trang chủ</a></div>')}})();
 })();

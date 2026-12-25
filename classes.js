@@ -23,17 +23,17 @@ async function openClass(id){
  db.from('bw_writing_assignments').select('id,title,published').order('title').then(must),
  db.from('bw_class_vocab').select('deck_id').eq('class_id',id).then(must),
  db.from('bw_class_writing').select('assignment_id').eq('class_id',id).then(must),
- db.from('bw_practice_assignments').select('id,title,skill,published').eq('class_id',id).order('created_at',{ascending:false}).then(must)]);
+ db.from('bw_practice_assignments').select('id,title,skill,published').eq('class_id',id).eq('skill','listening').order('created_at',{ascending:false}).then(must)]);
  const assignedV=new Set(vd.map(x=>x.deck_id)),assignedW=new Set(wd.map(x=>x.assignment_id)),claimedSet=new Set(claimed);
  const assignments=(items,assigned,type)=>items.map(x=>'<label class="w-inline" style="padding:7px 0"><input type="checkbox" data-assignment="'+x.id+'" data-kind="'+type+'" '+(assigned.has(x.id)?'checked':'')+'> '+esc(x.name||x.title)+(x.published?'':' (chưa mở)')+'</label>').join('')||'<p class="w-note">Chưa có bài.</p>';
  app.innerHTML=head(c.name,roster.filter(x=>x.active).length+' học sinh đang hoạt động',btn('back','← Danh sách lớp')+btn('rename-class','Đổi tên lớp')+btn('toggle',c.active?'Ẩn lớp':'Mở lớp'))+
  '<div class="w-layout"><div class="w-panel"><h2>Danh sách học sinh</h2><form id="roster-add" class="w-form"><label>Thêm hàng loạt (mỗi dòng một họ tên)<textarea name="names" required placeholder="Nguyễn Văn An&#10;Trần Minh Anh"></textarea></label><button class="primary">Thêm học sinh</button></form><p class="w-note">Tên trùng trong cùng lớp cần thêm ký hiệu phân biệt. Học sinh nhập đúng tên này. Không cần PIN hay mã hồ sơ.</p><div class="tablewrap"><table><thead><tr><th>Họ tên</th><th>Hồ sơ</th><th>Thao tác</th></tr></thead><tbody>'+roster.map(r=>'<tr><td>'+esc(r.name)+(r.archived_at?' (đã xóa tạm)':r.active?'':' (đã ẩn)')+'</td><td>'+(claimedSet.has(r.id)?'Đã mở':'Chưa mở')+'</td><td>'+(r.archived_at?'':'<button data-roster="'+r.id+'">'+(r.active?'Ẩn':'Mở')+'</button>')+' <button type="button" style="color:#b42345;border-color:#f0ccd5" data-remove-student="'+r.id+'">Xóa</button></td></tr>').join('')+'</tbody></table></div>'+'</div>'+
  '<div class="w-panel"><h2>Giao bài cho lớp</h2><p class="w-note">Tích vào bài cần giao; thay đổi lưu ngay. Bộ từ/đề phải được mở ở trang quản lý tương ứng. Có thể giao cùng một bài cho nhiều lớp.</p><h3>Vocabulary</h3>'+btn('create-vocab','+ Bộ từ mới',true)+assignments(decks,assignedV,'vocab')+'<h3 class="w-section">Writing</h3>'+btn('create-writing','+ Đề Writing mới',true)+assignments(writing,assignedW,'writing')+
- ['reading','listening'].map(s=>'<h3 class="w-section">'+(s==='reading'?'Reading':'Listening')+'</h3><div class="w-actions">'+btn('create-'+s,'+ Tạo đề',true)+btn('view-'+s,'Quản lý đề / Kết quả')+'</div>'+(practice.filter(a=>a.skill===s).map(a=>'<p>'+esc(a.title)+' · '+(a.published?'Đang mở':'Bản nháp')+'</p>').join('')||'<p class="w-note">Chưa có đề.</p>')).join('')+'</div></div>';
+ ['listening'].map(s=>'<h3 class="w-section">'+'Listening'+'</h3><div class="w-actions">'+btn('create-'+s,'+ Tạo đề',true)+btn('view-'+s,'Quản lý đề / Kết quả')+'</div>'+(practice.filter(a=>a.skill===s).map(a=>'<p>'+esc(a.title)+' · '+(a.published?'Đang mở':'Bản nháp')+'</p>').join('')||'<p class="w-note">Chưa có đề.</p>')).join('')+'</div></div>';
  const target=encodeURIComponent(id);
  bind('create-vocab',()=>location.href='./?mode=teacher&create=1&class='+target);
  bind('create-writing',()=>location.href='writing.html?mode=teacher&create=1&class='+target);
- for(const skill of ['reading','listening']){
+ for(const skill of ['listening']){
   bind('create-'+skill,()=>location.href='practice.html?skill='+skill+'&class='+target+'&create=1');
   bind('view-'+skill,()=>location.href='practice.html?skill='+skill+'&class='+target);
  }
