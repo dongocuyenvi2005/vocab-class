@@ -134,3 +134,13 @@
 .lis-text-document button.lis-text-option:disabled{opacity:1;cursor:default;pointer-events:none}
 .lis-text-document .lis-text-field:disabled{opacity:1;color:#172c40!important;background:#f2f6fa!important;cursor:default}
 @media(max-width:850px){.lis-steps>button{min-width:38%}}
+
+/* Listening review */
+.lis-review-pane .lis-quote{font-weight:450;overflow-wrap:anywhere}
+.lis-quote>span{display:block}
+.lis-quote>span+span{padding-top:.65em;margin-top:.65em;border-top:1px solid #ccdfe9}
+.lis-quote mark{background:#ffe69a;color:#102e46;font-weight:700;border-radius:3px;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+.lis-review-pane .lis-evidence-explain p,.lis-evidence-heading,.lis-review-key,.lis-review-wrong{overflow-wrap:anywhere}
+.lis-evidence-heading .lis-key-alias{margin:-6px 0 14px;font-size:.87rem;line-height:1.55;color:#42627c}
+.lis-clip-range{font-variant-numeric:tabular-nums}
+#lis-clip-status:empty{display:none}

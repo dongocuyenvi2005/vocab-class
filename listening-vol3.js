@@ -39,9 +39,49 @@ window.BWListening=(()=>{
  }
  // Structured text from the assigned unit. All content is escaped; only explicit
  // placeholders and known question metadata create interactive controls.
+ const keyForms=m=>String(m.expected||'—').split('|').map(s=>s.trim()).filter(Boolean);
+ function evidenceScript(e){
+  const terms=Array.isArray(e.focus)?e.focus.filter(v=>typeof v==='string'&&v.length):[];
+  // Match literal substrings. Never parse transcript data as markup or a regular expression.
+  return String(e.evidence||'').split('\n').map(line=>{
+   const s=line.toLowerCase(),hits=[];
+   for(const term of terms){
+    const target=term.toLowerCase();
+    for(let i=s.indexOf(target);i!==-1;i=s.indexOf(target,i+target.length)){
+     if(!/[a-z0-9]/i.test(s[i-1]||'')&&!/[a-z0-9]/i.test(s[i+target.length]||''))hits.push([i,i+target.length]);
+    }
+   }
+   let html='',pos=0;
+   for(const [start,end] of hits.sort((a,b)=>a[0]-b[0]||b[1]-a[1])){
+    if(start<pos)continue;
+    html+=esc(line.slice(pos,start))+'<mark>'+esc(line.slice(start,end))+'</mark>';
+    pos=end;
+   }
+   return '<span>'+html+esc(line.slice(pos))+'</span>';
+  }).join('\n');
+ }
+ function clipTime(seconds){
+  const n=Math.max(0,Math.round(seconds));
+  return [Math.floor(n/60),n%60].map(v=>String(v).padStart(2,'0')).join(':');
+ }
+ function evidenceHtml(n,m,e){
+  const [key,...aliases]=keyForms(m);
+  const heading='<div class="lis-evidence-heading"><span>Câu '+n+' · '+(m.status==='blank'?'Bỏ trống':'Sai')+'</span>'+
+   '<h3>Đáp án'+(m.group?' nhóm '+esc(m.group):'')+': <strong>'+esc(key||'—')+'</strong></h3>'+
+   (aliases.length?'<p class="lis-key-alias">Cũng chấp nhận '+aliases.map(v=>'<strong>'+esc(v)+'</strong>').join(', ')+'.</p>':'')+'</div>';
+  if(!e)return heading+'<p>Chưa có dẫn chứng cho câu này.</p>';
+  const c=e.clip,range=c&&Number.isFinite(c.start)&&Number.isFinite(c.end)
+   ?'<p class="lis-clip-range">'+clipTime(c.start)+' – '+clipTime(c.end)+' · '+Math.round(c.end-c.start)+' giây trong bài nghe</p>':'';
+  return heading+'<div class="lis-evidence-audio"><button type="button" id="lis-play-evidence" class="primary">▶ Nghe dẫn chứng</button>'+
+   '<audio id="lis-review-player" controls preload="metadata" hidden></audio>'+range+'<p id="lis-clip-status" role="status"></p></div>'+
+   '<h4>Script dẫn chứng</h4><blockquote class="lis-quote" lang="en">'+evidenceScript(e)+'</blockquote>'+
+   (e.uncertain?'<p class="lis-review-note">'+(String(e.evidence).includes('[…]')?'Dấu […] chỉ chỗ chưa nghe rõ trong bản chép. Audio vẫn giữ nguyên đoạn này.':'Cần đối chiếu thêm bản chép với audio gốc.')+'</p>':'')+
+   (c?.approximate?'<p class="lis-review-note">Mốc thời gian ước lượng.</p>':'')+
+   '<div class="lis-evidence-explain"><h4>Vì sao chọn đáp án này?</h4><p>'+esc(e.paraphrase)+'</p><h4>Dịch nghĩa</h4><p>'+esc(e.translation)+'</p></div>';
+ }
  function reviewControl(m){
   const ok=m.status==='correct',blank=m.status==='blank',n=Number(m.number);
-  const inner='<span class="lis-review-num">'+(ok?'✓ ':'▶ ')+n+'</span>'+(ok?'':'<span class="lis-review-wrong">'+esc(blank?'—':m.answer||'—')+'</span><span aria-hidden="true">→</span>')+'<span class="lis-review-key">'+esc((ok?m.answer:m.expected)||'—')+'</span>';
+  const inner='<span class="lis-review-num">'+(ok?'✓ ':'▶ ')+n+'</span>'+(ok?'':'<span class="lis-review-wrong">'+esc(blank?'—':m.answer||'—')+'</span><span aria-hidden="true">→</span>')+'<span class="lis-review-key">'+esc((ok?m.answer:keyForms(m)[0])||'—')+'</span>';
   return ok?'<span class="lis-review-chip correct" aria-label="Câu '+n+' đúng">'+inner+'</span>':'<button type="button" class="lis-review-chip '+(blank?'blank':'wrong')+'" data-review-q="'+n+'" aria-label="Nghe dẫn chứng câu '+n+'" aria-pressed="false">'+inner+'</button>';
  }
  function textPaper(paper,questions,answers,imageUrls={},reviewMarks=null){
@@ -292,13 +332,19 @@ window.BWListening=(()=>{
    async function select(n,autoplay=false){
     const m=marks.get(n),e=by.get(n);if(closed||get('lis-evidence-content')!==pane||!m||m.status==='correct')return;
     const generation=++seq;get('lis-review-player')?.pause();active=n;selection();
-    pane.innerHTML='<div class="lis-evidence-heading"><span>Câu '+n+' · '+(m.status==='blank'?'Bỏ trống':'Sai')+'</span><h3>Đáp án: <strong>'+esc(m.expected||'—')+'</strong></h3></div>'+(e?'<div class="lis-evidence-audio"><button type="button" id="lis-play-evidence" class="primary">▶ Nghe dẫn chứng</button><audio id="lis-review-player" controls preload="metadata" hidden></audio><p id="lis-clip-status" role="status">Bấm nghe để phát đúng đoạn dẫn chứng.</p></div><h4>Script dẫn chứng</h4><blockquote class="lis-quote" lang="en">'+esc(e.evidence)+'</blockquote><div class="lis-evidence-explain"><h4>Dịch nghĩa</h4><p>'+esc(e.translation)+'</p><h4>Paraphrasing</h4><p>'+esc(e.paraphrase)+'</p></div>'+((e.uncertain||e.clip?.approximate)?'<p class="lis-review-note">'+(e.uncertain?'Transcript cần đối chiếu thêm với audio gốc. ':'')+(e.clip?.approximate?'Đoạn cắt theo mốc ước lượng, có thêm ngữ cảnh.':'')+'</p>':''):'<p>Chưa có dẫn chứng cho câu này.</p>');
+    pane.innerHTML=evidenceHtml(n,m,e);
+    get('lis-evidence-panel').scrollTop=0;
+    const paper=app.querySelector('.lis-review-paper'),chip=paper?.querySelector('[data-review-q="'+n+'"]');
+    if(autoplay&&window.innerWidth>800&&chip){
+     const a=chip.getBoundingClientRect(),b=paper.getBoundingClientRect();
+     if(a.top<b.top||a.bottom>b.bottom)paper.scrollTop+=a.top-b.top-(b.height-a.height)/2;
+    }
     if(!e)return;
     const player=get('lis-review-player'),status=get('lis-clip-status'),play=get('lis-play-evidence');
     async function listen(){
      if(!e.clip){status.textContent='Chưa có mốc audio cho câu này.';return}
      play.disabled=true;status.textContent='Đang tải đoạn dẫn chứng…';
-     try{const url=await clipUrl(n);if(closed||generation!==seq||get('lis-evidence-content')!==pane)return;player.src=url;player.hidden=false;status.textContent='Audio dẫn chứng · '+Math.round(e.clip.end-e.clip.start)+' giây';try{await player.play()}catch{if(generation===seq)status.textContent='Bấm nút phát trên thanh audio để nghe.'}}
+     try{const url=await clipUrl(n);if(closed||generation!==seq||get('lis-evidence-content')!==pane)return;player.src=url;player.hidden=false;status.textContent='';try{await player.play()}catch{if(generation===seq)status.textContent='Bấm nút phát trên thanh audio để nghe.'}}
      catch(err){if(!closed&&generation===seq)status.textContent='Không tải được đoạn dẫn chứng. Bấm nghe để thử lại.'}
      finally{if(!closed&&generation===seq)play.disabled=false}
     }
