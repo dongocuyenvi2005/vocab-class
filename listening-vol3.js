@@ -16,7 +16,7 @@ window.BWListening=(()=>{
  }
  function teacherProgress(roster,progress){
   const map=new Map(progress.map(p=>[p.roster_id,p]));
-  return '<section class="w-panel lis-teacher"><h2>Tiến độ bắt buộc trước khi nghe</h2><p class="w-note">Đạt ít nhất 8/10 để mở bài nghe.</p><div class="tablewrap"><table class="wr-table"><thead><tr><th>Học sinh</th><th>Từ đã học</th><th>Khảo từ vựng</th><th>Số lần</th><th>Trạng thái</th></tr></thead><tbody>'+roster.map(r=>{const p=map.get(r.id);return '<tr><td>'+esc(r.name)+'</td><td>'+(p?p.seen+'/'+p.total:'Chưa học')+'</td><td>'+(p?.score!=null?p.score+'/10':'—')+'</td><td>'+(p?.attempts||0)+'</td><td>'+(p?.passed?'Đã mở Listening':p?'Chưa đạt':'Chưa bắt đầu')+'</td></tr>';}).join('')+'</tbody></table></div></section>';
+  return '<section class="w-panel lis-teacher"><h2>Tiến độ bắt buộc trước khi nghe</h2><p class="w-note">Đạt ít nhất 8/10 để mở bài nghe.</p><div class="tablewrap"><table class="wr-table"><thead><tr><th>Học sinh</th><th>Thẻ đã xem</th><th>Khảo từ vựng</th><th>Số lần</th><th>Trạng thái</th></tr></thead><tbody>'+roster.map(r=>{const p=map.get(r.id);return '<tr><td>'+esc(r.name)+'</td><td>'+(p?p.seen+'/'+p.total:'Chưa xem')+'</td><td>'+(p?.score!=null?p.score+'/10':'—')+'</td><td>'+(p?.attempts||0)+'</td><td>'+(p?.passed?'Đã mở Listening':p?'Chưa đạt':'Chưa bắt đầu')+'</td></tr>';}).join('')+'</tbody></table></div></section>';
  }
  async function mount(ctx,a){
   const {app,profile,rpc,back,note,run}=ctx;
@@ -26,6 +26,13 @@ window.BWListening=(()=>{
   const db=await call('bw_lis_start');
   let seen=new Set(db.seen||[]),index=db.vocab.findIndex((_,i)=>!seen.has(i)),flipped=false,quiz=db.quiz,chosen=Array(10).fill(null),material=null;
   if(index<0)index=0;
+  const viewed=new Set(seen);let studySync=null,suppressFlipUntil=0;
+  // Record viewed cards automatically, one RPC at a time; the quiz still checks server progress.
+  function syncStudy(){
+   if(studySync)return studySync;
+   studySync=(async()=>{for(const i of viewed)if(!seen.has(i)){const v=await call('bw_lis_study',{p_index:i});seen=new Set(v)}})().finally(()=>{studySync=null});
+   return studySync;
+  }
   const draftKey='bw-lis:'+profile.id+':'+a.id;
   function head(stage,sub,action=''){
    let steps=['Học từ vựng','Khảo 10 câu','Listening','Kết quả'];
@@ -33,15 +40,34 @@ window.BWListening=(()=>{
   }
   const set=(html)=>{if(closed)return;app.innerHTML=html;bind('lis-back',back)};
   const safe=fn=>()=>run(async()=>{if(!closed)await fn()});
-  function study(){
-   const word=db.vocab[index],done=seen.size>=db.vocab.length;
-   set(head(0,'Học hết '+db.vocab.length+' từ quan trọng')+'<section class="w-panel lis-study"><div class="lis-progress"><span>Đã học '+seen.size+'/'+db.vocab.length+'</span><progress max="'+db.vocab.length+'" value="'+seen.size+'"></progress></div><div class="lis-study-card" role="button" tabindex="0" id="lis-flip"><small>'+esc(flipped?'NGHĨA TIẾNG VIỆT':'TỪ VỰNG · '+(index+1)+'/'+db.vocab.length)+'</small><strong>'+esc(flipped?word.meaning:word.word)+'</strong><span>'+esc(flipped?word.word:'Bấm để lật thẻ')+'</span></div><div class="lis-study-actions">'+btn('lis-prev','← Trước')+btn('lis-tts','🔊 Phát âm')+btn('lis-learn',seen.has(index)?'Tiếp theo →':'Đã học từ này',true)+'</div>'+(db.score!=null&&!db.passed?'<p class="lis-alert">Lần trước: '+db.score+'/10. Cần đạt tối thiểu 8/10.</p>':'')+'<button type="button" class="primary lis-quiz-start" id="lis-quiz-start" '+(done?'':'disabled')+'>Bắt đầu khảo 10 câu</button></section>');
-   bind('lis-flip',()=>{flipped=!flipped;study()});get('lis-flip').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();flipped=!flipped;study()}};
-   get('lis-prev').disabled=index===0;bind('lis-prev',()=>{index=Math.max(0,index-1);flipped=false;study()});
-   get('lis-learn').disabled=!flipped&&!seen.has(index);
+  function moveCard(delta,focus=false){
+   const next=index+delta;if(closed||!get('lis-flip')||next<0||next>=db.vocab.length)return;
+   index=next;flipped=false;study(delta>0?'next':'prev',focus);
+  }
+  function studyKeys(e){
+   if(closed||!get('lis-flip')||e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||e.repeat)return;
+   if(e.target?.closest?.('input,textarea,select,[contenteditable]:not([contenteditable="false"])'))return;
+   if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();moveCard(e.key==='ArrowLeft'?-1:1,true)}
+  }
+  function study(motion='',focus=false){
+   if(closed)return;
+   const word=db.vocab[index],total=db.vocab.length;
+   viewed.add(index);
+   const done=viewed.size>=total;
+   set(head(0,'Học '+total+' từ quan trọng')+'<section class="w-panel lis-study"><div class="lis-progress"><span>Đã xem '+viewed.size+'/'+total+' thẻ</span><progress aria-label="Tiến độ xem thẻ" max="'+total+'" value="'+viewed.size+'"></progress></div><button type="button" class="cardflip lis-study-card '+(flipped?'card-back':'card-front')+(motion?' motion-'+motion:'')+'" id="lis-flip" aria-label="Lật thẻ"><span class="term">'+esc(flipped?word.meaning:word.word)+'</span><span class="hint">Bấm để lật thẻ</span></button><div class="lis-study-actions">'+btn('lis-prev','← Trước')+btn('lis-tts','🔊 Phát âm')+'<strong aria-live="polite">'+(index+1)+' / '+total+'</strong>'+btn('lis-next','Tiếp →')+'</div>'+(db.score!=null&&!db.passed?'<p class="lis-alert">Lần trước: '+db.score+'/10. Cần đạt tối thiểu 8/10.</p>':'')+'<button type="button" class="primary lis-quiz-start" id="lis-quiz-start" '+(done?'':'disabled')+'>Bắt đầu khảo 10 câu</button></section>');
+   const card=get('lis-flip');
+   bind('lis-flip',()=>{if(Date.now()<suppressFlipUntil)return;flipped=!flipped;study(flipped?'flip-front':'flip-back',true)});
+   let touch=null;
+   card.addEventListener('touchstart',e=>{touch=e.touches.length===1?{x:e.touches[0].clientX,y:e.touches[0].clientY,id:e.touches[0].identifier}:null},{passive:true});
+   card.addEventListener('touchmove',e=>{if(!touch||e.touches.length!==1){touch=null;return}const t=e.touches[0],dx=t.clientX-touch.x,dy=t.clientY-touch.y;if(t.identifier!==touch.id||(Math.abs(dy)>25&&Math.abs(dy)>Math.abs(dx))){touch=null;return}if(Math.abs(dx)>12&&Math.abs(dx)>1.3*Math.abs(dy)&&e.cancelable)e.preventDefault()},{passive:false});
+   card.addEventListener('touchend',e=>{const start=touch;touch=null;if(!start)return;const t=Array.from(e.changedTouches).find(t=>t.identifier===start.id);if(!t)return;const dx=t.clientX-start.x,dy=t.clientY-start.y;if(Math.abs(dx)>=45&&Math.abs(dx)>1.35*Math.abs(dy)){suppressFlipUntil=Date.now()+500;if(e.cancelable)e.preventDefault();moveCard(dx<0?1:-1)}},{passive:false});
+   card.addEventListener('touchcancel',()=>{touch=null},{passive:true});
+   get('lis-prev').disabled=index===0;bind('lis-prev',()=>moveCard(-1));
+   get('lis-next').disabled=index===total-1;bind('lis-next',()=>moveCard(1));
    bind('lis-tts',()=>{if('speechSynthesis' in window){speechSynthesis.cancel();const utter=new SpeechSynthesisUtterance(word.word);utter.lang='en-GB';speechSynthesis.speak(utter)}else note('Thiết bị không hỗ trợ phát âm.',true)});
-   bind('lis-learn',safe(async()=>{if(!flipped&&!seen.has(index))return;if(!seen.has(index)){const v=await call('bw_lis_study',{p_index:index});seen=new Set(v);}let next=db.vocab.findIndex((_,i)=>i>index&&!seen.has(i));if(next<0)next=db.vocab.findIndex((_,i)=>!seen.has(i));index=next<0?(index+1)%db.vocab.length:next;flipped=false;study()}));
-   bind('lis-quiz-start',safe(async()=>{quiz=await call('bw_lis_quiz');chosen=Array(10).fill(null);renderQuiz()}));
+   bind('lis-quiz-start',safe(async()=>{if(viewed.size<total)return;await syncStudy();if(closed||!get('lis-flip'))return;quiz=await call('bw_lis_quiz');if(closed)return;chosen=Array(10).fill(null);renderQuiz()}));
+   if(focus)card.focus({preventScroll:true});
+   if(!studySync&&Array.from(viewed).some(i=>!seen.has(i)))syncStudy().catch(e=>{if(!closed&&get('lis-flip'))note('Chưa lưu được tiến độ. Sẽ thử lại khi chuyển thẻ hoặc bắt đầu khảo.',true)});
   }
   function renderQuiz(){
    set(head(1,'Chọn nghĩa đúng · đạt ít nhất 8/10')+'<section class="w-panel lis-quiz"><form id="lis-quiz-form">'+quiz.map((q,i)=>'<fieldset class="lis-quiz-q"><legend>'+String(i+1)+'. '+esc(q.word)+'</legend><div class="lis-options">'+q.options.map((v,j)=>'<label><input type="radio" name="q'+i+'" value="'+j+'" '+(chosen[i]===j?'checked':'')+' required><span>'+esc(v)+'</span></label>').join('')+'</div></fieldset>').join('')+'<div class="lis-quiz-footer"><p id="lis-quiz-count"></p><button type="submit" class="primary">Nộp khảo từ vựng</button></div></form></section>');
@@ -83,7 +109,8 @@ window.BWListening=(()=>{
    BWReports.bind(app);bind('lis-relisten',()=>{get('lis-review-audio').innerHTML='<audio id="lis-player" controls preload="metadata"></audio><p id="lis-audio-status">Đang tải…</p>';attachAudio()});
   }
   if(a.submitted_at)await result();else if(db.passed)await listening();else if(quiz)renderQuiz();else study();
-  return ()=>{closed=true;get('lis-player')?.pause();if('speechSynthesis' in window)speechSynthesis.cancel();urls.forEach(u=>URL.revokeObjectURL(u));urls=[]};
+  document.addEventListener('keydown',studyKeys);
+  return ()=>{closed=true;document.removeEventListener('keydown',studyKeys);get('lis-player')?.pause();if('speechSynthesis' in window)speechSynthesis.cancel();urls.forEach(u=>URL.revokeObjectURL(u));urls=[]};
  }
  return {is,part,offset,displayReport,catalog,teacherProgress,mount};
 })();
