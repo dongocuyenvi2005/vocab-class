@@ -83,3 +83,42 @@
 .lis-figure>div{position:relative;overflow:hidden;width:100%}
 .lis-figure img{position:absolute;display:block;max-width:none!important;object-fit:fill;margin:0!important;padding:0!important;border:0!important;box-shadow:none!important}
 @media(max-width:700px){.lis-text-document{padding:15px 4px 20px}.lis-text-document .lis-text-table th,.lis-text-document .lis-text-table td{padding:10px 11px}.lis-text-gap input.lis-text-field{width:clamp(90px,7em,150px)!important}.lis-text-paper-head{font-size:.85rem}.lis-font-label{font-size:.75rem}}
+
+/* Bandwing evidence review: ice-blue paper and a dedicated short-audio pane. */
+.lis-study-ipa{display:block;font-size:.56em;opacity:.78;margin-top:9px;font-weight:500}
+.lis-quiz-type{display:block;color:#42617e;font-size:.78em;font-weight:600;margin-bottom:8px}
+.lis-quiz-prompt{display:block;font-size:1.18em;line-height:1.45}
+.lis-quiz-speak{font:inherit!important;font-weight:650!important;border:1px solid #7aa3c1!important;background:#eaf4fb!important;color:#204a6b!important;padding:8px 14px!important;border-radius:9px!important}
+.lis-quiz-fallback{display:block;margin-top:9px;color:#3e5d76;font-size:.95em}
+.lis-quiz-fallback[hidden]{display:none}
+.lis-review-workspace{padding:0!important;overflow:hidden}
+.lis-review-nav{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:16px 20px;background:#eaf2f8;border-bottom:1px solid #c4d6e4}
+.lis-review-nav h2{margin:0;font-size:1.15rem;color:#20415d}
+.lis-review-numbers{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+.lis-review-numbers button,.lis-review-numbers span{display:inline-grid;place-items:center;width:34px;height:34px;min-height:0!important;padding:0!important;font-family:inherit;font-weight:650;border:1px solid #d1a2a4;border-radius:8px;background:#fff1f1;color:#ae343b;box-shadow:none!important;font-size:14px}
+.lis-review-numbers .correct{border-color:#a5d4c4;background:#e9f7f1;color:#187858}
+.lis-review-numbers button[aria-pressed=true]{background:#25587e;color:white;border-color:#25587e}
+.lis-review-split{display:grid;grid-template-columns:minmax(280px,.85fr) minmax(0,1.25fr);align-items:start}
+.lis-review-pane{padding:23px;position:sticky;top:10px;max-height:calc(100dvh - 25px);overflow:auto;min-width:0;scroll-margin-top:10px}
+.lis-review-paper{min-width:0;background:white;border-left:1px solid #c4d6e4;padding:15px;max-height:75dvh;overflow:auto}
+.lis-review-paper-head{font-size:14px;color:#436782;font-weight:700;margin:5px 12px}
+.lis-review-paper .lis-text-document{--lis-paper-size:17px;padding:12px 5px;margin:0;max-width:none}
+.lis-evidence-heading>span{color:#a13b47;font-size:.9rem;font-weight:650}
+.lis-evidence-heading h3{font-size:1.2rem;margin:10px 0 15px;color:#173e5b}.lis-evidence-heading strong{color:#177956}
+.lis-evidence-audio{padding:14px;background:#edf5fb;border:1px solid #d2e1ed;border-radius:12px;margin-bottom:22px}
+.lis-evidence-audio audio{width:100%;display:block;margin-top:12px}
+.lis-evidence-audio audio[hidden]{display:none}
+.lis-evidence-audio p{font-size:.8rem;margin:8px 0 0;color:#48677e}
+.lis-review-pane h4{color:#42627c;font-size:.84rem;margin:18px 0 7px;font-weight:700}
+.lis-review-pane .lis-quote{margin:0;padding:15px 17px;border-left:4px solid #4585ad;background:#f1f7fc;font-size:1.07rem;line-height:1.65;font-weight:600;color:#133653;border-radius:0 8px 8px 0}
+.lis-evidence-explain p{margin:0;color:#29445a;font-size:.95rem;line-height:1.6}
+.lis-review-note{font-size:.8rem;color:#795c31;background:#fff6e6;border-radius:8px;padding:10px;line-height:1.4;margin-top:16px}
+.lis-review-chip{display:inline-flex!important;align-items:center;flex-wrap:wrap;gap:5px;border:1px solid #c6d9e8!important;border-radius:8px!important;background:#f3f8fc!important;padding:4px 8px!important;font-family:inherit!important;font-size:.87em!important;font-weight:600!important;color:#284760!important;margin:3px 1px!important;min-height:0!important;height:auto!important;line-height:1.4!important;vertical-align:middle;max-width:100%;white-space:normal;box-shadow:none!important;overflow-wrap:anywhere}
+.lis-review-chip.correct{background:#edf9f2!important;border-color:#b8dec9!important}.lis-review-chip.wrong,.lis-review-chip.blank{background:#fff4f3!important;border-color:#e0babc!important;cursor:pointer}
+.lis-review-chip .lis-review-num{color:#2d6288;border-radius:4px;background:#e3eef7;padding:2px 5px;font-size:.85em;white-space:nowrap}
+.lis-review-chip.correct .lis-review-num{color:#177956;background:#d9f2e4}
+.lis-review-wrong{color:#ae3c43;text-decoration:line-through}.lis-review-key{color:#16764d}
+.lis-review-chip[aria-pressed=true]{outline:2px solid #4283b1;outline-offset:2px;background:#e8f2fb!important}
+.lis-review-option{display:flex;align-items:center;gap:10px;padding:6px 10px;margin:4px 0;border-radius:6px}.lis-review-option.correct{background:#eaf7ef;color:#17734f}.lis-review-option.wrong{background:#ffefef;color:#b03a3f}
+.lis-review-chips{display:flex;gap:5px;flex-wrap:wrap;margin-top:8px}
+@media(max-width:800px){.lis-review-split{display:flex;flex-direction:column}.lis-review-pane,.lis-review-paper{position:static;width:100%;max-height:none;overflow:visible;box-sizing:border-box}.lis-review-pane{padding:17px}.lis-review-paper{border-left:0;border-top:1px solid #c4d6e4;padding:10px}.lis-review-nav{padding:12px}.lis-review-paper .lis-text-document{--lis-paper-size:16px}}
