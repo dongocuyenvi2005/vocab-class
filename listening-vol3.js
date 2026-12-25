@@ -7,6 +7,44 @@ window.BWListening=(()=>{
  const part=a=>Number(match(a)?.[2]||1),offset=a=>(part(a)-1)*10;
  const displayReport=(r,a)=>({...r,marks:(r?.marks||[]).map(m=>({...m,number:m.number+offset(a),group:m.group?m.group.split('–').map(n=>Number(n)+offset(a)).join('–'):null}))});
  const btn=(id,s,primary=false)=>'<button type="button" id="'+id+'"'+(primary?' class="primary"':'')+'>'+esc(s)+'</button>';
+
+ // Original Vol 3 page coordinates (619 × 875 reference); no text or answer keys embedded.
+ const inlineLayouts={"1-1":[{"crop":[90,100,532,455],"f":[[1,270,361,44],[2,292,408,39],[3,313,431,61]],"c":[],"g":[]},{"crop":[90,96,532,523],"f":[[4,240,245,61],[5,328,268,62],[6,293,315,56],[7,316,361,46],[8,361,408,62],[9,261,454,48],[10,405,499,54]],"c":[],"g":[]}],"1-2":[{"crop":[90,96,530,664],"f":[[11,265,529,64],[12,265,552,64],[13,265,575,64],[14,265,599,64],[15,265,622,64],[16,265,645,64]],"c":[],"g":[]},{"crop":[90,96,530,540],"f":[],"c":[],"g":[[[17,18],89,[198,221,244,267,290],320],[[19,20],89,[429,452,475,498,521],320]]}],"2-1":[{"crop":[55,94,543,728],"f":[[1,202,326,103],[2,202,350,103],[3,202,373,103],[4,254,458,102],[5,202,482,103],[6,229,567,96],[7,218,590,85],[8,235,613,93],[9,278,676,107],[10,265,699,109]],"c":[],"g":[]}],"2-2":[{"crop":[55,94,555,751],"f":[],"c":[[11,109,[224,247,270],417],[12,109,[317,340,363],417],[13,109,[408,432,455],417],[14,109,[501,524,547],417],[15,109,[594,617,640],417],[16,109,[686,710,733],417]],"g":[]},{"crop":[55,94,555,570],"f":[[17,285,458,42],[18,286,489,42],[19,286,520,42],[20,286,550,42]],"c":[],"g":[]}],"3-1":[{"crop":[30,76,550,748],"f":[[1,297,312,126],[2,297,367,132],[3,330,419,114],[4,297,447,88],[5,297,473,135],[6,315,499,139],[7,297,551,151],[8,297,632,151],[9,297,657,154],[10,312,712,148]],"c":[],"g":[]}],"3-2":[{"crop":[20,76,600,700],"f":[[11,211,310,60],[12,506,278,70],[13,61,375,102],[14,493,407,85],[15,91,472,82],[16,212,570,59],[17,212,636,59],[18,476,669,83]],"c":[],"g":[]},{"crop":[30,76,595,398],"f":[],"c":[[19,101,[189,220,251],480],[20,101,[314,345,376],480]],"g":[]}],"4-1":[{"crop":[30,76,610,551],"f":[[1,270,292,90],[2,462,309,98],[3,59,360,103],[4,443,377,95],[5,72,472,99],[6,343,456,73],[7,230,488,106],[8,230,504,101],[9,461,456,104],[10,492,472,99]],"c":[],"g":[]}],"4-2":[{"crop":[30,76,580,780],"f":[],"c":[[11,118,[182,198,214],444],[12,118,[261,277,293],444],[13,118,[340,356,371],444],[14,118,[418,434,450],444],[15,118,[497,513,528],444],[16,118,[576,591,607],444],[17,118,[654,670,685],444],[18,118,[733,749,765],444]],"g":[]},{"crop":[30,76,595,260],"f":[[19,286,198,113],[20,123,238,124]],"c":[],"g":[]}],"5-1":[{"crop":[75,76,540,605],"f":[],"c":[[1,118,[311,327,343],401],[2,118,[391,408,424],401],[3,118,[472,489,504],401],[4,118,[553,569,585],401]],"g":[]},{"crop":[75,65,540,524],"f":[[9,178,472,96],[10,185,505,96]],"c":[[5,119,[100,116,132],400],[6,119,[181,197,213],400],[7,119,[262,278,294],400],[8,119,[343,359,376],400]],"g":[]}],"5-2":[{"crop":[74,76,545,696],"f":[[11,235,209,59],[12,433,209,59],[13,327,239,62],[14,482,239,43],[15,235,274,60],[16,432,274,61]],"c":[[17,118,[405,421,437],410],[18,118,[485,501,517],410],[19,118,[566,582,599],410],[20,118,[647,663,680],410]],"g":[]}],"6-1":[{"crop":[76,76,545,732],"f":[[1,294,268,89],[2,411,292,69],[3,271,342,88],[4,292,414,80],[5,282,439,89],[6,271,462,89],[7,286,559,87],[8,289,632,89],[9,321,680,93],[10,328,705,94]],"c":[],"g":[]}],"6-2":[{"crop":[75,76,540,589],"f":[],"c":[[11,138,[246,262,278],384],[12,138,[344,360,376],384],[13,138,[440,456,473],384],[14,138,[537,553,569],384]],"g":[]},{"crop":[75,72,550,497],"f":[[15,426,356,38],[16,430,380,36],[17,430,404,36],[18,429,428,37],[19,428,452,37],[20,430,477,37]],"c":[],"g":[]}],"7-1":[{"crop":[77,72,550,644],"f":[[1,254,282,81],[2,355,307,81],[3,268,332,79],[4,229,358,79],[5,230,384,80],[6,224,486,76],[7,225,511,88],[8,231,536,86],[9,225,561,80],[10,265,587,80]],"c":[],"g":[]}],"7-2":[{"crop":[78,76,550,762],"f":[],"c":[[11,140,[248,270,292],392],[12,140,[367,389,410],392],[13,140,[486,508,529],392],[14,140,[593,615,637],392],[15,140,[702,723,745],392]],"g":[]},{"crop":[76,72,550,790],"f":[[16,326,642,43],[17,329,675,44],[18,330,708,43],[19,330,740,43],[20,326,771,43]],"c":[],"g":[]}],"8-1":[{"crop":[74,76,544,693],"f":[[1,236,300,69],[2,288,400,68],[3,306,424,70],[4,354,448,70],[5,309,496,68],[6,302,520,72],[7,373,545,70],[8,360,594,68],[9,295,618,68],[10,234,643,71]],"c":[],"g":[]}],"8-2":[{"crop":[77,76,545,415],"f":[[11,369,299,44],[12,369,323,43],[13,368,347,43],[14,367,372,45],[15,367,397,45]],"c":[],"g":[]},{"crop":[74,72,565,588],"f":[],"c":[[16,137,[181,197,213],408],[17,137,[270,287,303],408],[18,137,[359,376,392],408],[19,137,[448,465,481],408],[20,137,[537,554,570],408]],"g":[]}],"9-1":[{"crop":[77,71,552,813],"f":[[1,239,361,62],[2,147,433,56],[3,219,484,62],[4,219,510,64],[5,258,536,63],[6,218,626,64],[7,221,652,64],[8,217,678,63],[9,144,705,63],[10,190,730,62]],"c":[],"g":[]}],"9-2":[{"crop":[65,65,550,784],"f":[],"c":[[11,72,[201,232,264],458],[12,72,[327,358,389],458],[13,72,[452,483,515],458],[14,72,[578,609,640],458],[15,72,[703,735,766],458]],"g":[]},{"crop":[75,66,550,795],"f":[[16,177,591,42],[17,173,640,43],[18,199,689,41],[19,197,737,42],[20,145,786,43]],"c":[],"g":[]}],"10-1":[{"crop":[73,76,545,809],"f":[[1,120,254,57],[2,253,287,56],[3,155,384,56],[4,307,416,55],[5,231,513,57],[6,154,546,58],[7,194,611,55],[8,238,643,56],[9,233,676,55],[10,228,773,55]],"c":[],"g":[]}],"10-2":[{"crop":[75,76,560,675],"f":[],"c":[[11,140,[239,258,276],407],[12,140,[333,352,370],407],[13,140,[426,445,463],407],[14,140,[519,538,556],407],[15,140,[613,632,650],407]],"g":[]},{"crop":[75,76,565,627],"f":[[16,268,480,43],[17,269,513,42],[18,269,545,42],[19,269,577,42],[20,268,609,43]],"c":[],"g":[]}]};
+ function inlinePaper(layout,questions,answers,imageUrls){
+  const qi=n=>questions.findIndex(q=>q.number===n);
+  const seen=new Set();
+  const mark=n=>{const i=qi(n);if(i<0||seen.has(i))throw Error('Bố cục câu hỏi không khớp đề.');seen.add(i);return i};
+  if(!layout||layout.length!==imageUrls.length||questions.length!==10)throw Error('Bố cục đề chưa sẵn sàng.');
+  const html=layout.map(({crop,f,c,g},page)=>{
+   const [l,t,r,b]=crop,w=r-l,h=b-t,pct=(n,k)=>(100*n/k).toFixed(5)+'%';
+   const pos=(x,y,ww,hh)=>'left:'+pct(x-l,w)+';top:'+pct(y-t,h)+';width:'+pct(ww,w)+';height:'+pct(hh,h);
+   const fields=[];
+   for(const [n,x,y,ww] of f){
+    const i=mark(n),q=questions[i],attrs=' class="lis-inline-field" id="lis-field-'+i+'" data-qa="'+i+'" aria-label="Câu '+n+'" style="'+pos(x,y,ww,16)+'"';
+    const control=q.options.length?'<select'+attrs+'><option value="">—</option>'+q.options.map(v=>'<option value="'+esc(v)+'"'+(answers[i]===v?' selected':'')+'>'+esc(v)+'</option>').join('')+'</select>':'<input type="text"'+attrs+' value="'+esc(answers[i])+'" maxlength="300" autocomplete="off" spellcheck="false" autocapitalize="off">';
+    fields.push([n,control]);
+   }
+   const optionRows=(ns,x,ys,ww,group)=>{
+    const ids=ns.map(mark),options=questions[ids[0]].options;
+    if(options.length!==ys.length||ids.some(i=>questions[i].options.join('|')!==options.join('|')))throw Error('Phương án không khớp đề gốc.');
+    const hh=Math.min(19,...ys.slice(1).map((y,j)=>y-ys[j]-1));
+    fields.push([ns[0],options.map((v,j)=>'<button type="button" class="lis-inline-option'+(group?' lis-inline-multi':'')+'" '+(group?'data-group="'+ids.join(',')+'"':'data-qi="'+ids[0]+'"')+' data-val="'+esc(v)+'" aria-label="Câu '+ns.join('–')+', '+esc(v)+'" aria-pressed="'+ids.some(i=>answers[i]===v)+'" style="'+pos(x,ys[j],ww,hh)+'"></button>').join('')]);
+   };
+   for(const [n,x,ys,ww] of c)optionRows([n],x,ys,ww,false);
+   for(const [ns,x,ys,ww] of g)optionRows(ns,x,ys,ww,true);
+   return '<div class="lis-inline-scroll"><div class="lis-inline-sheet" style="aspect-ratio:'+w+'/'+h+';--lis-field-font:'+(100*11/w).toFixed(4)+'cqw;--lis-marker:'+(100*12/w).toFixed(4)+'cqw"><img draggable="false" src="'+esc(imageUrls[page])+'" alt="Đề gốc – trang '+(page+1)+'" style="left:'+pct(-l,w)+';top:'+pct(-t,h)+';width:'+pct(619,w)+';height:'+pct(875,h)+'">'+fields.sort((a,b)=>a[0]-b[0]).map(x=>x[1]).join('')+'</div></div>';
+  }).join('');
+  if(seen.size!==questions.length)throw Error('Thiếu vị trí trả lời trên đề.');
+  return html;
+ }
+ function choosePair(answers,ids,value){
+  const selected=ids.map(i=>answers[i]).filter(Boolean);
+  if(selected.includes(value))selected.splice(selected.indexOf(value),1);
+  else if(selected.length<ids.length)selected.push(value);
+  else return false;
+  ids.forEach((i,j)=>answers[i]=selected[j]||'');
+  return true;
+ }
  function catalog(list){
   const tests=[...new Set(list.map(a=>Number(match(a)[1])))].sort((a,b)=>a-b);
   return '<section class="lis-catalog"><div class="lis-catalog-top"><h2>Listening · Volume 3</h2><span>'+tests.length+' Test · '+list.length+' Part · '+list.reduce((n,a)=>n+a.question_count,0)+' câu</span></div><div class="lis-cards">'+tests.map(t=>{
@@ -85,23 +123,51 @@ window.BWListening=(()=>{
   async function attachAudio(){
    try{const u=await loadAudio();if(!closed&&get('lis-player')){get('lis-player').src=u;get('lis-audio-status').textContent='Audio sẵn sàng.'}}catch(e){if(!closed&&get('lis-audio-status'))get('lis-audio-status').textContent='Không tải được audio. Bấm Tải lại.';if(!closed)note(e.message||String(e),true)}
   }
+
   async function listening(){
    material=await call('bw_lis_material');
    if(material.submitted_at)return result();
-   let answers=Array(10).fill(''),started=Date.now();
+   let answers=Array(10).fill(''),started=Date.now(),pagesReady=false;
    try{const saved=JSON.parse(localStorage.getItem(draftKey)||'null');if(saved?.answers?.length===10&&saved.answers.every(x=>typeof x==='string')){answers=saved.answers;started=Number(saved.started)||started}}catch{}
    const save=()=>{try{localStorage.setItem(draftKey,JSON.stringify({answers,started}))}catch{}};
    save();
-   const first=(db.part-1)*10+1;
-   set(head(2,'Câu '+first+'–'+(first+9))+'<section class="w-panel lis-audio"><audio id="lis-player" controls preload="metadata"></audio><div class="lis-audio-foot"><span id="lis-audio-status">Đang tải audio…</span>'+btn('lis-audio-retry','Tải lại')+'</div></section><div class="lis-workbench"><section class="w-panel lis-paper"><div class="lis-paper-title"><h2>Đề bài</h2><span>Chạm trang để phóng to</span></div><div id="lis-pages" class="lis-pages"><p>Đang tải đề gốc…</p></div></section><section class="w-panel lis-answer"><h2>Trả lời</h2><div class="lis-number-strip">'+material.questions.map((q,i)=>'<button type="button" data-lis-nav="'+i+'">'+q.number+'</button>').join('')+'</div><form id="lis-submit"><p id="lis-count"></p><p class="w-note">Đọc câu hỏi và hướng dẫn trong đề bên trái. Chọn chữ cái hoặc điền đúng số từ quy định.</p>'+material.questions.map((q,i)=>'<div class="lis-question" id="lis-q-'+i+'"><label for="lis-field-'+i+'">Câu '+q.number+'</label>'+(q.options.length?'<div class="lis-choice">'+q.options.map(v=>'<button type="button" data-qi="'+i+'" data-val="'+esc(v)+'" '+(answers[i]===v?'class="selected"':'')+' aria-pressed="'+(answers[i]===v)+'">'+esc(v)+'</button>').join('')+'</div>':'<input type="text" id="lis-field-'+i+'" data-qa="'+i+'" aria-label="Câu '+q.number+'" maxlength="300" value="'+esc(answers[i])+'" autocomplete="off" spellcheck="false" placeholder="Nhập đáp án">')+'</div>').join('')+'<button type="submit" class="primary" id="lis-submit-button">Nộp Part '+db.part+'</button></form></section></div>');
-   const count=()=>{get('lis-count').textContent='Đã trả lời '+answers.filter(v=>v.trim()).length+'/10 câu';app.querySelectorAll('[data-lis-nav]').forEach((b,i)=>b.classList.toggle('answered',!!answers[i].trim()))};
-   app.querySelectorAll('[data-qa]').forEach(e=>e.oninput=()=>{answers[Number(e.dataset.qa)]=e.value;save();count()});
-   app.querySelectorAll('[data-qi]').forEach(e=>e.onclick=()=>{const i=Number(e.dataset.qi);answers[i]=answers[i]===e.dataset.val?'':e.dataset.val;app.querySelectorAll('[data-qi="'+i+'"]').forEach(b=>{const on=b.dataset.val===answers[i];b.classList.toggle('selected',on);b.setAttribute('aria-pressed',on)});save();count()});
-   app.querySelectorAll('[data-lis-nav]').forEach(b=>b.onclick=()=>get('lis-q-'+b.dataset.lisNav).scrollIntoView({block:'nearest',behavior:'smooth'}));count();
-   if(db.test===1&&db.part===2){for(const i of [6,8])get('lis-q-'+i).insertAdjacentHTML('beforebegin','<p class="w-note">Chọn hai chữ cái khác nhau cho hai câu tiếp theo; thứ tự không quan trọng.</p>')}
-   get('lis-submit').onsubmit=e=>{e.preventDefault();run(async()=>{let blanks=answers.filter(v=>!v.trim()).length;if(!confirm(blanks?'Còn '+blanks+' câu bỏ trống. Vẫn nộp?':'Nộp Part '+db.part+'?'))return;await rpc('bw_practice_submit_report',{...args,p_answers:answers,p_duration:Math.min(604800,Math.max(0,Math.round((Date.now()-started)/1000)))});try{localStorage.removeItem(draftKey)}catch{}get('lis-player')?.pause();await result();note('Đã nộp bài.');})};bind('lis-audio-retry',()=>attachAudio());
-   const pages=get('lis-pages');(async()=>{try{const images=await Promise.all(Array.from({length:material.page_count},(_,i)=>fetchChunk('page',i+1,0)));if(closed||get('lis-pages')!==pages)return;pages.innerHTML=images.map((im,i)=>{const u=makeUrl([im],'image/jpeg');return '<a href="'+u+'" target="_blank" rel="noopener"><img src="'+u+'" alt="Đề gốc, trang '+(i+1)+'" loading="lazy"></a>'}).join('')}catch(e){if(!closed&&get('lis-pages')===pages)pages.textContent='Không tải được đề. Quay lại danh sách rồi mở lại.'}})();
-   attachAudio();
+   const first=(db.part-1)*10+1,layout=inlineLayouts[db.test+'-'+db.part];
+   set(head(2,'Câu '+first+'–'+(first+9))+'<section class="w-panel lis-audio lis-inline-toolbar"><div class="lis-inline-nav"><div class="lis-number-strip">'+material.questions.map((q,i)=>'<button type="button" data-lis-nav="'+i+'" aria-label="Đến câu '+q.number+'">'+q.number+'</button>').join('')+'</div><span id="lis-count" aria-live="polite"></span><button type="submit" form="lis-submit" class="primary" id="lis-submit-button" disabled>Nộp Part '+db.part+'</button></div><audio id="lis-player" controls preload="metadata"></audio><div class="lis-audio-foot"><span id="lis-audio-status">Đang tải audio…</span>'+btn('lis-audio-retry','Tải lại')+'</div></section><section class="w-panel lis-inline-paper"><p class="lis-inline-mobile">Vuốt ngang để xem hết bảng hoặc sơ đồ.</p><form id="lis-submit"><div id="lis-pages"><p>Đang tải đề gốc…</p></div></form></section>');
+   const count=()=>{
+    get('lis-count').textContent='Đã trả lời '+answers.filter(v=>v.trim()).length+'/10 câu';
+    app.querySelectorAll('[data-lis-nav]').forEach((b,i)=>{const done=!!answers[i].trim();b.classList.toggle('answered',done);b.setAttribute('aria-label','Đến câu '+material.questions[i].number+(done?' – đã trả lời':''))});
+    app.querySelectorAll('.lis-inline-option').forEach(b=>{const ids=b.dataset.group?b.dataset.group.split(',').map(Number):[Number(b.dataset.qi)];b.setAttribute('aria-pressed',String(ids.some(i=>answers[i]===b.dataset.val)))});
+   };
+   const changed=()=>{save();count()};
+   app.querySelectorAll('[data-lis-nav]').forEach(b=>b.onclick=()=>{
+    let i=Number(b.dataset.lisNav);
+    const target=get('lis-field-'+i)||Array.from(app.querySelectorAll('.lis-inline-option')).find(e=>e.dataset.qi===String(i)||e.dataset.group?.split(',').includes(String(i)));
+    if(target){target.scrollIntoView({block:'center',inline:'center',behavior:'smooth'});target.focus({preventScroll:true})}
+   });
+   count();
+   get('lis-submit').onsubmit=e=>{e.preventDefault();if(!pagesReady)return;run(async()=>{let blanks=answers.filter(v=>!v.trim()).length;if(!confirm(blanks?'Còn '+blanks+' câu bỏ trống. Vẫn nộp?':'Nộp Part '+db.part+'?'))return;await rpc('bw_practice_submit_report',{...args,p_answers:answers,p_duration:Math.min(604800,Math.max(0,Math.round((Date.now()-started)/1000)))});try{localStorage.removeItem(draftKey)}catch{}get('lis-player')?.pause();await result();note('Đã nộp bài.');})};
+   bind('lis-audio-retry',()=>attachAudio());
+   const pages=get('lis-pages');
+   async function loadPages(){
+    pagesReady=false;get('lis-submit-button').disabled=true;pages.innerHTML='<p>Đang tải đề gốc…</p>';
+    try{
+     const images=await Promise.all(Array.from({length:material.page_count},(_,i)=>fetchChunk('page',i+1,0)));
+     if(closed||get('lis-pages')!==pages)return;
+     const imageUrls=images.map(im=>makeUrl([im],'image/jpeg'));
+     pages.innerHTML=inlinePaper(layout,material.questions,answers,imageUrls);
+     pages.querySelectorAll('[data-qa]').forEach(e=>{const update=()=>{answers[Number(e.dataset.qa)]=e.value;changed()};if(e.tagName==='SELECT')e.onchange=update;else{e.oninput=update;e.onkeydown=ev=>{if(ev.key==='Enter'){ev.preventDefault();if(Number(e.dataset.qa)<9)app.querySelector('[data-lis-nav="'+(Number(e.dataset.qa)+1)+'"]')?.click()}}}});
+     pages.querySelectorAll('[data-qi],[data-group]').forEach(e=>e.onclick=()=>{
+      if(e.dataset.group){if(!choosePair(answers,e.dataset.group.split(',').map(Number),e.dataset.val)){note('Chỉ chọn hai đáp án. Bỏ chọn một đáp án trước khi đổi.',true);return}}
+      else{const i=Number(e.dataset.qi);answers[i]=answers[i]===e.dataset.val?'':e.dataset.val}
+      changed();
+     });
+     // Wait for the original images to decode before accepting a submission.
+     await Promise.all(Array.from(pages.querySelectorAll('img'),im=>im.decode()));
+     if(closed||get('lis-pages')!==pages)return;
+     pagesReady=true;get('lis-submit-button').disabled=false;count();
+    }catch(e){if(!closed&&get('lis-pages')===pages){pages.innerHTML='<p>Không tải được bố cục đề. '+btn('lis-page-retry','Thử lại')+'</p>';bind('lis-page-retry',loadPages)}}
+   }
+   loadPages();attachAudio();
   }
   async function result(){
    const x=await call('bw_lis_review'),r=displayReport(x.report,a),by=new Map(x.review.map(q=>[q.number,q]));
