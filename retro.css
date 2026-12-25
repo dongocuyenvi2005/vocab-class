@@ -48,8 +48,10 @@ main:has(.polar-single) .retro-art::after{
  width:var(--rail);padding:clamp(16px,1.7vw,34px) 0 18px;gap:0;background:var(--navy);
  border:0;color:white;overflow-x:hidden;overflow-y:auto;backdrop-filter:none;box-shadow:none;z-index:8
 }
-.sidebar .brand.bandwing-brand{display:block;margin:0 4% 10%;padding:3%;background:#1b3653;border:0;border-radius:8px;min-width:0;flex:none;box-shadow:none}
-.sidebar .bandwing-logo{display:block;width:100%;height:auto}
+.sidebar .brand.bandwing-brand{display:grid;grid-template-columns:minmax(0,1fr);container-type:inline-size;margin:0 4% 10%;padding:3%;background:var(--cream);border:0;border-radius:8px;min-width:0;flex:none;box-shadow:none}
+/* Keep the artwork and replace its white tagline with readable text on cream. */
+.sidebar .bandwing-logo{grid-area:1/1;display:block;width:100%;height:auto;clip-path:polygon(0 0,100% 0,100% 73%,36% 73%,36% 100%,0 100%)}
+.sidebar .bandwing-slogan{grid-area:1/1;align-self:end;margin:0 0 4.5% 37%;color:var(--ink);font:400 5.25cqi/1.2 var(--bandwing-hand);letter-spacing:normal;white-space:nowrap}
 .sidebar .nav{order:1;width:100%;display:grid;gap:clamp(5px,.75vw,14px);padding:0 10%;overflow:visible}
 .sidebar .sidebottom{order:2;margin:auto 0 0;padding:26px 9% 0;border:0}
 .sidebar .nav button,.sidebar .sidebottom button{
