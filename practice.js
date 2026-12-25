@@ -18,21 +18,16 @@
  const url=v=>{try{const u=new URL(v);return u.protocol==='https:'?u.href:''}catch{return ''}};
  function previewLink(v){const u=url(v);if(!u)return '';const m=u.match(/^https:\/\/drive\.google\.com\/file\/d\/([A-Za-z0-9_-]+)/);return m?'https://drive.google.com/file/d/'+m[1]+'/preview':u}
  const rpc=(n,a={})=>B.rpc(db,n,a);
- async function pickClass(){
-  const list=must(await db.from('bw_classes').select('id,name,active').eq('active',true).order('name'));
-  show(head(label,'Chọn lớp để giao đề',button('back-classes','← Lớp học'))+'<div class="w-list">'+(list.map(c=>'<div class="w-item"><h3>'+esc(c.name)+'</h3><button type="button" class="primary" data-class="'+esc(c.id)+'">Chọn lớp</button></div>').join('')||'<div class="w-panel">Chưa có lớp đang hoạt động.</div>')+'</div>');
-  bind('back-classes',()=>location.href='classes.html');
-  app.querySelectorAll('[data-class]').forEach(b=>b.onclick=()=>run(()=>{classId=b.dataset.class;return teacherHome()}));
- }
  async function teacherHome(){
-  if(!classId)return pickClass();
-  classInfo=must(await db.from('bw_classes').select('id,name,active').eq('id',classId).single());
+  classInfo=await BWTeacher.selected(db,classId);
+  if(!classInfo)return;
+  BWTeacher.mount(db,classInfo,'listening');
   const list=must(await db.from('bw_practice_assignments').select('id,title,question_count,published,created_at,file_chunks,pdf_link,answer_key').eq('class_id',classId).eq('skill',skill).order('created_at',{ascending:false}));
   const render=a=>'<div class="w-item"><div><h3>'+esc(a.title)+'</h3><p>'+a.question_count+' câu · '+(a.answer_key?.length?'Có đáp án':'Chưa có đáp án')+' · '+(a.published?'Đang mở':'Bản nháp')+'</p></div><div class="w-actions"><button type="button" data-result="'+a.id+'">Kết quả / Đáp án</button><button type="button" data-publish="'+a.id+'">'+(a.published?'Ẩn đề':'Mở đề')+'</button></div></div>',empty='<div class="w-panel">Chưa có đề '+label+' cho lớp này.</div>';
-  show(head(label,classInfo.name,button('back-class','← Lớp học')+button('change-class','Đổi lớp')+button('new-test','+ Tạo đề '+label,true))+BWWorkbench.catalog(list,render,empty));
-  bind('back-class',()=>location.href='classes.html?class='+encodeURIComponent(classId));bind('change-class',()=>run(()=>{classId='';return pickClass()}));bind('new-test',()=>createTest());
+  show(head(label,classInfo.name,button('new-test','+ Tạo đề '+label,true))+BWWorkbench.catalog(list,render,empty));
+  bind('new-test',()=>createTest());
   BWWorkbench.bindCatalog(list,render,()=>{app.querySelectorAll('[data-result]').forEach(b=>b.onclick=()=>run(()=>teacherResults(b.dataset.result)));
-  app.querySelectorAll('[data-publish]').forEach(b=>b.onclick=()=>run(async()=>{const a=list.find(x=>x.id===b.dataset.publish);if(!a.published&&!BWListening.is(a)){const parts=must(await db.from('bw_practice_documents').select('part').eq('assignment_id',a.id));if(parts.length!==a.file_chunks)throw Error('Đề chưa đủ file.');if(!parts.length&&!a.pdf_link){const meta=must(await db.from('bw_practice_assignments').select('sections').eq('id',a.id).single());if(!meta.sections?.length)throw Error('Đề chưa có nội dung.');}}must(await db.from('bw_practice_assignments').update({published:!a.published}).eq('id',a.id));await teacherHome()}));},empty);
+  app.querySelectorAll('[data-publish]').forEach(b=>b.onclick=()=>run(async()=>{const a=list.find(x=>x.id===b.dataset.publish);if(!a.published&&!BWListening.is(a)){const parts=must(await db.from('bw_practice_documents').select('part').eq('assignment_id',a.id));if(parts.length!==a.file_chunks)throw Error('Đề chưa đủ file.');if(!parts.length&&!a.pdf_link){const meta=must(await db.from('bw_practice_assignments').select('sections').eq('id',a.id).single());if(!meta.sections?.length)throw Error('Đề chưa có nội dung.');}}must(await db.from('bw_practice_assignments').update({published:!a.published}).eq('class_id',classId).eq('id',a.id));await teacherHome()}));},empty);
  }
  function parseKey(v,n){const raw=String(v||'').trim();if(!raw)return [];const out=raw.split(/\r?\n/).map(x=>x.replace(/^\s*\d+(?:[.)]\s+|\s+-\s+)/,'').trim()).filter(Boolean);if(out.length!==n||out.some(x=>x.length>300||!x.split('|').every(y=>y.trim())))throw Error('Nhập đúng '+n+' dòng đáp án, mỗi câu một dòng.');return out}
  function parseGroups(v,n){const raw=String(v||'').trim();if(!raw)return [];const seen=new Set();return raw.split(/[,;\n]/).map(x=>{const match=x.trim().match(/^(\d+)\s*-\s*(\d+)$/);if(!match)throw Error('Nhóm câu có dạng 21-23, 24-26.');const a=Number(match[1]),b=Number(match[2]);if(a<1||b>n||a>=b)throw Error('Nhóm câu không hợp lệ.');for(let i=a;i<=b;i++){if(seen.has(i))throw Error('Nhóm câu bị trùng.');seen.add(i)}return [a,b]})}
@@ -53,8 +48,8 @@
    const a=must(await db.from('bw_practice_assignments').insert({class_id:classId,skill,title,question_count:n,answer_key:key,unordered_groups:groups,sections,pdf_link:fileSize?'':pdfLink,audio_link:audio,file_chunks:count,published:false}).select('id').single());
    try{
     for(let i=0;i<count;i++){const bytes=new Uint8Array(await file.slice(i*300000,(i+1)*300000).arrayBuffer());const hex=Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');await must(await db.from('bw_practice_documents').insert({assignment_id:a.id,part:i,payload:'\\x'+hex}));}
-    if(f.get('publish')==='on')must(await db.from('bw_practice_assignments').update({published:true}).eq('id',a.id));
-   }catch(e){try{must(await db.from('bw_practice_assignments').delete().eq('id',a.id))}catch{}throw Error('Không lưu đủ file đề; vui lòng thử lại. '+(e.message||''))}
+    if(f.get('publish')==='on')must(await db.from('bw_practice_assignments').update({published:true}).eq('class_id',classId).eq('id',a.id));
+   }catch(e){try{must(await db.from('bw_practice_assignments').delete().eq('class_id',classId).eq('id',a.id))}catch{}throw Error('Không lưu đủ file đề; vui lòng thử lại. '+(e.message||''))}
    await teacherHome();note('Đã lưu đề cho '+classInfo.name+'.');
   });
  }
@@ -110,7 +105,7 @@
   db=window.supabase.createClient(cfg.url,cfg.key,{auth:{storageKey:'vocab-class-auth-v1',persistSession:true,autoRefreshToken:true}});const ses=must(await db.auth.getSession()).session;
   teacher=!!(ses&&must(await db.from('ev_admins').select('user_id').eq('user_id',ses.user.id).maybeSingle()));
   $('practice-listening').classList.add('active');$('practice-classes').hidden=!teacher;
-  if(teacher){await teacherHome();if(params.get('create')==='1'&&classInfo)createTest()}else await studentHome();
+  if(teacher){await teacherHome();if(params.get('create')==='1'&&classInfo)createTest()}else if(params.has('class')||params.get('mode')==='teacher'){location.replace('./?login=teacher');}else await studentHome();
  }catch(e){note(e.message||String(e),true);show('<div class="w-panel">Không thể mở '+label+'. <a href="./">Về trang chủ</a></div>')}})();
 })();
 

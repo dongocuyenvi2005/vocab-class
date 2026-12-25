@@ -9,7 +9,7 @@ const get=(k)=>{try{return JSON.parse(localStorage.getItem(k)||'null');}catch{re
 const put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true;}catch{return false;}};
 const remove=k=>{try{localStorage.removeItem(k);}catch{}};
 const identityKey='bandwing-writing-identity-v1';
-let identity=get(identityKey), db, teacher=false, busy=false, studentHome=null, activeAssignment=null, classProfile=null, writingClass='';
+let identity=get(identityKey), db, teacher=false, busy=false, studentHome=null, activeAssignment=null, classProfile=null, sharedWriting=new Set();
 const B=window.BWClass;
 const errorText=e=>e?.message||String(e);
 const must=r=>{if(r.error)throw r.error;return r.data;};
@@ -60,7 +60,7 @@ const stateOf=s=>!s?['Chưa nộp','']:!s.returned_at?[s.version===1?'Đã nộp
 const tag=s=>{const [t,c]=stateOf(s);return '<span class="w-tag '+c+'">'+t+'</span>';};
 const validCode=c=>/^[0-9a-f]{32}$/.test(c);
 const validImage=s=>typeof s==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(s);
-function updateTeacherNav(){$('go-teacher').hidden=!teacher;$('go-classes').hidden=!teacher;$('teacher-login').textContent=teacher?'Đăng xuất giáo viên':'Đăng nhập giáo viên';}
+function updateTeacherNav(){if(teacher)return;$('go-teacher').hidden=!teacher;$('go-classes').hidden=!teacher;$('teacher-login').textContent=teacher?'Đăng xuất giáo viên':'Đăng nhập giáo viên';}
 async function detectTeacher(){teacher=false;const auth=must(await db.auth.getSession()).session;if(auth){const a=must(await db.from('ev_admins').select('user_id').eq('user_id',auth.user.id).maybeSingle());teacher=!!a;}updateTeacherNav();}
 function loginStudent(){
  flushWrite();
@@ -232,30 +232,39 @@ function teacherLogin(){
  if(teacher){if(confirm('Đăng xuất tài khoản giáo viên?'))run(async()=>{must(await db.auth.signOut());teacher=false;updateTeacherNav();await studentDashboard();});return;}
  show(header('Giáo viên','Sử dụng tài khoản giáo viên Bandwing hiện tại.',button('back-student','← Quay lại'))+'<div class="w-panel w-auth"><form id="teacher-form" class="w-form"><label>Email<input name="email" type="email" required autocomplete="username"></label><label>Mật khẩu<input name="password" type="password" required autocomplete="current-password"></label><button class="primary" type="submit">Đăng nhập</button></form></div>');
  bind('back-student',()=>run(studentDashboard));
- form('teacher-form',async f=>{must(await db.auth.signInWithPassword({email:clean(f.get('email')),password:String(f.get('password'))}));await detectTeacher();if(!teacher){await db.auth.signOut();throw Error('Tài khoản chưa được cấp quyền giáo viên.');}location.href='classes.html';});
+ form('teacher-form',async f=>{must(await db.auth.signInWithPassword({email:clean(f.get('email')),password:String(f.get('password'))}));await detectTeacher();if(!teacher){await db.auth.signOut();throw Error('Tài khoản chưa được cấp quyền giáo viên.');}location.replace('classes.html');});
 }
 async function allRows(build){let out=[];for(let i=0;;i+=200){const page=must(await build().range(i,i+199));out.push(...page);if(page.length<200)return out;}}
 async function teacherDashboard(){
  if(!teacher){teacherLogin();return;}
- let result=await db.from('bw_writing_assignments').select('id,title,task,published,created_at,deadline_at').order('created_at',{ascending:false});
+ if(!teacherClass)return BWTeacher.goHome();
+ const links=must(await db.from('bw_class_writing').select('assignment_id').eq('class_id',teacherClass));
+ const ids=links.map(x=>x.assignment_id);
+ const items=fields=>ids.length?db.from('bw_writing_assignments').select(fields).in('id',ids).order('created_at',{ascending:false}):Promise.resolve({data:[]});
+ const fields='id,title,task,published,created_at';
+ let result=await items(fields+',deadline_at');
  const deadlineReady=!result.error;
- if(result.error&&['42703','PGRST204'].includes(result.error.code)&&/deadline_at/i.test(errorText(result.error)))result=await db.from('bw_writing_assignments').select('id,title,task,published,created_at').order('created_at',{ascending:false});
+ if(result.error&&['42703','PGRST204'].includes(result.error.code)&&/deadline_at/i.test(errorText(result.error)))result=await items(fields);
  const list=must(result);
- show(header('Chấm Writing','Giao đề, theo dõi bài nộp và chấm bài.',button('new-assignment','+ Tạo đề Writing',true)+button('assign-classes','Giao bài theo lớp')+button('refresh-teacher','Làm mới'))+
- '<div class="w-list">'+(list.map(a=>'<div class="w-item"><div><h3>'+esc(a.title)+'</h3><p>'+taskLabel(a)+' · '+esc(date(a.created_at))+'</p>'+deadlineNote(a)+'<span class="w-tag '+(a.published?'done':'')+'">'+(a.published?'Đang mở':'Bản nháp / đã ẩn')+'</span></div><div class="w-actions"><button type="button" data-deadline="'+a.id+'">Sửa hạn nộp</button><button type="button" data-toggle="'+a.id+'">'+(a.published?'Ẩn đề':'Mở đề')+'</button><button type="button" class="primary" data-assignment="'+a.id+'">Xem bài nộp</button></div></div>').join('')||'<div class="w-panel w-muted">Chưa có đề Writing. Bấm Tạo đề Writing để bắt đầu.</div>')+'</div>');
+ sharedWriting=await BWTeacher.shared(db,'writing',ids,teacherClass);
+ show(header('Writing',teacherClassName,button('new-assignment','+ Tạo đề Writing',true)+button('assign-classes','Giao đề có sẵn')+button('refresh-teacher','Làm mới'))+
+ '<div class="w-list">'+(list.map(a=>'<div class="w-item"><div><h3>'+esc(a.title)+'</h3><p>'+taskLabel(a)+' · '+esc(date(a.created_at))+'</p>'+deadlineNote(a)+(sharedWriting.has(a.id)?'<p class="t-shared">Đề dùng chung · Hạn nộp và trạng thái mở áp dụng cho mọi lớp được giao.</p>':'')+'<span class="w-tag '+(a.published?'done':'')+'">'+(a.published?'Đang mở':'Bản nháp / đã ẩn')+'</span></div><div class="w-actions"><button type="button" data-deadline="'+a.id+'">Sửa hạn nộp</button><button type="button" data-toggle="'+a.id+'">'+(a.published?'Ẩn đề':'Mở đề')+'</button><button type="button" class="primary" data-assignment="'+a.id+'">Xem bài nộp</button></div></div>').join('')||'<div class="w-panel w-muted">Chưa có đề Writing. Bấm Tạo đề Writing để bắt đầu.</div>')+'</div>');
  if(!deadlineReady)note('Chạy writing-deadline.sql để kích hoạt hạn nộp. Các chức năng cũ vẫn sử dụng được.');
  app.querySelectorAll('[data-deadline]').forEach(b=>b.onclick=()=>editDeadline(list.find(a=>a.id===b.dataset.deadline),teacherDashboard));
- bind('assign-classes',()=>{location.href='classes.html';});
+ bind('assign-classes',()=>location.href=BWTeacher.links(teacherClass).writingLibrary);
  bind('refresh-teacher',()=>run(teacherDashboard));bind('new-assignment',()=>{if(teacherClass)createAssignment();else location.href='classes.html';});
  app.querySelectorAll('[data-assignment]').forEach(b=>b.onclick=()=>run(()=>teacherAssignment(b.dataset.assignment)));
- app.querySelectorAll('[data-toggle]').forEach(b=>b.onclick=()=>run(async()=>{const a=list.find(x=>x.id===b.dataset.toggle);must(await db.from('bw_writing_assignments').update({published:!a.published}).eq('id',a.id));await teacherDashboard();}));
+ app.querySelectorAll('[data-toggle]').forEach(b=>b.onclick=()=>run(async()=>{const a=list.find(x=>x.id===b.dataset.toggle);if(!confirmShared(a))return;must(await db.from('bw_writing_assignments').update({published:!a.published}).eq('id',a.id));await teacherDashboard();}));
+}
+function confirmShared(a){
+ return !sharedWriting.has(a.id)||confirm('Đề dùng chung. Áp dụng thay đổi cho tất cả lớp được giao đề này?');
 }
 function editDeadline(a,back){
  if(!teacher||!a)return;
  show(header('Sửa hạn nộp',a.title,button('cancel-deadline','← Quay lại'))+'<div class="w-panel"><form id="deadline-form" class="w-form"><label>Hạn nộp (giờ Việt Nam)<input type="datetime-local" name="deadline" value="'+esc(deadlineInput(a.deadline_at))+'"></label><p class="w-note">Để trống để bỏ hạn. Hạn dùng chung cho các lớp được giao cùng đề. Đổi hạn cập nhật trạng thái đúng/trễ theo hạn mới. Học sinh vẫn được nộp trễ; hạn này chỉ áp dụng cho lần nộp đầu.</p><div class="w-actions"><button type="submit" class="primary">Lưu hạn nộp</button>'+button('clear-deadline','Bỏ hạn nộp')+'</div></form></div>');
  bind('cancel-deadline',()=>run(back));
  bind('clear-deadline',()=>{$('deadline-form').elements.deadline.value='';});
- form('deadline-form',async f=>{if(!teacher)throw Error('Cần đăng nhập giáo viên.');const deadline_at=parseDeadline(f.get('deadline'));try{must(await db.from('bw_writing_assignments').update({deadline_at}).eq('id',a.id).select('id').single());}catch(e){deadlineError(e);}await back();note('Đã cập nhật hạn nộp.');});
+ form('deadline-form',async f=>{if(!teacher)throw Error('Cần đăng nhập giáo viên.');const deadline_at=parseDeadline(f.get('deadline'));if(!confirmShared(a))return;try{must(await db.from('bw_writing_assignments').update({deadline_at}).eq('id',a.id).select('id').single());}catch(e){deadlineError(e);}await back();note('Đã cập nhật hạn nộp.');});
 }
 async function imageToJpeg(file){
  if(!file||!file.size)return '';
@@ -271,7 +280,7 @@ function createAssignment(){
  let imageData='',imageGeneration=0,imagePending=false;
  show(header('Tạo đề Writing',teacherClassName||'Hỗ trợ cả Task 1 và Task 2, có thể kèm ảnh biểu đồ hoặc bản đồ.',button('back-teacher','← Danh sách đề'))+
  '<div class="w-panel"><form id="assignment-form" class="w-form"><label>Tên bài<input name="title" required maxlength="160" placeholder="Ví dụ: Writing Task 1 – Museum visitors"></label><label>Loại bài<select name="task"><option value="1">Task 1</option><option value="2">Task 2</option></select></label><label>Hạn nộp (giờ Việt Nam, tùy chọn)<input type="datetime-local" name="deadline"></label><p class="w-note">Để trống nếu không cần deadline. Quá hạn vẫn nhận bài và đánh dấu nộp trễ.</p><label>Nội dung đề<textarea name="prompt" required maxlength="15000" placeholder="Nhập câu hỏi IELTS Writing…"></textarea></label><div class="w-image-field"><strong>Ảnh đề / biểu đồ (tùy chọn)</strong><div id="image-paste-zone" class="w-image-paste" tabindex="0" role="group" aria-label="Dán ảnh đề bài"><strong>Bấm vào đây rồi dán ảnh</strong><span>Command + V (Mac) / Ctrl + V (Windows)</span><small>Hoặc kéo thả ảnh vào khung này</small><img id="image-preview" alt="Ảnh đề xem trước" hidden></div><div class="w-actions"><label class="w-file-label">Chọn file nếu cần<input type="file" id="assignment-image-file" accept="image/png,image/jpeg,image/webp"></label><button type="button" id="remove-assignment-image" hidden>Xóa ảnh</button></div><p class="w-note" id="image-status" role="status">Có thể copy ảnh từ PDF, Word, Google Docs hoặc ảnh chụp màn hình.</p></div><label class="w-inline" style="display:flex"><input type="checkbox" name="published" checked> Mở đề cho học sinh ngay</label><p class="w-note">Đề được lưu cố định để học sinh làm và viết lại cùng một đề. Có thể ẩn đề để ngừng nhận bài mới; học sinh đã nộp vẫn xem lại được.</p><button class="primary" type="submit">Lưu đề</button></form></div>');
- bind('back-teacher',()=>{location.href='classes.html?class='+encodeURIComponent(teacherClass);});
+ bind('back-teacher',()=>{location.href=BWTeacher.links(teacherClass).writing;});
  const zone=$('image-paste-zone'),preview=$('image-preview'),status=$('image-status'),fileInput=$('assignment-image-file'),removeImage=$('remove-assignment-image'),submit=$('assignment-form').querySelector('button[type=submit]');
  async function useImage(file){
   if(!file)return;
@@ -297,38 +306,38 @@ function createAssignment(){
  zone.addEventListener('drop',e=>{e.preventDefault();zone.classList.remove('dragging');const file=Array.from(e.dataTransfer?.files||[]).find(x=>x.type.startsWith('image/'));if(file)void useImage(file);else status.textContent='Hãy kéo thả một file ảnh JPG, PNG hoặc WebP.';});
  fileInput.addEventListener('change',()=>{const file=fileInput.files?.[0];if(file)void useImage(file);fileInput.value='';});
  removeImage.onclick=()=>{imageGeneration++;imagePending=false;submit.disabled=false;imageData='';preview.removeAttribute('src');preview.hidden=true;removeImage.hidden=true;zone.classList.remove('has-image');status.textContent='Đã bỏ ảnh. Có thể dán ảnh mới.';};
- form('assignment-form',async f=>{const title=clean(f.get('title')),prompt=String(f.get('prompt')).trim();if(!title||!prompt)throw Error('Nhập tên và nội dung đề.');if(imagePending)throw Error('Ảnh đang được xử lý.');const image_data=imageData,deadline_at=parseDeadline(f.get('deadline'));try{await rpc('bw_create_class_writing',{p_class:teacherClass,p_title:title,p_task:Number(f.get('task')),p_prompt:prompt,p_image:image_data,p_published:f.get('published')==='on',p_deadline:deadline_at});}catch(e){deadlineError(e);}location.href='classes.html?class='+encodeURIComponent(teacherClass);});
+ form('assignment-form',async f=>{const title=clean(f.get('title')),prompt=String(f.get('prompt')).trim();if(!title||!prompt)throw Error('Nhập tên và nội dung đề.');if(imagePending)throw Error('Ảnh đang được xử lý.');const image_data=imageData,deadline_at=parseDeadline(f.get('deadline'));try{await rpc('bw_create_class_writing',{p_class:teacherClass,p_title:title,p_task:Number(f.get('task')),p_prompt:prompt,p_image:image_data,p_published:f.get('published')==='on',p_deadline:deadline_at});}catch(e){deadlineError(e);}location.href=BWTeacher.links(teacherClass).writing;});
 }
 async function teacherAssignment(id){
  if(!teacher)throw Error('Cần đăng nhập giáo viên.');
- const [assignmentRes,classesRes,assignedRes,rows]=await Promise.all([
+ if(!teacherClass)throw Error('Cần chọn lớp.');
+ const linked=must(await db.from('bw_class_writing').select('class_id').eq('class_id',teacherClass).eq('assignment_id',id).maybeSingle());
+ if(!linked)throw Error('Đề này chưa được giao cho lớp đang chọn.');
+ const [assignmentRes,rosterRes,rows]=await Promise.all([
   db.from('bw_writing_assignments').select('*').eq('id',id).single(),
-  db.from('bw_classes').select('id,name').order('name'),
-  db.from('bw_class_writing').select('class_id').eq('assignment_id',id),
-  allRows(()=>{let q=db.from('bw_writing_submissions').select('id,student_id,student_name,version,submitted_at,returned_at,overall,rewrite_required,class_id,roster_id').eq('assignment_id',id);if(writingClass==='legacy')q=q.is('class_id',null);else if(writingClass)q=q.eq('class_id',writingClass);return q.order('submitted_at',{ascending:false}).order('id');})
+  db.from('bw_class_roster').select('id,name').eq('class_id',teacherClass).eq('active',true).order('name'),
+  allRows(()=>db.from('bw_writing_submissions').select('id,student_id,student_name,version,submitted_at,returned_at,overall,rewrite_required,class_id,roster_id').eq('assignment_id',id).eq('class_id',teacherClass).order('submitted_at',{ascending:false}).order('id'))
  ]);
- const a=must(assignmentRes),classes=must(classesRes),assigned=must(assignedRes);
- const roster=writingClass&&writingClass!=='legacy'&&assigned.some(x=>x.class_id===writingClass)?must(await db.from('bw_class_roster').select('id,name').eq('class_id',writingClass).eq('active',true).order('name')):[];
+ const a=must(assignmentRes),roster=must(rosterRes);
  const submitted=new Set(rows.map(x=>x.roster_id));const missing=roster.filter(r=>!submitted.has(r.id));
  const groups=new Map();for(const r of rows){if(!groups.has(r.student_id))groups.set(r.student_id,[]);groups.get(r.student_id).push(r);}
  const students=[...groups.values()].map(v=>v.sort((a,b)=>b.version-a.version)).sort((a,b)=>a[0].student_name.localeCompare(b[0].student_name,'vi'));
  activeAssignment=id;
  const count=students.length,waiting=students.filter(v=>!v[0].returned_at).length,done=students.filter(v=>v[0].returned_at&&!v[0].rewrite_required).length;
- show(header(a.title,taskLabel(a)+' · Danh sách học sinh đã nộp',button('back-teacher','← Danh sách đề')+button('edit-assignment-deadline','Sửa hạn nộp')+button('refresh-assignment','Làm mới'))+
- '<div class="w-panel" style="margin-bottom:14px">'+deadlineNote(a)+'<label>Lọc lớp <select id="writing-class-filter"><option value="">Tất cả lớp</option><option value="legacy" '+(writingClass==='legacy'?'selected':'')+'>Dữ liệu cũ chưa phân lớp</option>'+classes.map(c=>'<option value="'+c.id+'" '+(writingClass===c.id?'selected':'')+'>'+esc(c.name)+'</option>').join('')+'</select></label></div>'+
+ show(header(a.title,teacherClassName+' · '+taskLabel(a),button('back-teacher','← Danh sách đề')+button('edit-assignment-deadline','Sửa hạn nộp')+button('refresh-assignment','Làm mới'))+
+ '<div class="w-panel" style="margin-bottom:14px">'+deadlineNote(a)+'</div>'+
  '<div class="w-counts"><div><strong>'+count+'</strong><small>Đã nộp</small></div><div><strong>'+waiting+'</strong><small>Chờ chấm</small></div><div><strong>'+done+'</strong><small>Hoàn thành</small></div></div>'+
  '<details class="w-panel" style="margin-bottom:18px"><summary style="cursor:pointer;font-weight:700">Xem đề bài</summary>'+promptHTML(a)+'</details>'+
  '<div class="tablewrap"><table><thead><tr><th>Học sinh</th><th>Lớp</th><th>Lần nộp</th><th>Giờ nộp</th><th>Overall</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>'+
- students.map(v=>{const x=v[0];return '<tr><td>'+esc(x.student_name)+' <small>('+esc(x.student_id.slice(0,6))+')</small></td><td>'+esc(classes.find(c=>c.id===x.class_id)?.name||'Dữ liệu cũ')+'</td><td>'+x.version+'</td><td>'+esc(date(x.submitted_at))+'</td><td>'+band(x.overall)+'</td><td>'+tag(x)+' '+deadlineStatus(a,v)+'</td><td><button type="button" data-grade="'+x.id+'">'+(x.returned_at?'Xem nhận xét':'Chấm bài')+'</button>'+(v.length>1?' <button type="button" data-history="'+x.student_id+'">Lịch sử</button>':'')+'</td></tr>';}).join('')+
- missing.map(r=>'<tr><td>'+esc(r.name)+'</td><td>'+esc(classes.find(c=>c.id===writingClass)?.name||'')+'</td><td>—</td><td>—</td><td>—</td><td><span class="w-tag">Chưa nộp</span>'+deadlineStatus(a)+'</td><td>—</td></tr>').join('')+
- (count||missing.length?'':'<tr><td colspan="7">Chưa có học sinh nộp bài.</td></tr>')+'</tbody></table></div><p class="w-note">Đã nộp tính theo hồ sơ học sinh, không theo số lần nộp. Chọn lớp đã được giao đề để xem cả học sinh chưa nộp. Chưa nộp (danh sách đang chọn): '+missing.length+'. Cần viết lại: '+(count-waiting-done)+'.</p><div id="history-list" class="w-section"></div>');
- $('writing-class-filter').onchange=()=>{writingClass=$('writing-class-filter').value;run(()=>teacherAssignment(id));};
+ students.map(v=>{const x=v[0];return '<tr><td>'+esc(x.student_name)+' <small>('+esc(x.student_id.slice(0,6))+')</small></td><td>'+esc(teacherClassName)+'</td><td>'+x.version+'</td><td>'+esc(date(x.submitted_at))+'</td><td>'+band(x.overall)+'</td><td>'+tag(x)+' '+deadlineStatus(a,v)+'</td><td><button type="button" data-grade="'+x.id+'">'+(x.returned_at?'Xem nhận xét':'Chấm bài')+'</button>'+(v.length>1?' <button type="button" data-history="'+x.student_id+'">Lịch sử</button>':'')+'</td></tr>';}).join('')+
+ missing.map(r=>'<tr><td>'+esc(r.name)+'</td><td>'+esc(teacherClassName)+'</td><td>—</td><td>—</td><td>—</td><td><span class="w-tag">Chưa nộp</span>'+deadlineStatus(a)+'</td><td>—</td></tr>').join('')+
+ (count||missing.length?'':'<tr><td colspan="7">Chưa có học sinh nộp bài.</td></tr>')+'</tbody></table></div><p class="w-note">Đã nộp tính theo hồ sơ học sinh, không theo số lần nộp. Chưa nộp: '+missing.length+'. Cần viết lại: '+(count-waiting-done)+'.</p><div id="history-list" class="w-section"></div>');
  bind('back-teacher',()=>run(teacherDashboard));bind('refresh-assignment',()=>run(()=>teacherAssignment(id)));bind('edit-assignment-deadline',()=>editDeadline(a,()=>teacherAssignment(id)));
  const gradeButtons=[...app.querySelectorAll('[data-grade]')];
  rpc('bw_review_read',{p_assignment:id}).then(ids=>{
   const ready=new Set(ids);
   for(const b of gradeButtons)if(ready.has(b.dataset.grade))b.textContent='Duyệt nháp AI';
- }).catch(()=>{if($('writing-class-filter')&&activeAssignment===id)note('Không tải được trạng thái nháp AI. Vẫn có thể chấm tay.',true);});
+ }).catch(()=>{if($('history-list')&&activeAssignment===id)note('Không tải được trạng thái nháp AI. Vẫn có thể chấm tay.',true);});
  app.querySelectorAll('[data-grade]').forEach(b=>b.onclick=()=>run(()=>teacherGrade(b.dataset.grade,a)));
  app.querySelectorAll('[data-history]').forEach(b=>b.onclick=()=>{const v=groups.get(b.dataset.history);$('history-list').innerHTML='<div class="w-panel"><h2>'+esc(v[0].student_name)+' · Lịch sử nộp</h2><div class="w-history">'+v.map(x=>'<button type="button" data-history-grade="'+x.id+'">Lần '+x.version+' · '+esc(date(x.submitted_at))+' · '+band(x.overall)+'</button>').join('')+'</div></div>';app.querySelectorAll('[data-history-grade]').forEach(c=>c.onclick=()=>run(()=>teacherGrade(c.dataset.historyGrade,a)));});
 }
@@ -338,7 +347,7 @@ function scoreSelect(k,label,v){
 }
 async function teacherGrade(id,a){
  if(!teacher)throw Error('Cần đăng nhập giáo viên.');
- const s=must(await db.from('bw_writing_submissions').select('*').eq('id',id).single());
+ const s=must(await db.from('bw_writing_submissions').select('*').eq('class_id',teacherClass).eq('assignment_id',a.id).eq('id',id).single());
  if(s.returned_at){show(header(s.student_name,'Lần '+s.version+' · '+a.title,button('back-assignment','← Danh sách bài nộp'))+'<div class="w-layout"><section class="w-panel"><h2>Đề bài</h2>'+promptHTML(a)+'</section><section class="w-panel"><h2>Bài đã trả</h2>'+feedbackHTML(s,a)+'</section></div>');bind('back-assignment',()=>run(()=>teacherAssignment(a.id)));return;}
  const cache=get(gradeKey(id))||{},draft={aiVersion:cache.aiVersion||null,annotations:Array.isArray(cache.annotations)?cache.annotations:[],feedback:cache.feedback||'',ta:cache.ta??'',cc:cache.cc??'',lr:cache.lr??'',gra:cache.gra??'',rewrite:cache.rewrite??(s.version===1)};
  let selection=null,markType='replace';
@@ -704,7 +713,15 @@ $('go-writing').onclick=()=>run(studentDashboard);
 $('go-teacher').onclick=()=>run(teacherDashboard);
 $('teacher-login').onclick=teacherLogin;
 (async()=>{
- try{if(!window.supabase||!cfg.url||!cfg.key)throw Error('Chưa cấu hình Supabase.');db=window.supabase.createClient(cfg.url,cfg.key,{auth:{storageKey:'vocab-class-auth-v1',persistSession:true,autoRefreshToken:true}});await detectTeacher();if(classParams.get('mode')==='teacher'&&teacher){if(teacherClass&&classParams.get('create')==='1'){const c=must(await db.from('bw_classes').select('id,name,active').eq('id',teacherClass).single());if(!c.active)throw Error('Lớp chưa hoạt động.');teacherClassName=c.name;createAssignment();}else await teacherDashboard();}else await studentDashboard();}
+ try{if(!window.supabase||!cfg.url||!cfg.key)throw Error('Chưa cấu hình Supabase.');db=window.supabase.createClient(cfg.url,cfg.key,{auth:{storageKey:'vocab-class-auth-v1',persistSession:true,autoRefreshToken:true}});await detectTeacher();
+ if(teacher){
+   const c=await BWTeacher.selected(db,teacherClass);
+   if(!c)return;
+   teacherClassName=c.name;
+   BWTeacher.mount(db,c,'writing');
+   if(classParams.get('create')==='1')createAssignment();else await teacherDashboard();
+ }else if(teacherClass||classParams.get('mode')==='teacher'){location.replace('./?login=teacher');}
+ else await studentDashboard();}
  catch(e){show(header('Writing','Chưa thể mở phân hệ Writing.')+'<div class="w-panel"><p>'+esc(errorText(e))+'</p><p class="w-note">Nếu mới triển khai, giáo viên cần chạy writing-setup.sql trong Supabase. Nếu cần đăng nhập lại, chọn lớp và nhập đúng họ tên.</p>'+button('reset-writing','Về màn hình đăng nhập')+'</div>');bind('reset-writing',()=>{identity=null;remove(identityKey);loginStudent();});}
 })();
 })();
