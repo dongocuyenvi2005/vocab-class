@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 620" fill="#101e3a" stroke="#0b1936" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+  <style>
+    .gear { display:none }
+    .gear:target { display:inline }
+    .gear:target ~ .ski { display:none }
+  </style>
+  <defs>
+    <g id="wing">
+      <path fill="#182f54" d="M123 271 Q88 227 41 221 C3 221 28 300 58 340L122 305Z"/>
+      <path fill="#f23220" d="M129 268L47 318Q70 366 117 398L176 367Z"/>
+      <path fill="#fff1cf" d="M39 314Q30 296 46 292Q44 278 60 277Q62 260 78 263Q81 250 98 253Q106 240 119 250Q133 263 119 275Q124 289 109 291Q109 305 92 307Q89 320 73 319Q56 339 39 314Z"/>
+    </g>
+    <g id="coat">
+      <path fill="#fa321d" d="M155 313Q67 374 79 486L200 537L232 359Z"/>
+      <path fill="#ee321e" d="M102 423q2-6 9-4l47 13q7 2 5 9l-3 10q-2 6-8 4l-47-13q-7-2-5-9Z"/>
+      <path fill="#fff1cf" d="M104 480Q113 466 129 479Q139 470 153 483Q167 477 178 490Q188 486 193 489Q184 470 197 461Q190 444 204 434Q198 419 212 411Q205 392 220 386L180 351L266 361L265 400Q249 417 245 433Q251 447 239 457Q245 470 233 483Q239 496 226 507Q231 525 214 529Q200 553 181 541Q167 548 153 535Q135 541 122 526Q104 531 93 515Q69 519 64 501Q51 493 56 479Q60 461 79 470Q91 463 104 480Z"/>
+    </g>
+    <g id="phone">
+      <rect x="91" y="179" width="60" height="122" rx="28" fill="#ffbd16"/>
+      <rect x="111" y="172" width="40" height="136" rx="18" fill="#2dc1bd"/>
+      <path d="M103 218v45" stroke-width="7"/>
+    </g>
+    <g id="lens">
+      <rect x="154" y="180" width="107" height="66" fill="#1eb9b7" rx="33"/>
+      <path d="M174 222l20-23 15 14 19-24 21 32" stroke="white" stroke-width="6" fill="none" stroke-linejoin="miter"/>
+    </g>
+  </defs>
+  <use href="#wing"/><use href="#wing" transform="translate(540) scale(-1 1)"/>
+  <ellipse cx="270" cy="414" rx="175" ry="176"/>
+  <ellipse cx="270" cy="438" rx="133" ry="132" fill="white" stroke="none"/>
+  <g fill="#ffc11b" stroke="none">
+    <ellipse cx="173" cy="577" rx="61" ry="28" transform="rotate(-6 173 577)"/>
+    <ellipse cx="367" cy="577" rx="61" ry="28" transform="rotate(6 367 577)"/>
+  </g>
+  <use href="#coat"/><use href="#coat" transform="translate(540) scale(-1 1)"/>
+  <ellipse cx="270" cy="225" rx="155" ry="146" fill="#172d50"/>
+  <path fill="white" stroke="none" d="M270 222C234 150 146 189 149 268Q152 340 270 344Q388 340 391 268C394 189 306 150 270 222"/>
+  <g stroke="none" fill="#ffd4ae"><circle cx="181" cy="278" r="13"/><circle cx="359" cy="278" r="13"/></g>
+  <path d="M196 240q21-32 41 0m66 0q21-32 41 0" stroke="#142948" stroke-width="11" fill="none"/>
+  
+  <path fill="#f6321c" d="M112 163C129 -38 411 -38 428 163Q270 75 112 163"/>
+  <circle cx="270" cy="47" r="25" fill="#ffc21e"/>
+  <path fill="#fff1cf" d="M120 203Q95 201 103 180Q90 163 104 148Q100 128 118 124Q119 106 138 106Q150 89 166 97Q177 78 198 86Q213 71 231 82Q249 67 268 81Q288 67 305 81Q324 70 340 85Q360 77 373 97Q391 89 402 106Q421 105 422 124Q441 128 436 148Q450 163 437 180Q444 201 420 203L408 176Q395 174 393 159Q378 162 370 148Q355 151 344 139Q329 143 317 132Q302 141 291 129Q277 138 266 128Q250 138 237 130Q221 142 209 133Q189 145 179 139Q165 155 151 149Q148 166 132 164Z"/>
+  <path d="M169 334L111 498L180 515L222 363Z" fill="#cf201b"/>
+  <path d="M139 294Q270 351 401 294Q436 319 411 346Q270 410 129 346Q104 319 139 294Z" fill="#c71919"/>
+  <!-- Each route selects its own accessory using a URL fragment. -->
+  <g class="gear" id="writing" transform="rotate(31 407 411)">
+    <path fill="#fff2cc" d="M382 277h50v231l-25 59-25-59Z"/>
+    <path fill="#ffbf14" d="M382 322h50v188l-13-7-12 7-11-7-14 7Z"/>
+    <path d="M407 323v181M398 547h18l-9 20Z"/>
+    <rect x="382" y="269" rx="10" width="50" height="43" fill="#ff7c9e"/>
+    <path fill="#31bdb9" d="M381 300h52v25h-52Z"/>
+    <ellipse cx="424" cy="424" rx="39" ry="24" fill="#183355" transform="rotate(-19 424 424)"/>
+  </g>
+  <g class="gear" id="listening">
+    <path d="M113 218C76 -48 464 -48 427 218" fill="none" stroke-width="26"/>
+    <path d="M113 218C76 -48 464 -48 427 218" fill="none" stroke="#ffc51b" stroke-width="15"/>
+    <use href="#phone"/><use href="#phone" transform="translate(540) scale(-1 1)"/>
+    <path d="M425 302C512 423 359 544 310 456" fill="none" stroke-width="7"/>
+    <path d="M464 167v-57l38-11v54" fill="none" stroke-width="10"/>
+    <ellipse cx="452" cy="168" rx="14" ry="10" fill="#ffcc28"/><ellipse cx="490" cy="154" rx="14" ry="10" fill="#ffcc28"/>
+  </g>
+  <g class="gear" id="classes">
+    <path d="M141 140v115" fill="none" stroke="#ffbf1e" stroke-width="8"/>
+    <path d="M141 233l-12 38h24Z" fill="#ffc820"/>
+    <path d="M112 100v72Q270 74 428 172v-72Z"/>
+    <path fill="#ffc820" d="M54 80L270 4l216 76-216 66Z"/>
+    <path fill="#fff0d5" d="M114 387Q192 358 270 408Q348 358 426 387v134Q348 499 270 537Q192 499 114 521Z"/>
+    <path d="M270 408v129M144 413q45-14 94 10m-94 21q45-14 94 10m-94 21q45-14 94 10m65-59q44-27 94-15m-94 46q44-27 94-15m-94 46q44-27 94-15" fill="none"/>
+  </g>
+  <g class="gear" id="manage">
+    <rect x="177" y="359" width="192" height="148" rx="10" fill="#ff7fa5" transform="rotate(-18 270 433)"/>
+    <rect x="177" y="359" width="192" height="148" rx="10" fill="#ffc920" transform="rotate(-3 270 433)"/>
+    <g transform="rotate(12 270 433)">
+      <rect x="180" y="360" width="192" height="148" rx="10" fill="#fff6e0"/>
+      <path fill="#21bfbb" d="M221 458l31-61h17l31 61h-19l-5-11h-31l-5 11Zm31-25h17l-8-19Z"/>
+      <path d="M313 418h34m-34 20h34m-126 40h124" fill="none" stroke-width="6"/>
+    </g>
+  </g>
+  <g class="gear" id="results" fill="#ffc623">
+    <path d="M224 387h-57q0 73 75 70m74-70h57q0 73-75 70" fill="none" stroke-width="24"/>
+    <path d="M224 387h-57q0 73 75 70m74-70h57q0 73-75 70" fill="none" stroke="#ffc623" stroke-width="14"/>
+    <path d="M202 363h136q-4 104-56 108v26h31v21h-86v-21h31v-26q-52-4-56-108Z"/>
+    <rect x="193" y="347" width="154" height="21" rx="8"/>
+    <path fill="#fff3cc" d="M270 378l10 20 23 4-17 17 4 22-20-11-20 11 4-22-17-17 23-4Z"/>
+  </g>
+  <g class="ski">
+    <rect x="137" y="163" width="266" height="97" rx="49" fill="#ffc514"/>
+    <use href="#lens"/><use href="#lens" transform="translate(117)"/>
+  </g>
+  <path fill="#ffbf0d" stroke="#102247" stroke-width="2.5" d="M244 256Q270 232 296 256Q300 261 294 266L277 284Q270 290 263 284L246 266Q240 260 244 256"/>
+</svg>
