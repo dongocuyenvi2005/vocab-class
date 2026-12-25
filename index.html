@@ -209,11 +209,13 @@ button.primary,.nav button.active,.w-nav-link.active{font-weight:700}
 </style>
 
 
-<link rel="stylesheet" href="retro.css?v=4">
-<link rel="stylesheet" href="teacher.css?v=1">
+<link rel="stylesheet" href="retro.css?v=5">
+<link rel="stylesheet" href="teacher.css?v=3">
 </head>
 <body data-page="study">
-<aside class="sidebar">
+<button type="button" id="menu-toggle" aria-label="Mở menu" title="Mở menu" aria-haspopup="dialog" aria-controls="site-menu" aria-expanded="false"></button>
+<dialog class="sidebar" id="site-menu" aria-label="Menu Bandwing">
+<button type="button" class="menu-close" aria-label="Đóng menu" title="Đóng menu"></button>
 <a href="./" class="brand bandwing-brand" aria-label="Về trang chủ Bandwing IELTS" title="Về trang chủ"><img class="bandwing-logo" src="bandwing-logo.webp" width="832" height="344" alt="Bandwing IELTS"><span class="bandwing-slogan">Give your band wings.</span></a>
 <div class="sidebottom"><button id="teacher-btn"><svg class="icon" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg><span id="teacher-label">Đăng nhập giáo viên</span></button></div>
 <nav class="nav" aria-label="Điều hướng">
@@ -224,7 +226,8 @@ button.primary,.nav button.active,.w-nav-link.active{font-weight:700}
 <button id="nav-results" data-nav="results" hidden><svg class="icon" viewBox="0 0 24 24"><path d="M4 20V4m0 16h16M9 16v-5m5 5V7m5 9v-7"/></svg> Kết quả</button>
 </nav>
 
-</aside>
+</dialog>
+<script src="sidebar.js?v=1"></script>
 <main><div class="retro-art" aria-hidden="true"></div>
 <div id="notice" class="error" role="alert" aria-live="polite"></div>
 <section id="app" aria-live="off"></section>

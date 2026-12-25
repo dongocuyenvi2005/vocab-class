@@ -5,7 +5,7 @@
  --ink:#0c1936;--navy:#0d1b38;--muted:#435368;--cream:#fff2d6;--yellow:#ffc420;--red:#f33722;
  --line:#192840;--soft:#fff6e0;--accent:#124774;--accent-soft:#fff0bc;--gold:var(--yellow);
  --bandwing-hand:Lexend,Arial,sans-serif;--display:Bungee,"Arial Black",sans-serif;
- --rail:clamp(210px,16.35vw,300px);--edge:clamp(22px,3.22vw,76px);
+ --edge:clamp(22px,3.22vw,76px);
  --weight:clamp(2px,.29vw,5px);--outline:var(--weight) solid var(--ink);
  --offset:clamp(6px,.88vw,16px);--shade:var(--offset) var(--offset) 0 var(--ink);
  --paper:3px solid var(--ink);--penguin:url(bandwing-winter.webp);
@@ -16,7 +16,7 @@ body[data-page=listening]{--penguin:url(retro-penguin.svg#listening)}
 body:has(#nav-manage.active){--penguin:url(retro-penguin.svg#manage)}
 body:has(#nav-results.active,.resultbox,.wr-overview){--penguin:url(retro-penguin.svg#results)}
 main{
- margin-left:var(--rail);padding:clamp(22px,3vw,54px) var(--edge) 64px;max-width:none;
+ margin-left:0;padding:clamp(22px,3vw,54px) var(--edge) 64px max(72px,var(--edge));max-width:none;
  position:relative;isolation:isolate;overflow-x:clip;min-height:100vh;min-height:100svh;
  background:repeating-conic-gradient(from 0deg at 75% 46%,#1797bc 0deg 5.9deg,#0674b4 6deg 11.9deg,#1797bc 12deg);
 }
@@ -42,13 +42,32 @@ main:has(.polar-single) .retro-art::after{
 :where(.w-page,#app) :is(.row,.w-actions,.w-item,.w-head,.head,.w-list,.w-form,.w-layout,.stack,.layout)>*{min-width:0}
 :where(.w-page,#app) :is(h1,h2,h3,p,small,.w-item,.deckbtn,.word){overflow-wrap:anywhere}
 [hidden],.hidden{display:none!important}
-/* Keep teacher access outside the student navigation without changing permissions. */
-.sidebar{
- position:fixed;inset:0 auto 0 0;display:flex;flex-direction:column;flex-wrap:nowrap;align-items:stretch;
- width:var(--rail);padding:clamp(16px,1.7vw,34px) 0 18px;gap:0;background:var(--navy);
- border:0;color:white;overflow-x:hidden;overflow-y:auto;backdrop-filter:none;box-shadow:none;z-index:8
+/* Keep the menu outside the lesson layout, including while it is open. */
+body{--menu-left:12px;--menu-top:clamp(22px,3.9vw,64px)}
+#menu-toggle,.menu-close{
+ left:var(--menu-left);top:var(--menu-top);
+ display:grid;place-items:center;width:44px;height:44px;padding:0;border-radius:8px;
+ background:var(--yellow);color:var(--ink);box-shadow:3px 3px var(--ink)
 }
-.sidebar .brand.bandwing-brand{display:grid;grid-template-columns:minmax(0,1fr);container-type:inline-size;margin:0 4% 10%;padding:3%;background:var(--cream);border:0;border-radius:8px;min-width:0;flex:none;box-shadow:none}
+#menu-toggle{position:fixed;z-index:8}
+#menu-toggle::before{content:"";width:21px;height:3px;border-radius:2px;background:currentColor;box-shadow:0 -7px,0 7px}
+#menu-toggle:hover,.menu-close:hover{background:var(--cream)}
+#menu-toggle:focus-visible{outline-color:white}
+.wb-active #menu-toggle,.sidebar:not([open]){display:none}
+html:has(.sidebar[open]){overflow:hidden}
+.sidebar[open]{
+ position:fixed;inset:0 auto 0 0;display:flex;flex-direction:column;flex-wrap:nowrap;align-items:stretch;
+ margin:0;width:min(300px,100vw - 48px);max-width:none;height:100%;height:100dvh;max-height:none;
+ padding:16px 0 max(18px,env(safe-area-inset-bottom));gap:0;background:var(--navy);
+ border:0;border-radius:0;color:white;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;
+ backdrop-filter:none;box-shadow:4px 0 16px #09193733;animation:menu-in .16s ease-out
+}
+@keyframes menu-in{from{transform:translateX(-100%)}to{transform:translateX(0)}}
+.sidebar::backdrop{background:#09193780;backdrop-filter:none}
+.menu-close{position:absolute;border:0;box-shadow:none}
+.menu-close::before,.menu-close::after{content:"";grid-area:1/1;width:22px;height:3px;border-radius:2px;background:currentColor;transform:rotate(45deg)}
+.menu-close::after{transform:rotate(-45deg)}
+.sidebar .brand.bandwing-brand{display:grid;grid-template-columns:minmax(0,1fr);container-type:inline-size;margin:0 16px 24px 72px;padding:6px;background:var(--cream);border:0;border-radius:8px;min-width:0;flex:none;box-shadow:none}
 /* Size the graduate (left 300px of the 832px artwork) separately from the wordmark. */
 .sidebar .brand.bandwing-brand::before{
  content:"";grid-area:1/1;align-self:center;width:24%;aspect-ratio:300/344;margin-left:4%;
@@ -56,14 +75,14 @@ main:has(.polar-single) .retro-art::after{
 }
 .sidebar .bandwing-logo{grid-area:1/1;display:block;width:100%;height:auto;clip-path:inset(0 0 27% 36%);transform:translate(-4.5%,-5.5%)}
 .sidebar .bandwing-slogan{grid-area:1/1;align-self:end;margin:0 0 6.8% 32.5%;color:var(--ink);font:400 5.25cqi/1.2 var(--bandwing-hand);letter-spacing:normal;white-space:nowrap}
-.sidebar .nav{order:1;width:100%;display:grid;gap:clamp(5px,.75vw,14px);padding:0 10%;overflow:visible}
-.sidebar .sidebottom{order:2;margin:auto 0 0;padding:26px 9% 0;border:0}
+.sidebar .nav{order:1;width:100%;display:grid;gap:6px;padding:0 16px;overflow:visible;flex:none}
+.sidebar .sidebottom{order:2;margin:auto 0 0;padding:26px 16px 0;border:0}
 .sidebar .nav button,.sidebar .sidebottom button{
  background:none;color:white;display:flex;align-items:center;width:100%;border:0;border-radius:0;
- box-shadow:none;padding:.4em .75em;min-height:2.05em;line-height:1.25;font-weight:400;font-size:clamp(15px,1.12vw,20px)
+ box-shadow:none;padding:.4em .75em;min-height:44px;line-height:1.25;font-weight:400;font-size:clamp(16px,1.12vw,20px)
 }
 .sidebar .nav .icon,.sidebar .sidebottom .icon{display:none}
-.sidebar .sidebottom button{font-size:clamp(12px,.9vw,16px);padding:10px 5px;justify-content:center;color:var(--cream);border:1px solid #8390a4;text-align:center}
+.sidebar .sidebottom button{font-size:clamp(14px,.9vw,16px);padding:10px 5px;justify-content:center;color:var(--cream);border:1px solid #8390a4;text-align:center}
 .sidebar :is(.nav,.sidebottom) button:hover:not(:disabled){color:white;background:#284062;border-color:#fff;box-shadow:none;transform:none}
 .sidebar .nav button.active,.sidebar .nav button.active:hover:not(:disabled){background:var(--yellow);color:var(--ink);font-weight:400}
 .sidebar :is(a,button):focus-visible{outline:3px solid white;outline-offset:2px}
@@ -243,10 +262,10 @@ body.wb-active .w-page{max-width:none}
  /* Leave room for the winter mascot's trailing scarf beside the student form. */
  body[data-page=study] main:has(#bw-claim-form,.polar-single) .retro-art{max-width:38.5%}
  main:has(#switch-student,#new-class,#switch,.resultbox){background-attachment:fixed}
- main:has(#switch-student,#new-class,#switch,.resultbox)::before{position:fixed;left:var(--rail)}
+ main:has(#switch-student,#new-class,#switch,.resultbox)::before{position:fixed;left:0}
  main:has(#switch-student,#new-class,#switch,.resultbox) .retro-art{
-  position:fixed;right:calc((100vw - var(--rail)) * .044);
-  width:min(calc((100vw - var(--rail)) * .408),60svh);bottom:min(5.55vw,8svh)
+  position:fixed;right:4.4vw;
+  width:min(40.8vw,60svh);bottom:min(5.55vw,8svh)
  }
  main:has(.wb-mode-wrap,.wr-page) .retro-art{display:none}
  .wb-mode-wrap .wb-mode-intro{background:var(--penguin) top right/contain no-repeat;padding-right:110px;min-height:110px}
@@ -281,14 +300,9 @@ body.wb-active .w-page{max-width:none}
 }
 @media(max-width:780px){
  :root{--edge:16px;--paper:2px solid var(--ink)}
- .sidebar{position:relative;inset:auto;width:100%;height:auto;display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:9px;padding:10px 12px 7px;overflow:visible}
- .sidebar .brand.bandwing-brand{width:clamp(175px,49vw,210px);margin:0 auto 0 0;padding:5px}
- .sidebar .sidebottom{padding:0;margin:0}
- .sidebar .sidebottom button{font-size:12px;max-width:135px;white-space:normal}
- .sidebar .nav{display:flex;order:3;gap:4px;padding:2px 0 4px;flex-wrap:wrap;overflow:visible}
- .sidebar .nav:has(button:nth-child(4):not([hidden])) button:not([hidden]){flex:1 1 30%;justify-content:center;padding-inline:5px;font-size:13px}
- .sidebar .nav button{white-space:nowrap;min-height:36px;width:auto;flex:none;padding:7px 13px;font-size:14px}
- main,main:has(#bw-claim-form,.polar-single,#switch-student,#new-class,#switch,.resultbox){margin:0;min-height:calc(100svh - 120px);padding:21px var(--edge) 50px;background:repeating-conic-gradient(from 0deg at 84% 11%,#1695b9 0deg 6deg,#0879b7 6deg 12deg)}
+ body{--menu-left:var(--edge);--menu-top:14px}
+ #menu-toggle{position:absolute}
+ main,main:has(#bw-claim-form,.polar-single,#switch-student,#new-class,#switch,.resultbox){margin:0;min-height:100svh;padding:72px var(--edge) 50px;background:repeating-conic-gradient(from 0deg at 84% 11%,#1695b9 0deg 6deg,#0879b7 6deg 12deg)}
  main::before{height:min(48vw,265px)}
  .head,.w-head,:is(#app,.w-page):has(#bw-claim-form,.polar-single) .head{min-height:100px;gap:10px;align-content:center;align-items:center;padding-right:108px;margin-bottom:20px}
  .head h1,.w-head h1,:is(#app,.w-page):has(#bw-claim-form,.polar-single) .head h1{font-size:clamp(25px,6.5vw,38px)}
@@ -325,9 +339,15 @@ body.wb-active .w-page{max-width:none}
  .wb-mode-wrap .wb-mode-intro{background:var(--penguin) top right/78px auto no-repeat;padding-right:82px;min-height:95px}
  .wr-report-head{padding:0 70px 12px 0;background-size:65px auto;background-position:top right}
 }
+@media(max-width:780px) and (min-width:320px){
+ main:has(#bw-claim-form){padding-top:21px}
+ body:has(#bw-claim-form){--menu-top:49px}
+ main:has(#bw-claim-form) .head{padding-left:58px;padding-right:clamp(94px,29vw,108px)}
+}
+@media(max-width:345px){
+ :is(#app,.w-page):has(#bw-claim-form) .head h1{font-size:22px}
+}
 @media(max-width:365px){
- .sidebar .brand.bandwing-brand{width:calc(100% - 122px);max-width:170px}
- .sidebar .sidebottom button{max-width:112px}
  .polar-study-form .row button{flex-basis:100%}
  .head,.w-head{padding-right:92px}
  .w-head .w-actions{flex-direction:column;align-items:flex-start}

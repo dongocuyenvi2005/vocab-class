@@ -228,15 +228,18 @@ button.primary,.nav button.active,.w-nav-link.active{font-weight:700}
 @media(max-width:420px){.practice-fields{grid-template-columns:1fr}}
 </style>
 <link rel="stylesheet" href="practice-workbench.css?v=4">
-<link rel="stylesheet" href="retro.css?v=4">
+<link rel="stylesheet" href="retro.css?v=5">
 <link rel="stylesheet" href="listening-vol3.css?v=7-context">
-<link rel="stylesheet" href="teacher.css?v=1">
+<link rel="stylesheet" href="teacher.css?v=3">
 </head>
 <body data-page="listening">
-<aside class="sidebar">
+<button type="button" id="menu-toggle" aria-label="Mở menu" title="Mở menu" aria-haspopup="dialog" aria-controls="site-menu" aria-expanded="false"></button>
+<dialog class="sidebar" id="site-menu" aria-label="Menu Bandwing">
+<button type="button" class="menu-close" aria-label="Đóng menu" title="Đóng menu"></button>
 <a href="./" class="brand bandwing-brand" aria-label="Về trang chủ Bandwing IELTS" title="Về trang chủ"><img class="bandwing-logo" src="bandwing-logo.webp" width="832" height="344" alt="Bandwing IELTS"><span class="bandwing-slogan">Give your band wings.</span></a>
 <nav class="nav" aria-label="Điều hướng"><button type="button" onclick="location.href='./'"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 7 9-4 9 4-9 4-9-4zm0 5 9 4 9-4M3 17l9 4 9-4"/></svg> Học từ</button><button type="button" onclick="location.href='writing.html'"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9M16 3l5 5M4 16l-1 5 5-1L21 7l-5-5Z"/></svg> Writing</button><button type="button" onclick="location.href='practice.html?skill=listening'" id="practice-listening"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14v-3a9 9 0 0 1 18 0v3M3 14h4v6H5a2 2 0 0 1-2-2zm18 0h-4v6h2a2 2 0 0 0 2-2z"/></svg> Listening</button><button type="button" id="practice-classes" hidden onclick="location.href='classes.html'"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20v-2a5 5 0 0 1 5-5h2a5 5 0 0 1 5 5v2M11 7a3 3 0 1 1-6 0 3 3 0 0 1 6 0"/></svg> Lớp học</button></nav>
-</aside>
+</dialog>
+<script src="sidebar.js?v=1"></script>
 <main><div class="retro-art" aria-hidden="true"></div><div class="w-page"><div id="practice-note" class="w-notice" role="status" aria-live="polite"></div><section id="practice-app">Đang kết nối…</section></div></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
