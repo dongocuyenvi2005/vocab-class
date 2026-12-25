@@ -8,12 +8,11 @@
  --rail:clamp(210px,16.35vw,300px);--edge:clamp(22px,3.22vw,76px);
  --weight:clamp(2px,.29vw,5px);--outline:var(--weight) solid var(--ink);
  --offset:clamp(6px,.88vw,16px);--shade:var(--offset) var(--offset) 0 var(--ink);
- --paper:3px solid var(--ink);--penguin:url(retro-penguin.svg);
+ --paper:3px solid var(--ink);--penguin:url(bandwing-winter.webp);
 }
 body{margin:0;background:#0975b5;color:var(--ink);font:400 15px/1.55 var(--bandwing-hand)}
 body[data-page=writing]{--penguin:url(retro-penguin.svg#writing)}
 body[data-page=listening]{--penguin:url(retro-penguin.svg#listening)}
-body[data-page=classes]{--penguin:url(retro-penguin.svg#classes)}
 body:has(#nav-manage.active){--penguin:url(retro-penguin.svg#manage)}
 body:has(#nav-results.active,.resultbox,.wr-overview){--penguin:url(retro-penguin.svg#results)}
 main{
@@ -49,12 +48,8 @@ main:has(.polar-single) .retro-art::after{
  width:var(--rail);padding:clamp(16px,1.7vw,34px) 0 18px;gap:0;background:var(--navy);
  border:0;color:white;overflow-x:hidden;overflow-y:auto;backdrop-filter:none;box-shadow:none;z-index:8
 }
-.sidebar .brand.bandwing-brand{margin:0 5% 11%;padding:5%;gap:5%;background:#1b3653;border:0;border-radius:7px;align-items:center;flex:none;box-shadow:none}
-.sidebar .bandwing-mascot{width:32%;height:auto;flex:0 0 32%;padding:2px;background:white;mix-blend-mode:normal;border-radius:15%}
-.bandwing-copy{flex:1;container-type:inline-size}
-.sidebar .bandwing-name{font:400 19.8cqi/1.18 var(--display);color:var(--yellow);letter-spacing:0;text-shadow:.06em .06em #ee361d;transform:scaleX(.89);transform-origin:left}
-.sidebar .bandwing-ielts{font:400 10cqi/1.25 var(--display);color:#ffe597;letter-spacing:.38em;margin-top:5%}
-.sidebar .bandwing-slogan{color:white;font:400 7.3cqi/1.4 var(--bandwing-hand);margin-top:5%;white-space:nowrap}
+.sidebar .brand.bandwing-brand{display:block;margin:0 4% 10%;padding:3%;background:#1b3653;border:0;border-radius:8px;min-width:0;flex:none;box-shadow:none}
+.sidebar .bandwing-logo{display:block;width:100%;height:auto}
 .sidebar .nav{order:1;width:100%;display:grid;gap:clamp(5px,.75vw,14px);padding:0 10%;overflow:visible}
 .sidebar .sidebottom{order:2;margin:auto 0 0;padding:26px 9% 0;border:0}
 .sidebar .nav button,.sidebar .sidebottom button{
@@ -239,6 +234,8 @@ body.wb-active .w-page{max-width:none}
 .wr-report-head{padding-right:105px;background:var(--penguin) right center/90px auto no-repeat;min-height:115px}
 .wb-active main{min-height:0}
 @media(min-width:781px){
+ /* Leave room for the winter mascot's trailing scarf beside the student form. */
+ body[data-page=study] main:has(#bw-claim-form,.polar-single) .retro-art{max-width:38.5%}
  main:has(#switch-student,#new-class,#switch,.resultbox){background-attachment:fixed}
  main:has(#switch-student,#new-class,#switch,.resultbox)::before{position:fixed;left:var(--rail)}
  main:has(#switch-student,#new-class,#switch,.resultbox) .retro-art{
@@ -279,7 +276,7 @@ body.wb-active .w-page{max-width:none}
 @media(max-width:780px){
  :root{--edge:16px;--paper:2px solid var(--ink)}
  .sidebar{position:relative;inset:auto;width:100%;height:auto;display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:9px;padding:10px 12px 7px;overflow:visible}
- .sidebar .brand.bandwing-brand{width:160px;margin:0 auto 0 0;padding:7px;gap:8px}
+ .sidebar .brand.bandwing-brand{width:clamp(175px,49vw,210px);margin:0 auto 0 0;padding:5px}
  .sidebar .sidebottom{padding:0;margin:0}
  .sidebar .sidebottom button{font-size:12px;max-width:135px;white-space:normal}
  .sidebar .nav{display:flex;order:3;gap:4px;padding:2px 0 4px;flex-wrap:wrap;overflow:visible}
@@ -323,7 +320,7 @@ body.wb-active .w-page{max-width:none}
  .wr-report-head{padding:0 70px 12px 0;background-size:65px auto;background-position:top right}
 }
 @media(max-width:365px){
- .sidebar .brand.bandwing-brand{width:145px}
+ .sidebar .brand.bandwing-brand{width:calc(100% - 122px);max-width:170px}
  .sidebar .sidebottom button{max-width:112px}
  .polar-study-form .row button{flex-basis:100%}
  .head,.w-head{padding-right:92px}
