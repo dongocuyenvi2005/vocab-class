@@ -684,10 +684,11 @@ async function teacherGrade(id,a){
   $('ai-approved').checked=false;
  }
  requireReview();
- rpc('bw_review_read',{p_assignment:a.id,p_submission:id}).then(ai=>{
+ rpc('bw_review_read',{p_assignment:a.id,p_submission:id}).then(async ai=>{
   if(!review.isConnected)return;
   if(!ai){review.textContent=draft.aiVersion?'Đang dùng nháp trên máy. Hãy kiểm tra lại với đề hiện tại.':'Chưa có nháp AI cho bài này.';return;}
   if(ai.submission_id!==id)throw Error();
+  const supersedes=new Map();
   const marks=ai.edits.map(e=>{
    if(typeof e.quote!=='string'||!e.quote||!['replace','delete','comment'].includes(e.type)||
       !Number.isInteger(e.occurrence??1)||(e.occurrence??1)<1||typeof e.comment!=='string'||
@@ -698,15 +699,38 @@ async function teacherGrade(id,a){
     if(start<0)throw Error();
     end=start+e.quote.length;
    }
-   return {start,end,type:e.type,replacement:e.type==='replace'?e.replacement:'',comment:e.comment};
+   const mark={start,end,type:e.type,replacement:e.type==='replace'?e.replacement:'',comment:e.comment};
+   if(e.supersedes)supersedes.set(mark,e.supersedes);
+   return mark;
   }).sort(compareMarks);
   if(marks.some((m,i)=>i&&marks[i-1].end>m.start))throw Error();
+  // A revision can identify an older AI suggestion without storing its text again.
+  // Only refresh an applied, unchanged match. Never re-add rejected suggestions.
+  let refreshed=0;
+  if(draft.aiVersion&&draft.aiVersion!==ai.created_at&&supersedes.size&&window.crypto?.subtle){
+   const previous=draft.annotations;
+   const next=await Promise.all(previous.map(async old=>{
+    const revision=marks.find(m=>supersedes.has(m)&&m.start===old.start&&m.end===old.end);
+    if(!revision||old.voice||old.foundation)return old;
+    const data=new TextEncoder().encode(JSON.stringify([old.type,old.replacement,old.comment]));
+    const digest=b64(await crypto.subtle.digest('SHA-256',data));
+    return digest===supersedes.get(revision)?{...old,...revision}:old;
+   }));
+   if(!review.isConnected)return;
+   const count=next.filter((m,i)=>m!==previous[i]).length;
+   if(count&&previous===draft.annotations&&!session&&!selection&&commit(next)){
+    refreshed=count;
+    draft.aiVersion=ai.created_at;
+    requireReview();flushWrite();
+   }
+  }
   const scores=criteria.map(k=>(k==='ta'?taskCriterion(a):k.toUpperCase())+' '+ai[k]).join(' · ');
   review.innerHTML='<details><summary style="cursor:pointer"><strong>Nháp AI · Chưa trả bài</strong> — Xem đề xuất</summary><p>'+esc(scores)+'</p><div class="w-feedback">'+esc(ai.feedback)+'</div>'+
     marks.map((m,i)=>'<label style="display:block"><input type="checkbox" checked data-ai-mark="'+i+'"> '+esc(s.essay.slice(m.start,m.end))+' → '+esc(m.type==='delete'?'Xóa':m.type==='comment'?'Nhận xét':m.replacement)+'<br>'+esc(m.comment)+'</label>').join('')+
     '<p class="w-note">Giữ điểm và nhận xét đã nhập, bỏ qua vùng đã sửa. Bỏ tích ở những đề xuất không muốn dùng.</p><button type="button" id="use-ai">Áp dụng vào nháp trên máy</button></details><p class="w-note" id="ai-result"></p>';
   const use=$('use-ai'), result=$('ai-result');
   if(draft.aiVersion===ai.created_at){use.disabled=true;result.textContent='Đã áp dụng nháp AI trên máy này.';}
+  if(refreshed)result.textContent='Đã cập nhật '+refreshed+' chỗ sửa của AI. Đã giữ phần giáo viên chỉnh. Có thể bấm Hoàn tác.';
   use.onclick=()=>{
    if(session||selection){result.textContent='Hãy lưu hoặc hủy phần đang sửa và ghi âm trước.';return;}
    flushWrite();saveGrade();
