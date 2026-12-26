@@ -1,10 +1,10 @@
 'use strict';
 (()=>{
  const $=id=>document.getElementById(id),app=$('practice-app'),B=window.BWClass,esc=B.esc,clean=B.clean,cfg=window.VOCAB_CONFIG;
- const params=new URLSearchParams(location.search),skill='listening',label='Listening';
- // Reading is disabled in the public UI; retain its data and reusable workbench.
- // Legacy Reading URLs return to the home page rather than opening another skill or creating a task.
- if(params.get('skill')==='reading'){location.replace('./');return;}
+ const params=new URLSearchParams(location.search),skill=params.get('skill')==='reading'?'reading':'listening',label=skill==='reading'?'Reading':'Listening';
+ document.title='Bandwing IELTS | '+label;
+ // Retain the previous full-test records and scores. The new books use one gated lesson per passage.
+ const visible=a=>skill!=='reading'||!/^Vol (?:0[1-9]|10) · /i.test(a.title)||BWListening.is(a);
  let db,teacher=false,profile=null,classId=params.get('class')||'',classInfo=null,busy=false,pdfUrl=null,saveDraft=null,workbenchClose=null;
  const must=r=>{if(r.error)throw r.error;return r.data};
  const note=(s='',bad=false)=>{$('practice-note').textContent=s;$('practice-note').classList.toggle('bad',bad)};
@@ -21,12 +21,12 @@
  async function teacherHome(){
   classInfo=await BWTeacher.selected(db,classId);
   if(!classInfo)return;
-  BWTeacher.mount(db,classInfo,'listening');
+  BWTeacher.mount(db,classInfo,skill);
   const list=must(await db.from('bw_practice_assignments').select('id,title,question_count,published,created_at,file_chunks,pdf_link,answer_key').eq('class_id',classId).eq('skill',skill).order('created_at',{ascending:false}));
   const render=a=>'<div class="w-item"><div><h3>'+esc(a.title)+'</h3><p>'+a.question_count+' câu · '+(a.answer_key?.length?'Có đáp án':'Chưa có đáp án')+' · '+(a.published?'Đang mở':'Bản nháp')+'</p></div><div class="w-actions"><button type="button" data-result="'+a.id+'">Kết quả / Đáp án</button><button type="button" data-publish="'+a.id+'">'+(a.published?'Ẩn đề':'Mở đề')+'</button></div></div>',empty='<div class="w-panel">Chưa có đề '+label+' cho lớp này.</div>';
-  const gated=list.filter(BWListening.is),legacy=list.filter(a=>!BWListening.is(a));
+  const gated=list.filter(BWListening.is),legacy=list.filter(a=>visible(a)&&!BWListening.is(a));
   show(head(label,classInfo.name,button('new-test','+ Tạo đề '+label,true))+BWListening.catalog(gated,render)+(legacy.length||!gated.length?BWWorkbench.catalog(legacy,render,empty):''));
-  BWListening.bindVolumes(app,'teacher:'+classId);
+  BWListening.bindVolumes(app,'teacher:'+skill+':'+classId);
   bind('new-test',()=>createTest());
   BWWorkbench.bindCatalog(legacy,render,()=>{app.querySelectorAll('[data-result]').forEach(b=>b.onclick=()=>run(()=>teacherResults(b.dataset.result)));
   app.querySelectorAll('[data-publish]').forEach(b=>b.onclick=()=>run(async()=>{const a=list.find(x=>x.id===b.dataset.publish);if(!a.published&&!BWListening.is(a)){const parts=must(await db.from('bw_practice_documents').select('part').eq('assignment_id',a.id));if(parts.length!==a.file_chunks)throw Error('Đề chưa đủ file.');if(!parts.length&&!a.pdf_link){const meta=must(await db.from('bw_practice_assignments').select('sections').eq('id',a.id).single());if(!meta.sections?.length)throw Error('Đề chưa có nội dung.');}}must(await db.from('bw_practice_assignments').update({published:!a.published}).eq('class_id',classId).eq('id',a.id));await teacherHome()}));},empty);
@@ -58,7 +58,7 @@
  async function teacherResults(id){
   const [aRes,data,rRes]=await Promise.all([db.from('bw_practice_assignments').select('*').eq('id',id).eq('class_id',classId).single(),rpc('bw_practice_teacher_report',{p_assignment:id}),db.from('bw_class_roster').select('id,name').eq('class_id',classId).eq('active',true).order('name')]);
   const a=must(aRes),roster=must(rRes),gated=BWListening.is(a),progress=gated?await rpc('bw_lis_teacher_progress',{p_assignment:id}):[],names=new Map(roster.map(x=>[x.id,x.name])),attempts=[...data.official,...data.sections];
-  show(head(a.title,classInfo.name+' · '+a.question_count+' câu',button('back','← Danh sách đề')+button('refresh-report','Làm mới'))+(a.sections?.[0]?.import_review?'<div class="w-panel"><strong>Kiểm tra bản nhập</strong><p>'+esc(a.sections[0].import_review)+'</p></div>':'')+(gated?BWListening.teacherProgress(roster,progress):'')+BWReports.overview(a,roster,data)+'<details class="w-panel w-section"><summary>Đáp án và cách chấm</summary><form id="key-form" class="w-form">'+(gated?'<p class="w-note">Đáp án 10 dòng tương ứng câu '+(BWListening.offset(a)+1)+'–'+(BWListening.offset(a)+10)+'.</p>':'')+keyFields(a.answer_key,a.unordered_groups)+(gated?'':sectionsField(a.sections||[]))+'<button class="primary" type="submit">Lưu đáp án & chấm lại</button></form></details>');
+  show(head(a.title,classInfo.name+' · '+a.question_count+' câu',button('back','← Danh sách đề')+button('refresh-report','Làm mới'))+(a.sections?.[0]?.import_review?'<div class="w-panel"><strong>Kiểm tra bản nhập</strong><p>'+esc(a.sections[0].import_review)+'</p></div>':'')+(gated?BWListening.teacherProgress(roster,progress):'')+BWReports.overview(a,roster,data)+'<details class="w-panel w-section"><summary>Đáp án và cách chấm</summary><form id="key-form" class="w-form">'+(gated?'<p class="w-note">Đáp án '+a.question_count+' dòng tương ứng câu '+(BWListening.offset(a)+1)+'–'+(BWListening.offset(a)+a.question_count)+'.</p>':'')+keyFields(a.answer_key,a.unordered_groups)+(gated?'':sectionsField(a.sections||[]))+'<button class="primary" type="submit">Lưu đáp án & chấm lại</button></form></details>');
   bind('back',()=>run(teacherHome));bind('refresh-report',()=>run(()=>teacherResults(id)));
   form('key-form',async f=>{const sections=parseSections(f.get('sections'),a.question_count);const key=parseKey(f.get('key'),a.question_count),groups=combinedGroups(sections,parseGroups(f.get('groups'),a.question_count),a.question_count);await rpc('bw_practice_set_key',{p_assignment:a.id,p_key:key,p_groups:groups});must(await db.from('bw_practice_assignments').update({sections}).eq('id',a.id));await teacherResults(id);note('Đã cập nhật nội dung, đáp án và điểm.')});
   app.querySelectorAll('[data-attempt]').forEach(b=>b.onclick=()=>{const t=attempts.find(x=>x.id===b.dataset.attempt),detail=$('attempt-detail');if(!t)return;detail.innerHTML='<div class="wr-detail-head"><h2>'+esc(names.get(t.roster_id)||t.student_name||'Học sinh')+' · '+esc(t.section_title||'Thi toàn đề')+'</h2><button id="close-attempt" type="button">Đóng chi tiết</button></div>'+BWReports.summary(t.report,{duration:t.duration_seconds,submitted:t.submitted_at,sections:t.mode?[]:a.sections})+BWReports.table(gated?BWListening.displayReport(t.report,a):t.report);BWReports.bind(detail);bind('close-attempt',()=>{detail.innerHTML=''});detail.scrollIntoView({behavior:'smooth',block:'start'})});
@@ -69,11 +69,11 @@
   try{profile=await B.profile(db,id)}catch(e){if(/mã cá nhân/i.test(e.message||'')){B.clear();await B.login(db,app,p=>{profile=p;return studentHome()},x=>note(x,true));return}throw e}
   if(!profile?.active){B.clear();await B.login(db,app,p=>{profile=p;return studentHome()},e=>note(e,true));return}
   const list=await rpc('bw_practice_home',{p_code:profile.code,p_skill:skill});
-  const gated=list.filter(BWListening.is),legacy=list.filter(a=>!BWListening.is(a));
+  const gated=list.filter(BWListening.is),legacy=list.filter(a=>visible(a)&&!BWListening.is(a));
   const render=a=>BWWorkbench.card(a,skill,profile),empty='<div class="w-panel">Chưa có đề '+label+' được giao.</div>';
   show(head(label,profile.name+' · '+profile.class_name,button('switch','Đổi học sinh'))+(gated.length?BWListening.catalog(gated):'')+(legacy.length||!gated.length?BWWorkbench.catalog(legacy,render,empty):''));
   bind('switch',()=>{if(confirm('Đổi học sinh?')){B.clear();run(studentHome)}});
-  BWListening.bindVolumes(app,'student:'+profile.class_name+':'+profile.name);
+  BWListening.bindVolumes(app,'student:'+skill+':'+profile.class_name+':'+profile.name);
   app.querySelectorAll('[data-lis]').forEach(b=>b.onclick=()=>run(async()=>{const row=gated.find(a=>a.id===b.dataset.lis);if(row)workbenchClose=await BWListening.mount({app,profile,rpc,back:()=>run(studentHome),note,run},row)}));
   BWWorkbench.bindCatalog(legacy,render,()=>{app.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>run(async()=>{const row=legacy.find(a=>a.id===b.dataset.open);if(!row?.sections?.length)return openTest(b.dataset.open);const a=await rpc('bw_practice_material',{p_code:profile.code,p_assignment:row.id});if(a.submitted_at){const info=await rpc('bw_practice_get_report',{p_code:profile.code,p_assignment:a.id});a.report=info.report;a.duration_seconds=info.duration_seconds;}const selected=b.dataset.section==null?0:Number(b.dataset.section);workbenchClose=BWWorkbench.mount({app,profile,skill,rpc,back:()=>run(studentHome),note,run},a,selected,b.dataset.mode||'');}));app.querySelectorAll('[data-source]').forEach(b=>b.onclick=()=>{const tab=window.open('about:blank','_blank');if(tab)tab.opener=null;originalPdf(b.dataset.source,tab)});},empty);
  }
@@ -107,7 +107,7 @@
  (async()=>{try{
   db=window.supabase.createClient(cfg.url,cfg.key,{auth:{storageKey:'vocab-class-auth-v1',persistSession:true,autoRefreshToken:true}});const ses=must(await db.auth.getSession()).session;
   teacher=!!(ses&&must(await db.from('ev_admins').select('user_id').eq('user_id',ses.user.id).maybeSingle()));
-  $('practice-listening').classList.add('active');$('practice-classes').hidden=!teacher;
+  $('practice-'+skill).classList.add('active');$('practice-classes').hidden=!teacher;
   if(teacher){await teacherHome();if(params.get('create')==='1'&&classInfo)createTest()}else if(params.has('class')||params.get('mode')==='teacher'){location.replace('./?login=teacher');}else await studentHome();
  }catch(e){note(e.message||String(e),true);show('<div class="w-panel">Không thể mở '+label+'. <a href="./">Về trang chủ</a></div>')}})();
 })();

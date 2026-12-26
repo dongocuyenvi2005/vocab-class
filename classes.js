@@ -65,16 +65,17 @@ async function openClass(id){
  if(view==='vocab-library'||view==='writing-library')return library(c,view.split('-')[0]);
  T.mount(db,c,'overview');
  const count=async q=>{const result=await q;must(result);return result.count;};
- const [roster,claimed,vocab,writing,listening]=await Promise.all([
+ const [roster,claimed,vocab,writing,listening,reading]=await Promise.all([
    db.from('bw_class_roster').select('id,name,active,archived_at').eq('class_id',id).order('name').then(must),
    B.rpc(db,'bw_class_claimed',{p_class:id}),
    count(db.from('bw_class_vocab').select('deck_id',{count:'exact',head:true}).eq('class_id',id)),
    count(db.from('bw_class_writing').select('assignment_id',{count:'exact',head:true}).eq('class_id',id)),
-   count(db.from('bw_practice_assignments').select('id',{count:'exact',head:true}).eq('class_id',id).eq('skill','listening'))
+   count(db.from('bw_practice_assignments').select('id',{count:'exact',head:true}).eq('class_id',id).eq('skill','listening')),
+   count(db.from('bw_practice_assignments').select('id',{count:'exact',head:true}).eq('class_id',id).eq('skill','reading').like('title','% · Passage %'))
  ]);
  const claimedSet=new Set(claimed),links=T.links(id);
  const skill=(key,title,detail,art)=>'<a class="t-skill" href="'+esc(links[key])+'"><span><strong>'+title+'</strong><small>'+detail+'</small>'+arrow+'</span><img alt="" src="retro-penguin.svg#'+art+'"></a>';
- const skills=skill('vocab','Học từ',vocab+' bộ từ','manage')+skill('writing','Writing',writing+' đề','writing')+skill('listening','Listening',listening+' đề','listening')+skill('foundation','Foundation','Đầu vào · 10 Unit','classes');
+ const skills=skill('vocab','Học từ',vocab+' bộ từ','manage')+skill('writing','Writing',writing+' đề','writing')+skill('reading','Reading',reading+' passage','manage')+skill('listening','Listening',listening+' đề','listening')+skill('foundation','Foundation','Đầu vào · 10 Unit','classes');
  app.className='t-class';
  app.innerHTML=head(c.name,roster.filter(x=>x.active).length+' học sinh'+(c.active?'':' · Đã ẩn'),btn('rename-class','Đổi tên lớp')+btn('toggle',c.active?'Ẩn lớp':'Mở lớp',!c.active))+
  '<div class="t-skills">'+skills+'</div>'+
