@@ -168,13 +168,22 @@ window.BWListening=(()=>{
    if(!all.get(v).has(t))all.get(v).set(t,[]);
    all.get(v).get(t).push(a);
   }
-  const row=a=>'<button class="bw-unit'+(a.submitted_at?' done':'')+'" type="button" data-lis="'+esc(a.id)+'"><span class="bw-n bw-n'+part(a)+'">'+part(a)+'</span><span class="bw-name"><small>'+sectionName+' '+part(a)+'</small><b>'+esc(topic(a)||sectionName+' '+part(a))+'</b></span><span class="bw-state">'+(a.submitted_at?'✓ Đã làm'+(a.score==null?'':'<small>'+a.score+'/'+a.question_count+'</small>'):'Chưa làm')+'</span><span class="bw-enter">→</span></button>';
-  const tools='<div class="bw-filters"><input type="search" id="bw-find" data-lis-search aria-label="Tìm đề" placeholder="Tìm tên bài hoặc gõ V2 T3 P1…"><select aria-label="Chọn tập" id="bw-vol"><option value="">Tất cả Vol</option>'+[...all.keys()].sort((a,b)=>a-b).map(n=>'<option value="'+n+'">Vol '+n+'</option>').join('')+'</select>'+(student?'<select id="bw-state" aria-label="Trạng thái"><option value="">Tất cả bài</option><option value="new">Chưa làm</option><option value="done">Đã làm</option></select>':'')+'<button type="button" id="bw-clear">Đặt lại</button><output id="bw-found" aria-live="polite"></output></div>';
+  const prior=new Map();
+  const titleKey=a=>catalogueText(topic(a))+'#'+a.question_count;
+  if(student)for(const a of list)if(a.submitted_at&&topic(a))prior.set(titleKey(a),a);
+  const repeat=a=>!a.submitted_at&&prior.get(titleKey(a));
+  function state(a){
+   if(a.submitted_at)return '✓ Đã làm'+(a.score==null?'':'<small>'+a.score+'/'+a.question_count+'</small>');
+   const prev=repeat(a);
+   return prev?'<strong>Đã gặp</strong><small>Vol '+volume(prev)+' · '+esc(testLabel(prev))+'</small>':'Chưa làm';
+  }
+  const row=a=>'<button class="bw-unit'+(a.submitted_at?' done':'')+'" type="button" data-lis="'+esc(a.id)+'"><span class="bw-n bw-n'+part(a)+'">'+part(a)+'</span><span class="bw-name"><small>'+sectionName+' '+part(a)+'</small><b>'+esc(topic(a)||sectionName+' '+part(a))+'</b></span><span class="bw-state">'+state(a)+'</span><span class="bw-enter">→</span></button>';
+  const tools='<div class="bw-filters"><input type="search" id="bw-find" data-lis-search aria-label="Tìm đề" placeholder="Tìm tên bài hoặc gõ V2 T3 P1…"><select aria-label="Chọn tập" id="bw-vol"><option value="">Tất cả Vol</option>'+[...all.keys()].sort((a,b)=>a-b).map(n=>'<option value="'+n+'">Vol '+n+'</option>').join('')+'</select>'+(student?'<select id="bw-state" aria-label="Trạng thái"><option value="">Tất cả bài</option><option value="fresh">Chưa gặp</option><option value="new">Chưa nộp</option><option value="done">Đã làm</option></select>':'')+'<button type="button" id="bw-clear">Đặt lại</button><output id="bw-found" aria-live="polite"></output></div>';
   return tools+'<div class="bw-library '+(student?'':'bw-admin')+'">'+[...all.keys()].sort((a,b)=>a-b).map(v=>{
    const tests=all.get(v),items=[...tests.values()].flat(),ct=items.filter(a=>student?a.submitted_at:a.published).length;
    return '<details class="bw-volume" data-volume="'+v+'"><summary>Vol '+v+'<small>'+tests.size+' Test</small><span>'+ct+'/'+items.length+(student?' đã làm':' đang mở')+'</span></summary><div class="bw-grid">'+[...tests.keys()].sort((a,b)=>a.localeCompare(b,'en',{numeric:true})).map(t=>{
     const units=tests.get(t).sort((a,b)=>part(a)-part(b)),complete=units.length===(reading?3:4)&&units.reduce((n,x)=>n+Number(x.question_count),0)===40;
-    return '<section class="bw-test"><header><h3><i aria-hidden="true">'+v+'</i>Vol '+v+' · '+esc(t)+'</h3>'+(student&&complete?'<button data-full="'+units.map(a=>esc(a.id)).join(',')+'" type="button">Làm full đề →</button>':!complete?'<small>Bài lẻ</small>':'')+'</header>'+units.map(a=>'<div data-find="'+esc(catalogueText('vol '+v+' '+t+' section '+part(a)+' '+sectionName+' '+topic(a)+' '+skillName))+'" data-done="'+(a.submitted_at?1:0)+'">'+(student?row(a):renderTeacher(a))+'</div>').join('')+'</section>';
+    return '<section class="bw-test"><header><h3><i aria-hidden="true">'+v+'</i>Vol '+v+' · '+esc(t)+'</h3>'+(student&&complete?'<button data-full="'+units.map(a=>esc(a.id)).join(',')+'" type="button">Làm full đề →</button>':!complete?'<small>Bài lẻ</small>':'')+'</header>'+units.map(a=>'<div data-find="'+esc(catalogueText('vol '+v+' '+t+' section '+part(a)+' '+sectionName+' '+topic(a)+' '+skillName))+'" data-done="'+(a.submitted_at?1:repeat(a)?2:0)+'">'+(student?row(a):renderTeacher(a))+'</div>').join('')+'</section>';
    }).join('')+'</div></details>';
   }).join('')+'</div>';
  }
@@ -194,7 +203,7 @@ window.BWListening=(()=>{
      let n=0;
      for(const u of units){
       const s=' '+u.dataset.find+' ';
-      const ok=(!m.vol||m.vol===v.dataset.volume)&&(!m.state||u.dataset.done===(m.state==='done'?'1':'0'))&&tokens.every(w=>w.includes(':')?s.includes(' '+w.replace(':',' ')+' '):/^\d+$/.test(w)?s.includes(' '+w+' '):s.includes(w));
+      const ok=(!m.vol||m.vol===v.dataset.volume)&&(!m.state||(m.state==='fresh'?u.dataset.done==='0':m.state==='done'?u.dataset.done==='1':u.dataset.done!=='1'))&&tokens.every(w=>w.includes(':')?s.includes(' '+w.replace(':',' ')+' '):/^\d+$/.test(w)?s.includes(' '+w+' '):s.includes(w));
       u.hidden=!ok;if(ok)n++;
      }
      t.hidden=!n;matches+=n;
@@ -210,7 +219,7 @@ window.BWListening=(()=>{
   search.oninput=()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(filter)};vol.onchange=filter;if(state)state.onchange=filter;
   app.querySelector('#bw-clear').onclick=()=>{search.value=vol.value='';if(state)state.value='';m.open=vs[0]?.dataset.volume;filter();search.focus()};
   filter();
-  if(m.last){const row=[...app.querySelectorAll('[data-lis]')].find(b=>b.dataset.lis===m.last);if(row){row.closest('details').open=true;requestAnimationFrame(()=>row.scrollIntoView({block:'center'}))}}
+  if(m.last){const row=[...app.querySelectorAll('[data-lis]')].find(b=>b.dataset.lis===m.last);if(row&&!row.closest("[data-find]").hidden&&!row.closest("details").hidden){row.closest('details').open=true;requestAnimationFrame(()=>row.scrollIntoView({block:'center'}))}}
   app.querySelector('.bw-library').addEventListener('click',e=>{const b=e.target.closest('[data-lis],[data-full]');if(b)m.last=b.dataset.lis||b.dataset.full.split(',')[0]},true);
  }
 
@@ -398,7 +407,7 @@ window.BWListening=(()=>{
      player.onloadedmetadata=()=>{if(live())player.currentTime=tracks[j]||0};
      player.src=u;get('bk-sound-status').textContent='';if(auto)player.play().catch(()=>{if(live())get('bk-sound-status').textContent='Bấm phát để tiếp tục.'});
      player.onended=()=>{if(full&&live()&&j+1<rows.length){tracks[j]=0;render(j+1,null,true)}};
-     if(full&&j+1<rows.length)player.onplay=()=>{if(player.currentTime>0)return;blob(j+1,'audio',1).catch(()=>{})};
+     if(full&&j+1<rows.length)player.onplay=()=>{if(!live()||player.currentTime>0)return;blob(j+1,'audio',1).catch(()=>{})};
     }catch{if(live()){get('bk-sound-status').textContent='Lỗi audio';get('bk-retry').hidden=false}}};
     get('bk-retry').onclick=load;load();
    }
