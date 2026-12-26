@@ -106,9 +106,9 @@ function navMark(name){
 function html(s){$('app').innerHTML=s;}
 function button(id,text,primary=false,extra=''){return `<button type="button" id="${id}" ${primary?'class="primary"':''} ${extra}>${text}</button>`;}
 function bind(id,fn){const e=$(id);if(e)e.addEventListener('click',fn);}
-function modal(title,body,action,submit='Lưu'){
+function modal(title,body,action,submit='Lưu',cancel='Hủy'){
   $('modal-title').textContent=title;$('modal-body').innerHTML=body;$('modal-error').textContent='';
-  $('modal-submit').textContent=submit;modalAction=action;
+  $('modal-submit').textContent=submit;$('modal-cancel').textContent=cancel;modalAction=action;
   if(!$('modal').open)$('modal').showModal();
   setTimeout(()=>$('modal-body').querySelector('input,textarea,select')?.focus(),0);
 }
@@ -240,12 +240,17 @@ async function startStudy(deck,name,withCards){
   if(name.length<2||name.length>100)throw new Error('Tên phải có 2–100 ký tự.');
   const words=await loadWords(deck);
   if(words.length<15||new Set(words.map(w=>key(w.meaning))).size<4)throw new Error('Bộ từ chưa đủ 15 từ và 4 nghĩa khác nhau.');
-  if(!classProfile)throw Error('Chọn lớp và họ tên trước.');
-  const id=await B.rpc(db,'bw_class_start',{p_code:classProfile.code,p_deck:deck});name=classProfile.name;
-  state.deck=deck;state.learner=name;state.session=id;state.studyWords=words;state.index=0;state.seen=new Set();state.flipped=false;state.quiz=[];state.answers=[];state.result=null;state.question=0;
-  timeState={study:0,quiz:0,created:Date.now()};tickAt=performance.now();wasCounting=false;
+  await startVocabSession(deck);
+  state.studyWords=words;state.index=0;state.seen=new Set();
   if(withCards)vocabActivity('study');
   renderCards();if(!withCards)await beginQuiz();
+}
+async function startVocabSession(deck){
+  if(!classProfile)throw Error('Chọn lớp và họ tên trước.');
+  const id=await B.rpc(db,'bw_class_start',{p_code:classProfile.code,p_deck:deck});
+  state.deck=deck;state.learner=classProfile.name;state.session=id;
+  state.flipped=false;state.quiz=[];state.answers=[];state.result=null;state.question=0;
+  timeState={study:0,quiz:0,created:Date.now()};tickAt=performance.now();wasCounting=false;
 }
 let cardMotionBusy=false;
 function canAnimateCard(){return !busy&&!cardMotionBusy&&state.screen==='cards'&&!$('modal')?.open&&!!$('flip');}
@@ -356,10 +361,27 @@ async function beginQuiz(){
   if(!Array.isArray(questions)||questions.length!==15||questions.some(q=>q.options?.length!==4))throw new Error('Bài kiểm tra không hợp lệ.');
   state.quiz=questions;state.answers=Array(15).fill(null);state.question=0;renderQuiz();
 }
+async function returnToCards(){
+  saveProgress();
+  void syncTimes();
+  // ev_quiz reuses the session's questions. Keep the cards but start a fresh session.
+  await startVocabSession(state.deck);
+  vocabActivity('study');
+  renderCards();
+  $('flip').focus({preventScroll:true});
+  window.scrollTo(0,0);
+}
+function confirmReturnToCards(){
+  if(busy||state.screen!=='quiz')return;
+  modal('Quay lại flashcard?',
+    '<p>Nếu quay lại, bạn sẽ bỏ bài đang làm. Bài này không tính điểm. Lần sau, bạn sẽ làm đề mới từ câu 1.</p>',
+    ()=>{void run(returnToCards);},'Quay lại flashcard','Làm tiếp');
+}
 function renderQuiz(){
   tick();state.screen='quiz';tick();navMark('study');saveProgress();
   const i=state.question,q=state.quiz[i],answered=state.answers.filter(a=>a!==null).length;
-  html(`<div class="study"><div class="head"><div><h1>Kiểm tra</h1><small>${esc(deckOf(state.deck)?.name||'')} · ${esc(state.learner)}</small></div><strong>${i+1}/15</strong></div>
+  html(`<div class="study"><div class="head quiz-head"><div><h1>Kiểm tra</h1><small>${esc(deckOf(state.deck)?.name||'')} · ${esc(state.learner)}</small></div>
+  ${button('back-to-cards','← Quay lại flashcard',false,'aria-haspopup="dialog"')}<strong>${i+1}/15</strong></div>
   <div class="progress" id="quiz-progress" role="progressbar" aria-valuemin="0" aria-valuemax="15" aria-valuenow="${answered}"><div style="width:${answered/15*100}%"></div></div>
   <div class="panel"><small>${q.direction==='en-vi'?'Chọn nghĩa tiếng Việt':'Chọn từ tiếng Anh'}</small><h2 style="font-size:clamp(25px,4vw,38px);margin-top:10px;overflow-wrap:anywhere">${esc(q.prompt)}</h2></div>
   <div class="options" role="group" aria-label="Đáp án">${q.options.map((o,j)=>`<button class="option ${state.answers[i]===j?'selected':''}" type="button" data-answer="${j}" aria-pressed="${state.answers[i]===j}"><span class="letter">${'ABCD'[j]}</span><span>${esc(o)}</span></button>`).join('')}</div>
@@ -382,6 +404,7 @@ function renderQuiz(){
     else $('next-q').disabled=false;
     scheduleProgress();
   });
+  bind('back-to-cards',confirmReturnToCards);
   bind('prev-q',()=>{if(i>0){state.question--;renderQuiz();}});
   bind('next-q',()=>{if(state.answers[i]!==null&&i<14){state.question++;renderQuiz();}});
   bind('submit-q',()=>{if(state.answers.every(a=>a!==null))run(async()=>{
