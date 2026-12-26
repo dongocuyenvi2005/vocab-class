@@ -20,8 +20,9 @@ const title=n=>n===11?'Modal + động từ nguyên mẫu':lessons[n-1]?.title||
 const label=s=>s==='test'?'Kiểm tra đầu vào':isUnit(s)?'Unit '+pad(+s.slice(1))+' · '+title(+s.slice(1)):s.startsWith('w:')?'Writing · '+title(+s.split(':')[2]):'Daily Practice · '+date(s.slice(2));
 const unitOf=s=>s.startsWith('w:')?(+s.split(':')[2]===11?2:+s.split(':')[2]):isUnit(s)?+s.slice(1):0;
 const latest=s=>home.runs.filter(r=>r.slot===s).sort((a,b)=>b.seq-a.seq)[0];
+const completedTest=runs=>runs.filter(r=>r.slot==='test'&&r.finished).sort((a,b)=>b.seq-a.seq)[0];
 const passed=n=>home.runs.some(r=>r.slot==='u'+n&&r.passed);
-const unlocked=n=>home.upto>=n||!!latest('u'+n)||(n===1?!!latest('test')?.finished:passed(n-1));
+const unlocked=n=>home.upto>=n||!!latest('u'+n)||(n===1?!!completedTest(home.runs):passed(n-1));
 const classOpts=()=>cls?{class:cls.id,...(person?{rid:person.id}:{})}:{};
 async function api(action,data={}){
  return B.rpc(db,'bw_foundation',{p_action:action,p_code:profile?.code||'',p_data:{...classOpts(),...data}});
@@ -52,7 +53,7 @@ function result(r){
  return (isUnit(r.slot)?(r.passed?'Đạt · ':'Cần ôn · '):'')+score(g)+(g.includes(-2)?' tạm tính':'');
 }
 function history(runs,teacher=false){
- return runs.map(r=>line(`${esc(label(r.slot))} · Lượt ${r.seq}<small>${date(r.finished||r.updated)} · ${esc(result(r))}${r.grades?.some(g=>g<0)?' · Có câu cần duyệt':''}</small>`,
+ return runs.map(r=>line(`${esc(label(r.slot))}${r.previous_test?' · Đề cũ':''} · Lượt ${r.seq}<small>${date(r.finished||r.updated)} · ${esc(result(r))}${r.grades?.some(g=>g<0)?' · Có câu cần duyệt':''}</small>`,
    teacher&&!r.finished?'':btn('read',r.finished?'Xem bài':'Tiếp tục',r.id))).join('')||'<p>Chưa có lượt học.</p>';
 }
 function errors(runs,tags){
@@ -79,7 +80,7 @@ function notebook(runs,tags,group=false){
  group?'':actions((a.last?btn('read','Xem bài',a.last):'')+(!cls?btn('study','Ôn lý thuyết',a.n):'')))).join('')||'Chưa ghi nhận lỗi.'}</div></div>`;
 }
 function studentHome(){
- const test=latest('test'),done=lessons.filter((_,i)=>passed(i+1)).length;
+ const placement=latest('test'),test=completedTest(home.runs)||placement,done=lessons.filter((_,i)=>passed(i+1)).length;
  let next=lessons.findIndex((_,i)=>unlocked(i+1)&&!passed(i+1))+1;
  const draft=home.runs.find(r=>!r.finished&&isUnit(r.slot));
  if(draft)next=unitOf(draft.slot);
@@ -89,6 +90,8 @@ function studentHome(){
  const info=entry?'30 câu gồm 10 câu nhận diện và điền từ, 10 câu sửa lỗi, 10 câu tự viết. Làm bài trước khi xem đáp án.':next?lessons[next-1].goal:'Tiếp tục ôn lại các chủ điểm em còn hay nhầm.';
  const mainBtn=entry?btn('start',test?'Làm tiếp · '+test.count+'/30':'Bắt đầu kiểm tra','test',true):
   next?btn('study',focus?.finished?'Ôn và làm lại':focus?'Tiếp tục học':'Vào bài học',next,true):btn('start','Ôn hôm nay','daily',true);
+ const newTest=test?.previous_test&&test.finished?
+   (placement.finished?btn('retry','Làm đề đầu vào mới','test'):btn('start','Tiếp tục đề mới · '+placement.count+'/30','test')):'';
  const path=lessons.map((l,i)=>{
    const n=i+1,r=latest('u'+n),access=unlocked(n),ok=passed(n);
    const state=ok?'Đã đạt':r?result(r):!access?(n===1?'Hoàn tất đầu vào':'Đạt Unit '+pad(i)+' để mở'):n===next?'Bài tiếp theo':'Đã mở';
@@ -96,7 +99,7 @@ function studentHome(){
  }).join('');
  const writing=home.tags.map(t=>{const r=latest(t.slot);return line(`${esc(title(t.topic))} · ${date(t.dt)}<small>${t.total} lỗi đã gắn nhãn · ${r?esc(result(r)):'5 câu bổ trợ'}</small>`,actions(btn('study','Ôn bài',unitOf(t.slot))+btn('start',r?.finished?'Xem kết quả':r?'Làm tiếp':'Luyện 5 câu',t.slot,true)))}).join('');
  draw('home',head(profile.class_name+' · '+profile.name,btn('switch','Đổi học sinh'))+`<div class="stack">
- <section class="panel hero"><div class="focus"><div class="meta">Ngữ pháp và cấu trúc câu</div><h2 class="lead">${esc(heading)}</h2><p>${esc(info)}</p>${actions(mainBtn+(test?.finished?btn('read','Đầu vào · '+result(test),test.id):''))}</div>
+ <section class="panel hero"><div class="focus"><div class="meta">Ngữ pháp và cấu trúc câu</div><h2 class="lead">${esc(heading)}</h2><p>${esc(info)}</p>${actions(mainBtn+(test?.finished?btn('read',(test.previous_test?'Đề cũ · ':'Đầu vào · ')+result(test),test.id):'')+newTest)}</div>
  <div class="side stack"><div>${row('<strong>Tiến độ</strong>',flag(done+'/10 Unit'))}${bar(done,10)}</div>
  ${entry?'<p class="sub">Bài đầu vào dùng để xác định phần cần ôn. Nộp đủ bài là mở được Unit 01, không yêu cầu điểm tối thiểu.</p>':
  `<div><strong>Daily Practice · 10 câu</strong><p class="sub">${today?.finished?result(today):due.length?'Đến hạn ôn Unit '+due.map(t=>pad(t.u)).join(', '):home.due.length?'Lượt ôn tiếp theo '+date(home.due[0].d):'Ưu tiên những phần em cần luyện thêm.'}</p></div>${btn('start',today?.finished?'Xem bài hôm nay':today?'Làm tiếp':'Luyện hôm nay','daily')}`}</div></section>
@@ -127,18 +130,18 @@ function study(n){
  <p class="sub">${n===10?'Bài kiểm tra chỉ hiện đáp án sau khi nộp.':'Khi luyện tập, em có thể kiểm tra trước khi nộp. Hệ thống ghi nhận cả lần thử đầu tiên.'}</p>${footer}`)}</div>`);
 }
 function teacherHome(){
- const all=home.roster,finished=home.runs.filter(r=>r.slot==='test'&&r.finished).length;
+ const all=home.roster,finished=new Set(home.runs.filter(r=>r.slot==='test'&&r.finished).map(r=>r.rid)).size;
  const rows=all.map(p=>{
-   const runs=home.runs.filter(r=>r.rid===p.id),g=runs.find(r=>r.slot==='test')?.grades;
+   const runs=home.runs.filter(r=>r.rid===p.id),placement=completedTest(runs),g=placement?.grades;
    const done=new Set(runs.filter(r=>r.passed).map(r=>r.slot)).size;
    const counts=runs.reduce((sum,r)=>sum+(r.grades?.filter(x=>x<0).length||0),0);
    const scoreCols=[0,10,20].map(n=>'<td>'+(g?score(g.slice(n,n+10)):'—')+'</td>').join('');
-   return `<tr><td><button type="button" data-act="person" data-x="${p.id}">${esc(p.name)}</button></td><td>${g?score(g)+(g.includes(-2)?'*':''):runs.some(r=>r.slot==='test')?'Đang làm':'Chưa làm'}</td>${scoreCols}<td>${done}/10</td><td>${counts}</td></tr>`;
+   return `<tr><td><button type="button" data-act="person" data-x="${p.id}">${esc(p.name)}</button></td><td>${g?score(g)+(g.includes(-2)?'*':'')+(placement.previous_test?' · Đề cũ':''):runs.some(r=>r.slot==='test')?'Đang làm':'Chưa làm'}</td>${scoreCols}<td>${done}/10</td><td>${counts}</td></tr>`;
  }).join('');
  draw('teacher',head(cls.name+' · Giáo viên',btn('class','← Lớp học')+btn('home','Làm mới'))+`<div class="stack">${box(
  row('<h2>Bài đầu vào</h2>',flag(finished+'/'+all.length+' đã nộp'))+
  '<div class="tablewrap"><table><thead><tr><th>Học sinh</th><th>Đầu vào</th><th>Nhận diện</th><th>Sửa lỗi</th><th>Tự viết</th><th>Đạt Unit</th><th>Chờ duyệt</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+
- '<p class="sub">Bấm tên để xem bài, duyệt câu hoặc mở khóa. * Điểm tạm tính khi còn câu khác mẫu. Cột chờ duyệt bao gồm phần viết tự do của mọi lượt.</p>')}
+ '<p class="sub">Điểm đầu vào lấy từ lượt nộp gần nhất. Bấm tên để xem từng lượt, duyệt câu hoặc mở khóa. * Điểm tạm tính khi còn câu khác mẫu. Cột chờ duyệt bao gồm phần viết tự do của mọi lượt.</p>')}
  ${fold('Lỗi theo chủ điểm của lớp',notebook(home.runs,home.tags,true),true)}
  ${fold('Xem nội dung và đáp án',line('Đầu vào · 30 câu',btn('preview','Xem đề',0))+lessons.map((l,i)=>line(esc(label('u'+(i+1))),btn('study','Xem Unit',i+1))).join(''))}</div>`);
 }
@@ -181,7 +184,8 @@ function persist(type){
    if(type==='check'&&!dirty){
      const feed=$('feedback');
      feed.className='hint '+(reply.score===1?'good':reply.score===0?'wrong':'pending');
-     feed.textContent=(reply.score===1?'Đúng cấu trúc. ':reply.score===0?'Hãy thử lại. ':'Khác câu mẫu. Em có thể sửa hoặc giữ lại để giáo viên xem. ')+reply.why;
+     feed.textContent=reply.score===1?'Đúng. '+(reply.why||''):reply.score===0?
+       'Chưa đúng. Hãy đọc lại cả câu và thử lại.':'Câu của em khác đáp án mẫu. Em có thể tự sửa hoặc giữ lại để giáo viên duyệt sau khi nộp.';
    }
  };
  const op=pending.then(job);pending=op.catch(()=>{});return op;
@@ -206,19 +210,18 @@ function section(r,i){
 }
 function instruction(q){
  return ({
- mark:'Chọn một hoặc nhiều phần theo đúng thứ tự. Bấm lại để bỏ chọn.',
- order:'Bấm các cụm từ bên dưới theo thứ tự. Bấm vào cụm đã xếp để trả lại.',
+ mark:'Chọn đủ các từ theo yêu cầu. Bấm lại một từ để bỏ chọn.',
+ order:'Bấm từng cụm để xếp câu. Bấm lại để trả cụm về. Không cần thêm dấu câu.',
  gap:'Chỉ nhập phần còn thiếu vào ô trả lời.',
- fix:'Viết lại cả câu, chỉ sửa phần được yêu cầu. Có thể bấm vào từ cần sửa trong ô bên dưới.',
- translate:'Dịch thành câu tiếng Anh, dùng các từ được chỉ định.',
- build:'Nhập một câu hoàn chỉnh. Làm đúng yêu cầu về từ vựng và thứ tự.',
+ fix:'Tự tìm lỗi và viết lại câu đúng. Giữ nguyên ý và chỉ thay đổi những gì cần thiết.',
+ translate:'Dịch sang tiếng Anh bằng một câu hoàn chỉnh, giữ đủ ý.',
+ build:'Viết một câu tiếng Anh hoàn chỉnh theo yêu cầu.',
  free:'Viết câu của riêng em. Giáo viên sẽ xem và nhận xét sau khi nộp.'
  })[q.kind];
 }
-function source(q){return q.prompt.replace(/\s*\([^()]+\)\s*$/,'').trim()}
 function question(top=true){
  const i=run.pos,q=run.questions[i],ans=run.answers[i],num=run.questions.length,free=q.kind==='free',input=q.parts?'<div id="pieces" class="stack"></div>':
- `<label class="stack"><span>${q.kind==='fix'?'Câu em sửa':'Câu trả lời của em'}</span><textarea id="response" maxlength="500" rows="${q.kind==='gap'?1:3}" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="${q.kind==='gap'?'Điền từ…':'Nhập tiếng Anh…'}">${esc(ans==='?'?'':ans||(q.kind==='fix'?source(q):''))}</textarea></label>`;
+ `<label class="stack"><span>${q.kind==='fix'?'Câu em sửa':'Câu trả lời của em'}</span><textarea id="response" maxlength="500" rows="${q.kind==='gap'?1:3}" spellcheck="false" autocorrect="off" autocapitalize="off" autocomplete="off" placeholder="${q.kind==='gap'?'Điền từ…':q.kind==='fix'?'Viết lại câu đã sửa…':'Nhập tiếng Anh…'}">${esc(ans==='?'?'':ans)}</textarea></label>`;
  const allow=run.slot!=='test'&&run.slot!=='u10'&&!free;
  const total=run.answers.filter(Boolean).length;
  const prior=free&&i>15?'<div class="hint"><small>Câu em vừa viết</small><p>'+run.answers.slice(15,i).filter(Boolean).map(esc).join(' ')+'</p></div>':'';
