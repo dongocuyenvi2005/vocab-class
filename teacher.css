@@ -34,6 +34,17 @@
 .t-library label{display:flex;align-items:center;gap:12px;padding:13px 0;cursor:pointer;border-top:1px solid #cfc4a8;overflow-wrap:anywhere}
 .t-library input{flex:none;width:20px;height:20px;margin:0}
 .t-library .w-note{margin:0 0 18px}
+.t-writing-row{display:flex;align-items:center;gap:12px;border-top:1px solid #cfc4a8}
+.t-writing-row label{flex:1;min-width:0;border:0}
+button.w-remove{color:#a31e32;background:#fff4f4;white-space:nowrap}
+button.w-remove:hover:not(:disabled){color:#811023;background:#ffdedf}
+.w-remove-dialog{overflow-wrap:anywhere;padding:clamp(18px,4vw,28px)}
+.w-remove-dialog h2{margin:0 0 10px;font-size:1.3em}
+.w-remove-dialog p{line-height:1.5;margin:12px 0}
+.w-remove-dialog .w-actions{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;margin-top:22px}
+.w-remove-dialog .w-remove-confirm{background:#a31e32;color:white}
+.w-remove-dialog .w-remove-confirm:hover:not(:disabled){background:#811023;color:white}
+@media(max-width:500px){.w-remove-dialog .w-actions{flex-direction:column-reverse;align-items:stretch}}
 .t-shared{color:#792c09;font-size:14px;margin:8px 0}
 .teacher-mode #app .filters>label{max-width:680px}
 .teacher-mode #app .filters select{width:100%}

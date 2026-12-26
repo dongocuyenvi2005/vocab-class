@@ -255,13 +255,17 @@ async function teacherDashboard(){
  const list=must(result);
  sharedWriting=await BWTeacher.shared(db,'writing',ids,teacherClass);
  show(header('Writing',teacherClassName,button('new-assignment','+ Tạo đề Writing',true)+button('assign-classes','Giao đề có sẵn')+button('refresh-teacher','Làm mới'))+
- '<div class="w-list">'+(list.map(a=>'<div class="w-item"><div><h3>'+esc(a.title)+'</h3><p>'+taskLabel(a)+' · '+esc(date(a.created_at))+'</p>'+deadlineNote(a)+(sharedWriting.has(a.id)?'<p class="t-shared">Đề dùng chung · Hạn nộp và trạng thái mở áp dụng cho mọi lớp được giao.</p>':'')+'<span class="w-tag '+(a.published?'done':'')+'">'+(a.published?'Đang mở':'Bản nháp / đã ẩn')+'</span></div><div class="w-actions"><button type="button" data-deadline="'+a.id+'">Sửa hạn nộp</button><button type="button" data-toggle="'+a.id+'">'+(a.published?'Ẩn đề':'Mở đề')+'</button><button type="button" class="primary" data-assignment="'+a.id+'">Xem bài nộp</button></div></div>').join('')||'<div class="w-panel w-muted">Chưa có đề Writing. Bấm Tạo đề Writing để bắt đầu.</div>')+'</div>');
+ '<div class="w-list">'+(list.map(a=>'<div class="w-item"><div><h3>'+esc(a.title)+'</h3><p>'+taskLabel(a)+' · '+esc(date(a.created_at))+'</p>'+deadlineNote(a)+(sharedWriting.has(a.id)?'<p class="t-shared">Đề dùng chung · Hạn nộp và trạng thái mở áp dụng cho mọi lớp được giao.</p>':'')+'<span class="w-tag '+(a.published?'done':'')+'">'+(a.published?'Đang mở':'Bản nháp / đã ẩn')+'</span></div><div class="w-actions"><button type="button" data-deadline="'+a.id+'">Sửa hạn nộp</button><button type="button" data-toggle="'+a.id+'">'+(a.published?'Ẩn đề':'Mở đề')+'</button><button type="button" class="primary" data-assignment="'+a.id+'">Xem bài nộp</button>'+BWWritingRemove.button(a)+'</div></div>').join('')||'<div class="w-panel w-muted">Chưa có đề Writing. Bấm Tạo đề Writing để bắt đầu.</div>')+'</div>');
+ bindWritingRemoval(list);
  if(!deadlineReady)note('Chạy writing-deadline.sql để kích hoạt hạn nộp. Các chức năng cũ vẫn sử dụng được.');
  app.querySelectorAll('[data-deadline]').forEach(b=>b.onclick=()=>editDeadline(list.find(a=>a.id===b.dataset.deadline),teacherDashboard));
  bind('assign-classes',()=>location.href=BWTeacher.links(teacherClass).writingLibrary);
  bind('refresh-teacher',()=>run(teacherDashboard));bind('new-assignment',()=>{if(teacherClass)createAssignment();else location.href='classes.html';});
  app.querySelectorAll('[data-assignment]').forEach(b=>b.onclick=()=>run(()=>teacherAssignment(b.dataset.assignment)));
  app.querySelectorAll('[data-toggle]').forEach(b=>b.onclick=()=>run(async()=>{const a=list.find(x=>x.id===b.dataset.toggle);if(!confirmShared(a))return;must(await db.from('bw_writing_assignments').update({published:!a.published}).eq('id',a.id));await teacherDashboard();}));
+}
+function bindWritingRemoval(items){
+ BWWritingRemove.bind(app,db,items,{id:teacherClass,name:teacherClassName},run,teacherDashboard,note);
 }
 function confirmShared(a){
  return !sharedWriting.has(a.id)||confirm('Đề dùng chung. Áp dụng thay đổi cho tất cả lớp được giao đề này?');
@@ -331,7 +335,7 @@ async function teacherAssignment(id){
  const students=[...groups.values()].map(v=>v.sort((a,b)=>b.version-a.version)).sort((a,b)=>a[0].student_name.localeCompare(b[0].student_name,'vi'));
  activeAssignment=id;
  const count=students.length,waiting=students.filter(v=>!v[0].returned_at).length,done=students.filter(v=>v[0].returned_at&&!v[0].rewrite_required).length;
- show(header(a.title,teacherClassName+' · '+taskLabel(a),button('back-teacher','← Danh sách đề')+button('edit-assignment-deadline','Sửa hạn nộp')+button('refresh-assignment','Làm mới'))+
+ show(header(a.title,teacherClassName+' · '+taskLabel(a),button('back-teacher','← Danh sách đề')+button('edit-assignment-deadline','Sửa hạn nộp')+button('refresh-assignment','Làm mới')+BWWritingRemove.button(a))+
  '<div class="w-panel" style="margin-bottom:14px">'+deadlineNote(a)+'</div>'+
  '<div class="w-counts"><div><strong>'+count+'</strong><small>Đã nộp</small></div><div><strong>'+waiting+'</strong><small>Chờ chấm</small></div><div><strong>'+done+'</strong><small>Hoàn thành</small></div></div>'+
  '<details class="w-panel" style="margin-bottom:18px"><summary style="cursor:pointer;font-weight:700">Xem đề bài</summary>'+promptHTML(a)+'</details>'+
@@ -340,6 +344,7 @@ async function teacherAssignment(id){
  missing.map(r=>'<tr><td>'+esc(r.name)+'</td><td>'+esc(teacherClassName)+'</td><td>—</td><td>—</td><td>—</td><td><span class="w-tag">Chưa nộp</span>'+deadlineStatus(a)+'</td><td>—</td></tr>').join('')+
  (count||missing.length?'':'<tr><td colspan="7">Chưa có học sinh nộp bài.</td></tr>')+'</tbody></table></div><p class="w-note">Đã nộp tính theo hồ sơ học sinh, không theo số lần nộp. Chưa nộp: '+missing.length+'. Cần viết lại: '+(count-waiting-done)+'.</p><div id="history-list" class="w-section"></div>');
  bind('back-teacher',()=>run(teacherDashboard));bind('refresh-assignment',()=>run(()=>teacherAssignment(id)));bind('edit-assignment-deadline',()=>editDeadline(a,()=>teacherAssignment(id)));
+ bindWritingRemoval([a]);
  const gradeButtons=[...app.querySelectorAll('[data-grade]')];
  rpc('bw_review_read',{p_assignment:id}).then(ids=>{
   const ready=new Set(ids);

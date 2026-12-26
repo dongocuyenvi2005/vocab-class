@@ -43,7 +43,11 @@ async function library(c,kind){
  T.mount(db,c,kind);
  app.innerHTML=head(vocab?'Giao bộ từ':'Giao đề Writing',c.name,btn('back-skill',vocab?'← Học từ':'← Writing'))+
    '<div class="w-panel t-library"><p class="w-note">Chọn bài có sẵn để giao cho '+esc(c.name)+'. Bỏ chọn để gỡ bài khỏi lớp này. Thay đổi được lưu ngay. Nội dung và trạng thái mở của bài dùng chung áp dụng cho mọi lớp được giao.</p>'+
-   (items.map(item=>'<label><input type="checkbox" data-assignment="'+esc(item.id)+'" '+(ids.has(item.id)?'checked':'')+'><span>'+esc(item.name||item.title)+(item.published?'':' · Chưa mở')+'</span></label>').join('')||'Chưa có bài trong thư viện.')+'</div>';
+   (items.map(item=>{
+     const label='<label><input type="checkbox" data-assignment="'+esc(item.id)+'" '+(ids.has(item.id)?'checked':'')+'><span>'+esc(item.name||item.title)+(item.published?'':' · Chưa mở')+'</span></label>';
+     return vocab?label:'<div class="t-writing-row">'+label+BWWritingRemove.button(item)+'</div>';
+   }).join('')||'Chưa có bài trong thư viện.')+'</div>';
+ if(!vocab)BWWritingRemove.bind(app,db,items,c,run,()=>library(c,kind),note);
  bind('back-skill',()=>location.href=T.links(c.id)[kind]);
  app.querySelectorAll('[data-assignment]').forEach(box=>box.onchange=async()=>{
    const checked=box.checked,id=box.dataset.assignment;
