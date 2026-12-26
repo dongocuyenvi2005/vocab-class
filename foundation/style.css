@@ -1,0 +1,96 @@
+/* Foundation uses the existing retro palette, bundled fonts and sidebar. */
+*{box-sizing:border-box}
+button,input,select,textarea{font-size:inherit;padding:10px 13px}
+button,summary{cursor:pointer}
+button:disabled{cursor:default;opacity:.62}
+input:not([type=radio]),textarea,select{width:100%}
+textarea{resize:vertical;min-height:88px;line-height:1.55;font-size:17px}
+main{--penguin:url(../retro-penguin.svg#classes)}
+#notice{position:sticky;top:8px;z-index:4;padding:12px;max-width:900px;margin:0 auto 16px}
+#app{max-width:1180px}
+#app:has(.exercise,.lesson){max-width:1000px}
+h2,h3,p{margin:0}
+h2{font-size:clamp(20px,2vw,28px);line-height:1.3}
+h3{font-size:18px}
+small,.sub{font-size:14px;color:var(--muted)}
+.head,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.head h1{overflow-wrap:normal}
+.actions,.tokens,.pills{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.stack{display:grid;gap:16px;min-width:0;grid-template-columns:minmax(0,1fr)}
+.row>*{min-width:0}
+.sidebar button{font-family:var(--bandwing-hand)}
+#bw-claim-form .label{display:block;margin-bottom:5px}
+#bw-claim-form input,#bw-claim-form select{font-size:16px}
+button,.muted,.flag{overflow-wrap:anywhere}
+.hero{background:var(--cream);display:grid;grid-template-columns:minmax(0,1.4fr) minmax(245px,1fr);align-items:center;gap:24px}
+.focus{padding:6px 0}
+.lead{font-size:clamp(21px,2vw,30px)}
+.focus p{margin:9px 0 17px;max-width:60ch}
+.meta{font-size:13px;color:#174562;text-transform:uppercase;letter-spacing:.065em;margin-bottom:7px}
+.side{border-left:2px solid var(--ink);padding:6px 0 6px 24px}
+.track{background:#d3ddeb;height:10px;overflow:hidden;border-radius:10px;margin:6px 0}
+.track i{background:#087baa;height:100%;display:block}
+.path{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 22px}
+.tile{display:flex;gap:12px;align-items:center;background:white;border:2px solid var(--ink);padding:13px;text-align:left;box-shadow:2px 2px var(--ink);width:100%;min-height:84px;color:var(--ink)}
+.tile.active{background:var(--yellow)}
+.tile:disabled{background:#f3efdf;opacity:1;color:#52575f;box-shadow:none;border-color:#afb3ad}
+.tile strong,.tile small{display:block}
+.tile strong{font-size:16px;font-weight:500}
+.tile small{font-size:13px;line-height:1.45;margin-top:4px}
+.tile .digit{font:400 21px/1 var(--display);align-self:center}
+.tile.done .digit{color:#00664a}
+.tile .step{margin-left:auto;flex:none}
+.flag,.hint,.answerline{background:#dcedff;padding:6px 11px;color:#153b64;display:inline-block;font-size:14px}
+.good{background:#d7f5e8;color:#105437}
+.pending{background:#ffeaa5;color:#693c09}
+.wrong{background:#ffe4dc;color:#84271c}
+.plain{background:#fff;border:2px solid var(--ink);padding:16px;min-width:0;overflow-wrap:anywhere}
+details{padding:14px 18px}
+summary{font-size:16px}
+details[open]>summary{margin-bottom:14px}
+.line{padding:12px 0;border-top:1px solid #a5adb5;overflow-wrap:anywhere}
+.line:first-child{border-top:0;padding-top:0}
+.line:last-child{padding-bottom:0}
+.line small{display:block}
+.answerline{white-space:pre-wrap;display:block;font-size:16px;overflow-wrap:anywhere}
+.hint{display:block;padding:12px}
+.hint:empty{display:none}
+.lesson li{margin:0 0 10px}
+.lesson ol{padding-left:24px;margin:0}
+.tokens button{font-size:17px;padding:8px 11px}
+.tokens button[aria-pressed=true],.navgrid .current,.chosen{background:#133959;color:white}
+.parts button{background:#d6efff;box-shadow:none}
+.parts button:nth-child(2){background:#ffe0ca}
+.parts button:nth-child(3){background:#dbf5d6}
+.parts button:nth-child(4){background:#eddefe}
+.parts button[aria-pressed=true]{background:var(--ink);color:white}
+.parts small{display:block;font-size:12px;color:inherit}
+.exercise{display:grid;grid-template-columns:minmax(0,1fr) 245px;gap:20px;align-items:start}
+.exercise .prompt{font-size:clamp(18px,1.5vw,23px);line-height:1.48;font-weight:500}
+.exercise .sidepanel{padding:16px}
+.navgrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px}
+.navgrid button{padding:6px 1px;font-size:14px;min-height:34px;box-shadow:none}
+.navgrid .answered:not(.current){background:#bce9d7}
+.navgrid .skipped:not(.current){background:#ffdacd}
+.tray{background:#e5f4ff;min-height:66px;border:2px dashed #46769c;padding:10px}
+.exercise .plain{padding:clamp(12px,1.8vw,26px)}
+.exercise textarea{background:#f9fcff}
+.status{font-size:13px;min-height:20px}
+a{color:#115087}
+[aria-busy=true]{cursor:progress}
+[aria-busy=true] button{pointer-events:none}
+table{border-collapse:collapse;width:100%;text-align:left;font-size:14px}
+th,td{padding:9px 11px;border-bottom:1px solid #cbd2db}
+td button{font-size:14px;padding:6px 9px}
+td{vertical-align:middle}
+td:first-child{min-width:145px}
+.tablewrap{max-width:100%;overflow:auto}
+td:not(:first-child){white-space:nowrap}
+.gradeRow{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px}
+.gradeRow input{font-size:16px}
+#review-list>article{scroll-margin:15px}
+#review-list>article:target{outline:4px solid var(--yellow)}
+#progress{font-variant-numeric:tabular-nums}
+@media(max-width:900px){.path,.hero,.exercise{grid-template-columns:minmax(0,1fr)}.side{border:0;border-top:2px solid var(--ink);padding:16px 0 0}.navgrid{grid-template-columns:repeat(10,minmax(0,1fr))}.hero{gap:11px}.gradeRow{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:780px){.head{padding-right:0;min-height:0}.head h1{font-size:clamp(24px,6.4vw,34px)}.head>div:first-child{max-width:calc(100% - 64px)}.retro-art{width:82px;top:16px}.head .actions{gap:9px}.stack{gap:13px}.panel{padding:15px}.tile{padding:10px;gap:9px}.tile strong{font-size:15px}.tile .digit{font-size:17px}button{min-height:42px;font-size:14px}.actions,.tokens{gap:9px}.tokens button{font-size:16px}.exercise .prompt{font-size:18px}.exercise .plain{padding:12px}main{padding-right:19px}.flag{font-size:13px}.plain{padding:12px}.head small{font-size:12px}.hero .focus{padding-top:0}}
+@media(max-width:560px){.navgrid{grid-template-columns:repeat(5,minmax(0,1fr))}.navgrid button{min-height:41px}.exercise .actions{gap:8px}.exercise .actions button{padding:8px 11px}.tile .step{font-size:13px}.tile{min-height:74px}.parts button{font-size:15px}.head>div:first-child{max-width:100%}.head h1{padding-right:55px}.lesson ol{padding-left:18px}}

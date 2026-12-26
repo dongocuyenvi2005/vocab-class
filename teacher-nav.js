@@ -9,6 +9,7 @@ window.BWTeacher=(()=>{
       vocab:'./?mode=teacher&class='+key,
       results:'./?mode=teacher&class='+key+'&view=results',
       writing:'writing.html?mode=teacher&class='+key,
+      foundation:'foundation.html?mode=teacher&class='+key,
       listening:'practice.html?skill=listening&class='+key,
       vocabLibrary:overview+'&view=vocab-library',writingLibrary:overview+'&view=writing-library'
     };
@@ -33,8 +34,8 @@ window.BWTeacher=(()=>{
       nav=link('classes.html','← Đổi lớp','pick')+
         '<a class="t-current" href="'+esc(url.overview)+'"'+(area==='overview'?' aria-current="page"':'')+'>'+esc(c.name)+(c.active?'':' · Đã ẩn')+'</a>'+
         link(url.vocab,'Học từ','vocab')+link(url.writing,'Writing','writing')+link(url.listening,'Listening','listening')+
-        link(url.students,'Học sinh','students');
-      document.title=c.name+' | '+({vocab:'Học từ',writing:'Writing',listening:'Listening',overview:'Lớp học'}[area]||'Giáo viên')+' · Bandwing IELTS';
+        link(url.foundation,'Foundation','foundation')+link(url.students,'Học sinh','students');
+      document.title=c.name+' | '+({vocab:'Học từ',writing:'Writing',listening:'Listening',foundation:'Foundation',overview:'Lớp học'}[area]||'Giáo viên')+' · Bandwing IELTS';
     }else{
       nav=link('classes.html','Lớp học','pick');
     }

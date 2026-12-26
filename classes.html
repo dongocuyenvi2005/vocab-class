@@ -216,7 +216,10 @@ button.primary,.nav button.active,.w-nav-link.active{font-weight:700}
 
 <link rel="stylesheet" href="retro.css?v=5">
 <link rel="stylesheet" href="teacher.css?v=3">
-</head>
+<style>
+@media(min-width:781px) and (max-width:1199px){.t-skills:has(.t-skill:nth-child(4)){grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:1200px){.t-skills:has(.t-skill:nth-child(4)){grid-template-columns:repeat(4,minmax(0,1fr))}}
+</style></head>
 <body data-page="classes">
 <button type="button" id="menu-toggle" aria-label="Mở menu" title="Mở menu" aria-haspopup="dialog" aria-controls="site-menu" aria-expanded="false"></button>
 <dialog class="sidebar" id="site-menu" aria-label="Menu Bandwing">
@@ -229,6 +232,6 @@ button.primary,.nav button.active,.w-nav-link.active{font-weight:700}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
 <script src="classroom.js?v=3-name-login"></script>
-<script src="teacher-nav.js?v=2"></script>
-<script src="classes.js?v=class-home-2"></script>
+<script src="teacher-nav.js?v=foundation-1"></script>
+<script src="classes.js?v=foundation-1"></script>
 </body></html>

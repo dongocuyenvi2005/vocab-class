@@ -1,0 +1,307 @@
+[
+ {
+  "title": "Nouns & Pronouns",
+  "goal": "Nhận biết danh từ và thay cụm danh từ bằng đại từ phù hợp.",
+  "rules": [
+   "Danh từ gọi tên người, vật, địa điểm hoặc ý tưởng. Trong “my new school”, school là danh từ chính, my và new bổ nghĩa cho nó.",
+   "Khi người đọc đã biết em đang nói đến ai, em có thể dùng he, she, it, they làm chủ ngữ. Hai người cùng làm một việc → they. Có cả em trong nhóm → we.",
+   "Sau động từ hoặc giới từ, dùng me, him, her, us, them. Ví dụ “Mai helps them.” Kiểm tra vai trò của từ trước khi chọn."
+  ],
+  "parts": [
+   [
+    "My classmates",
+    "danh từ cùng từ chỉ sở hữu",
+    "Đây là nhóm bạn đang thực hiện hành động. Có thể thay cả cụm bằng They."
+   ],
+   [
+    "help",
+    "động từ",
+    "Từ này cho biết các bạn làm gì."
+   ],
+   [
+    "me",
+    "đại từ làm tân ngữ",
+    "Người được giúp là người nói. Sau help dùng me."
+   ]
+  ],
+  "common": "My friends help I. → My friends help me."
+ },
+ {
+  "title": "Verbs",
+  "goal": "Tìm động từ chính và dùng đúng dạng sau can, should, must.",
+  "rules": [
+   "Động từ cho biết chủ ngữ làm gì, nghĩ gì hoặc ở trạng thái nào. Run diễn tả hành động, know diễn tả nhận thức, còn is có thể nối chủ ngữ với tính từ.",
+   "Trong “They can swim”, can cho biết khả năng, swim là động từ chính. Trong “They are swimming”, are giúp tạo thì tiếp diễn, swimming diễn tả hành động.",
+   "Sau can, should, must dùng động từ nguyên mẫu không to. Dù chủ ngữ là he hoặc she cũng không thêm -s."
+  ],
+  "parts": [
+   [
+    "Every student",
+    "chủ ngữ",
+    "Chủ ngữ nói đến từng học sinh."
+   ],
+   [
+    "should",
+    "động từ khuyết thiếu",
+    "Should diễn tả lời khuyên."
+   ],
+   [
+    "read",
+    "động từ chính",
+    "Giữ read ở dạng nguyên mẫu sau should."
+   ],
+   [
+    "daily",
+    "trạng từ",
+    "Daily cho biết tần suất."
+   ]
+  ],
+  "common": "She can sings. → She can sing."
+ },
+ {
+  "title": "Adjectives & Adverbs",
+  "goal": "Chọn từ miêu tả người, vật hoặc cách một hành động diễn ra.",
+  "rules": [
+   "Tính từ miêu tả danh từ. Nó có thể đứng trước danh từ như “a careful driver” hoặc sau động từ nối như “The driver is careful.”",
+   "Trạng từ có thể miêu tả cách làm một việc. “She drives carefully.” Hãy hỏi cô ấy lái xe như thế nào.",
+   "Nhiều trạng từ có đuôi -ly, nhưng good đổi thành well khi nói về cách thực hiện. Fast có thể là cả tính từ lẫn trạng từ."
+  ],
+  "parts": [
+   [
+    "A careful student",
+    "cụm danh từ",
+    "Careful bổ nghĩa cho student."
+   ],
+   [
+    "checks",
+    "động từ",
+    "Hành động là kiểm tra."
+   ],
+   [
+    "answers",
+    "tân ngữ",
+    "Thứ được kiểm tra là các câu trả lời."
+   ],
+   [
+    "carefully",
+    "trạng từ",
+    "Carefully cho biết cách kiểm tra."
+   ]
+  ],
+  "common": "She sings beautiful. → She sings beautifully."
+ },
+ {
+  "title": "Subject & Predicate",
+  "goal": "Tách chủ ngữ và vị ngữ, kể cả khi chủ ngữ dài.",
+  "rules": [
+   "Với câu kể thông thường, tìm động từ đã chia trước. Sau đó hỏi ai hoặc cái gì thực hiện hành động hay ở trạng thái đó.",
+   "Chủ ngữ có thể dài hơn một từ. Trong “The boy in the red shirt smiles”, cả cụm The boy in the red shirt chỉ người cười.",
+   "Vị ngữ cho biết điều được nói về chủ ngữ. Trong “My friends play chess after school”, vị ngữ là play chess after school, không chỉ có play."
+  ],
+  "parts": [
+   [
+    "The girl",
+    "cụm mở đầu",
+    "Girl là danh từ chính của chủ ngữ."
+   ],
+   [
+    "in my class",
+    "bổ nghĩa cho girl",
+    "Cụm này giúp xác định cô bạn nào. Nó vẫn thuộc chủ ngữ."
+   ],
+   [
+    "reads",
+    "động từ chính",
+    "Từ reads mở đầu vị ngữ."
+   ],
+   [
+    "every night",
+    "thời gian",
+    "Đây là phần còn lại của vị ngữ."
+   ]
+  ],
+  "common": "My parents they work hard. → My parents work hard."
+ },
+ {
+  "title": "To be vs. Action Verbs",
+  "goal": "Phân biệt câu miêu tả với câu kể thói quen ở hiện tại đơn.",
+  "rules": [
+   "Nói ai là ai, thế nào, ở đâu có thể dùng be. I đi với am, he/she/it đi với is, you/we/they đi với are.",
+   "Khi kể thói quen, dùng động từ thường đã chia. “She reads every day.” Không đặt is ngay trước reads.",
+   "Phủ định với be dùng be + not. Với động từ thường dùng do not hoặc does not và động từ gốc. “She is reading” cũng đúng nhưng nói việc đang diễn ra."
+  ],
+  "parts": [
+   [
+    "My brother",
+    "chủ ngữ",
+    "Một người, tương ứng với he."
+   ],
+   [
+    "is",
+    "động từ nối",
+    "Dùng is để miêu tả trạng thái."
+   ],
+   [
+    "busy",
+    "tính từ",
+    "Busy tả người anh."
+   ],
+   [
+    "after school",
+    "thời gian",
+    "Cho biết khi nào anh ấy bận."
+   ]
+  ],
+  "common": "She is studies English. → She studies English."
+ },
+ {
+  "title": "S + V & S + V + O",
+  "goal": "Nhận ra động từ nào đã đủ nghĩa và động từ nào cần tân ngữ.",
+  "rules": [
+   "S là chủ ngữ, V là động từ. Trong “The baby sleeps”, sleeps đã đủ nghĩa. Cụm thời gian hay nơi chốn có thể được thêm vào nhưng không phải tân ngữ trực tiếp.",
+   "Với “Lan opens the door”, hỏi Lan mở cái gì. The door là tân ngữ trực tiếp O. Các động từ như need, enjoy và discuss thường cần tân ngữ trong mẫu câu này.",
+   "Một số động từ dùng được cả hai kiểu. “I read” nhấn mạnh hoạt động. “I read comics” nêu cụ thể thứ được đọc."
+  ],
+  "parts": [
+   [
+    "Many students",
+    "S · chủ ngữ",
+    "Nhóm người thực hiện hành động."
+   ],
+   [
+    "use",
+    "V · động từ",
+    "Hỏi các bạn sử dụng cái gì."
+   ],
+   [
+    "dictionaries",
+    "O · tân ngữ",
+    "Dictionaries trả lời cho câu hỏi use what."
+   ],
+   [
+    "in class",
+    "thông tin thêm",
+    "In class cho biết nơi diễn ra hoạt động."
+   ]
+  ],
+  "common": "We discuss about the problem. → We discuss the problem."
+ },
+ {
+  "title": "S + V + C",
+  "goal": "Mô tả hoặc gọi tên chủ ngữ bằng bổ ngữ.",
+  "rules": [
+   "C là bổ ngữ cho chủ ngữ. Trong “Lan is a student”, a student cho biết Lan là ai. Trong “Lan looks tired”, tired miêu tả Lan.",
+   "Ngoài be, có thể gặp động từ nối như seem, become, look, feel, taste, smell và sound. Khi chúng nối chủ ngữ với đặc điểm, thường dùng tính từ.",
+   "Phân biệt với tân ngữ. Trong “Lan likes her teacher”, Lan và người giáo viên là hai người khác nhau. Trong “Lan is a teacher”, cả hai cụm chỉ cùng một người."
+  ],
+  "parts": [
+   [
+    "The soup",
+    "S · chủ ngữ",
+    "Đối tượng được miêu tả."
+   ],
+   [
+    "smells",
+    "V · động từ nối",
+    "Smells cho biết cảm nhận về mùi."
+   ],
+   [
+    "wonderful",
+    "C · bổ ngữ",
+    "Wonderful miêu tả the soup, không phải cách ngửi."
+   ]
+  ],
+  "common": "He seems nervously. → He seems nervous."
+ },
+ {
+  "title": "Subject–Verb Agreement",
+  "goal": "Chia động từ theo danh từ chính trong chủ ngữ.",
+  "rules": [
+   "Ở hiện tại đơn, I, you và chủ ngữ số nhiều dùng động từ gốc. He, she, it và danh từ số ít thường thêm -s hoặc -es. Study đổi thành studies.",
+   "Đừng chia động từ theo danh từ gần nhất. Trong “The price of these books is high”, price mới là danh từ chính.",
+   "Everyone, each và every + danh từ số ít đi với động từ số ít. Hai người cùng làm một việc nối bằng and thường đi với động từ số nhiều."
+  ],
+  "parts": [
+   [
+    "The cost",
+    "danh từ chính",
+    "Cost là danh từ số ít quyết định dạng động từ."
+   ],
+   [
+    "of school supplies",
+    "bổ nghĩa",
+    "Supplies không quyết định dạng động từ ở đây."
+   ],
+   [
+    "is",
+    "động từ",
+    "Dùng is theo cost."
+   ],
+   [
+    "high",
+    "bổ ngữ",
+    "High miêu tả mức chi phí."
+   ]
+  ],
+  "common": "One of my friends live here. → One of my friends lives here."
+ },
+ {
+  "title": "Complete Sentences vs. Fragments",
+  "goal": "Biến cụm từ và mệnh đề phụ thành câu đủ ý.",
+  "rules": [
+   "Một câu kể cơ bản cần chủ ngữ và vị ngữ có động từ đã chia. “The boy near the door” mới là cụm danh từ. Thêm “is waiting” để thành câu.",
+   "Because, although và when có thể mở đầu mệnh đề phụ. Trong văn viết trang trọng, hãy nối mệnh đề này với mệnh đề chính. Đặt dấu phẩy sau mệnh đề phụ đứng đầu.",
+   "Trong “Students who live far away need buses”, who live far away chỉ bổ nghĩa cho Students. Need mới là động từ của mệnh đề chính. Câu mệnh lệnh như “Sit down.” có thể lược chủ ngữ you."
+  ],
+  "parts": [
+   [
+    "Because it rained,",
+    "mệnh đề phụ",
+    "Phần này nêu nguyên nhân, cần thêm kết quả."
+   ],
+   [
+    "we",
+    "chủ ngữ chính",
+    "We cho biết ai thực hiện hành động."
+   ],
+   [
+    "stayed home",
+    "mở đầu bằng động từ chính",
+    "Stayed home nêu kết quả và hoàn tất ý."
+   ]
+  ],
+  "common": "Although it was late. We kept studying. → Although it was late, we kept studying."
+ },
+ {
+  "title": "Review & Sentence Writing Test",
+  "goal": "Kiểm tra khả năng viết câu trước khi chuyển sang viết đoạn.",
+  "rules": [
+   "Đọc từng câu và tìm chủ ngữ cùng động từ chính. Đừng nhầm động từ bên trong mệnh đề who với động từ chính.",
+   "Kiểm tra cấu trúc sau động từ. Đó là người hoặc vật chịu tác động, hay là đặc điểm của chính chủ ngữ? Rà lại cách dùng be, động từ khuyết thiếu và đuôi -s.",
+   "Cuối cùng, đọc cả câu để chắc chắn ý chính đã trọn vẹn. Ở phần viết cuối, hãy liên kết ba câu thành một đoạn ngắn về việc học."
+  ],
+  "parts": [
+   [
+    "Students",
+    "S · chủ ngữ",
+    "Danh từ số nhiều."
+   ],
+   [
+    "who plan their time",
+    "mệnh đề bổ nghĩa",
+    "Chỉ nhóm học sinh biết sắp xếp thời gian."
+   ],
+   [
+    "often feel",
+    "cụm có động từ chính",
+    "Feel đi với chủ ngữ số nhiều. Often chỉ tần suất."
+   ],
+   [
+    "less stressed",
+    "C · bổ ngữ",
+    "Cho biết học sinh cảm thấy thế nào."
+   ]
+  ],
+  "common": "Students who study hard they can improves. → Students who study hard can improve."
+ }
+]

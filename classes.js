@@ -70,7 +70,7 @@ async function openClass(id){
  ]);
  const claimedSet=new Set(claimed),links=T.links(id);
  const skill=(key,title,detail,art)=>'<a class="t-skill" href="'+esc(links[key])+'"><span><strong>'+title+'</strong><small>'+detail+'</small>'+arrow+'</span><img alt="" src="retro-penguin.svg#'+art+'"></a>';
- const skills=skill('vocab','Học từ',vocab+' bộ từ','manage')+skill('writing','Writing',writing+' đề','writing')+skill('listening','Listening',listening+' đề','listening');
+ const skills=skill('vocab','Học từ',vocab+' bộ từ','manage')+skill('writing','Writing',writing+' đề','writing')+skill('listening','Listening',listening+' đề','listening')+skill('foundation','Foundation','Đầu vào · 10 Unit','classes');
  app.className='t-class';
  app.innerHTML=head(c.name,roster.filter(x=>x.active).length+' học sinh'+(c.active?'':' · Đã ẩn'),btn('rename-class','Đổi tên lớp')+btn('toggle',c.active?'Ẩn lớp':'Mở lớp',!c.active))+
  '<div class="t-skills">'+skills+'</div>'+
@@ -116,7 +116,7 @@ async function openClass(id){
  app.querySelectorAll('[data-roster]').forEach(b=>b.onclick=()=>run(async()=>{const r=roster.find(x=>x.id===b.dataset.roster);must(await db.from('bw_class_roster').update({active:!r.active}).eq('class_id',id).eq('id',r.id));await openClass(id)}));
  app.querySelectorAll('[data-remove-student]').forEach(b=>b.onclick=()=>{
  const r=roster.find(x=>x.id===b.dataset.removeStudent);if(!r)return;
- if(!confirm('XÓA VĨNH VIỄN '+r.name+' khỏi lớp '+c.name+'? Hồ sơ, điểm Vocabulary và toàn bộ bài Writing liên kết sẽ bị xóa. Không thể hoàn tác. Thêm lại tên sẽ tạo hồ sơ mới.'))return;
+ if(!confirm('XÓA VĨNH VIỄN '+r.name+' khỏi lớp '+c.name+'? Hồ sơ, điểm Vocabulary, tiến độ Foundation và toàn bộ bài Writing liên kết sẽ bị xóa. Không thể hoàn tác. Thêm lại tên sẽ tạo hồ sơ mới.'))return;
  run(async()=>{b.disabled=true;try{await B.rpc(db,'bw_class_delete_student',{p_class:id,p_roster:r.id});await openClass(id);note('Đã xóa vĩnh viễn '+r.name+'.')}catch(e){if(e.code==='PGRST202')throw Error('Cần chạy permanent-delete-student.sql trong Supabase trước.');throw e;}finally{b.disabled=false}});
  });
 }

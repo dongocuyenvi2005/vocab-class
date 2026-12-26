@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bandwing IELTS | Foundation</title>
+<link rel="preload" href="lexend.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="bungee.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="icon" type="image/webp" sizes="96x96" href="bandwing-icon.webp">
+<link rel="stylesheet" href="retro.css?v=6">
+<link rel="stylesheet" href="teacher.css?v=3">
+<link rel="stylesheet" href="foundation/style.css?v=1">
+</head>
+<body data-page="foundation">
+<button type="button" id="menu-toggle" aria-label="Mở menu" title="Mở menu" aria-haspopup="dialog" aria-controls="site-menu" aria-expanded="false"></button>
+<dialog class="sidebar" id="site-menu" aria-label="Menu Bandwing">
+<button type="button" class="menu-close" aria-label="Đóng menu" title="Đóng menu"></button>
+<a href="./" class="brand bandwing-brand" aria-label="Về trang chủ Bandwing IELTS" title="Về trang chủ"><img class="bandwing-logo" src="bandwing-logo.webp" width="832" height="344" alt="Bandwing IELTS"><span class="bandwing-slogan">Give your band wings.</span></a>
+<div class="sidebottom"><button type="button" onclick="location.href='./?login=teacher'">Đăng nhập giáo viên</button></div>
+<nav class="nav" aria-label="Điều hướng">
+<button type="button" onclick="location.href='./'">Học từ</button>
+<button type="button" onclick="location.href='writing.html'">Writing</button>
+<button type="button" onclick="location.href='practice.html?skill=listening'">Listening</button>
+<button type="button" class="active" aria-current="page" onclick="location.reload()">Foundation</button>
+</nav></dialog>
+<script src="sidebar.js?v=1"></script>
+<main><div class="retro-art" aria-hidden="true"></div>
+<div id="notice" class="error" role="alert" hidden></div>
+<section id="app"><div class="head"><h1>Foundation</h1></div><div class="panel">Đang mở lộ trình…</div></section></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script src="classroom.js?v=3-name-login"></script>
+<script src="teacher-nav.js?v=foundation-1"></script>
+<script src="foundation/app.js?v=1"></script>
+</body></html>

@@ -193,9 +193,16 @@ function voicePlayer(data){
  if(typeof data!=='string'||!/^data:audio\/(webm|ogg|mp4);base64,[A-Za-z0-9+/]+=*$/.test(data))return '';
  return '<audio controls preload="none" aria-label="Nghe giải thích" style="display:block;width:100%;max-width:360px" src="'+data+'"></audio>';
 }
+// Optional remediation per annotation. The existing return RPC saves this with the mark.
+const foundationTopics=['','Danh từ và đại từ','Động từ','Tính từ và trạng từ','Chủ ngữ và vị ngữ','Be và động từ thường','S + V (+ O)','S + V + C','Hòa hợp chủ vị','Câu thiếu thành phần','Viết câu tổng hợp','Modal + động từ nguyên mẫu'];
+function foundationLabel(m,i,editable,submission){
+ const u=Number(m.foundation)||0;
+ if(!editable)return foundationTopics[u]?'<p><a class="w-link" href="foundation.html?work='+encodeURIComponent(submission||'')+'&amp;topic='+u+'">Foundation · '+esc(foundationTopics[u])+' →</a></p>':'';
+ return '<label style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px">Foundation<select aria-label="Nhãn lỗi Foundation '+(i+1)+'" style="width:auto;max-width:100%;font-size:14px;padding:5px" data-fdn="'+i+'">'+foundationTopics.map((name,n)=>'<option value="'+n+'"'+(n===u?' selected':'')+'>'+esc(name||'Không giao bài ôn')+'</option>').join('')+'</select></label>';
+}
 function annotationsHTML(s,editable=false){
  const marks=(Array.isArray(s.annotations)?s.annotations:[]).slice().sort(compareMarks);
- return marks.map((m,i)=>'<div class="w-annotation"><div class="w-actions"><strong>['+(i+1)+'] '+esc(typeName[m.type]||m.type)+'</strong>'+(editable?'<button type="button" data-edit-mark="'+i+'">Sửa / ghi âm</button><button type="button" data-remove-mark="'+i+'">Bỏ</button>':'')+'</div><p>'+(m.type==='insert'?'<strong>+ '+esc(m.replacement)+'</strong>':'“'+esc(String(s.essay).slice(m.start,m.end))+'”')+(m.type==='replace'?' → <strong>'+esc(m.replacement)+'</strong>':'')+'</p>'+(m.comment?'<p>'+esc(m.comment)+'</p>':'')+voicePlayer(m.voice)+'</div>').join('');
+ return marks.map((m,i)=>'<div class="w-annotation"><div class="w-actions"><strong>['+(i+1)+'] '+esc(typeName[m.type]||m.type)+'</strong>'+(editable?'<button type="button" data-edit-mark="'+i+'">Sửa / ghi âm</button><button type="button" data-remove-mark="'+i+'">Bỏ</button>':'')+'</div><p>'+(m.type==='insert'?'<strong>+ '+esc(m.replacement)+'</strong>':'“'+esc(String(s.essay).slice(m.start,m.end))+'”')+(m.type==='replace'?' → <strong>'+esc(m.replacement)+'</strong>':'')+'</p>'+(m.comment?'<p>'+esc(m.comment)+'</p>':'')+voicePlayer(m.voice)+foundationLabel(m,i,editable,s.id)+'</div>').join('');
 }
 function scoreHTML(s,a){return '<div class="w-scoreboard">'+[[taskCriterion(a),s.ta],['CC',s.cc],['LR',s.lr],['GRA',s.gra],['Overall',s.overall]].map(([k,v])=>'<div><small>'+k+'</small><strong>'+band(v)+'</strong></div>').join('')+'</div>';}
 function feedbackHTML(s,a){s={...s,annotations:unpack(s.annotations)};return s.returned_at?scoreHTML(s,a)+markHTML(s)+(s.annotations?.length?'<div class="w-list w-section">'+annotationsHTML(s)+'</div>':'')+'<h3>Nhận xét chung</h3><div class="w-feedback">'+esc(s.feedback||'Không có nhận xét chung.')+'</div>':'<div class="w-marked">'+esc(s.essay)+'</div><p class="w-note">Đang chờ giáo viên chấm.</p>';}
@@ -526,6 +533,11 @@ async function teacherGrade(id,a){
   original.innerHTML=markHTML(temp,true);
   $('grade-marks').innerHTML=annotationsHTML(temp,true)||'<p class="w-note">Chưa có chỗ sửa trực tiếp.</p>';
   hydrate($('grade-marks'));
+  $('grade-marks').querySelectorAll('[data-fdn]').forEach(el=>el.onchange=()=>{
+   const i=Number(el.dataset.fdn),prev=draft.annotations[i];if(!prev)return;
+   const next={...prev};if(el.value==='0')delete next.foundation;else next.foundation=Number(el.value);
+   if(session||!commit(draft.annotations.map(m=>m===prev?next:m)))el.value=String(prev.foundation||0);
+  });
   $('undo-edit').disabled=!undo.length;$('redo-edit').disabled=!redo.length;
   app.querySelectorAll('[data-remove-mark]').forEach(b=>b.onclick=()=>{
    if(session)return;
@@ -551,7 +563,7 @@ async function teacherGrade(id,a){
   const type=selection.start===selection.end?'insert':markType==='replace'&&!replacement.value.trim()&&(voice||comment.value.trim())?'comment':markType;
   if((type==='insert'&&!replacement.value||type==='replace'&&!replacement.value.trim())){status('Nhập nội dung thay thế.');return false;}
   if(type==='comment'&&!comment.value.trim()&&!voice){status('Nhập nhận xét hoặc ghi âm.');return false;}
-  const mark={...selection,type,replacement:['insert','replace'].includes(type)?replacement.value:'',comment:comment.value,...(voice?{voice}:{})};
+  const mark={...selection,...(editing?.foundation?{foundation:editing.foundation}:{}),type,replacement:['insert','replace'].includes(type)?replacement.value:'',comment:comment.value,...(voice?{voice}:{})};
   const next=draft.annotations.filter(m=>m!==editing).concat(mark);
   return commit(next);
  }
