@@ -75,11 +75,11 @@ body.bk-mode #practice-app.sheet-mode[data-sheet="4"]{--paper:#eef5e6;--panel:#e
 #practice-app.sheet-mode .lis-text-gap .lis-text-field{background:transparent!important;color:var(--ink)!important;padding:1px 4px!important;border:0!important;border-bottom:2px solid var(--ink)!important;border-radius:0!important;font:.97em/1.35 var(--face)!important;scroll-margin:48px}
 #practice-app.sheet-mode .lis-text-gap .lis-text-field:focus{border-bottom-color:#bc8000!important;outline:none!important;background:#f7c44818!important}
 #practice-app.sheet-mode .lis-text-gap:focus-within .lis-q-badge{background:var(--gold)}
-#practice-app.sheet-mode .lis-text-document .lis-text-option{white-space:normal;line-height:1.52;scroll-margin:0;border-radius:10px!important;background:transparent!important}
+#practice-app.sheet-mode .lis-text-document .lis-text-option{width:100%;white-space:normal;line-height:1.52;scroll-margin:0;border-radius:10px!important;background:transparent!important}
 #practice-app.sheet-mode .lis-text-document .lis-text-option[aria-pressed=true]{background:#fff3cd!important;border-color:#ca9422!important}
 #practice-app.sheet-mode .lis-text-option[aria-pressed=true] .lis-option-letter{background:var(--gold);border-color:var(--ink);color:var(--ink)}
 #practice-app.sheet-mode .lis-text-document .lis-figure .bk-page{margin:0}
-#practice-app.sheet-mode .sheet-stack{width:clamp(var(--page-min),100%,var(--page-w));margin:0 auto;padding:12px 0 60px;container-type:inline-size}
+#practice-app.sheet-mode .sheet-stack{width:clamp(var(--page-min),var(--page-scale),var(--page-w));margin:0 auto;padding:12px 0 60px;container-type:inline-size}
 #practice-app.sheet-mode .sheet-page{position:relative;width:100%;overflow:hidden;margin:0 0 12px;isolation:isolate}
 #practice-app.sheet-mode .sheet-page>img{display:block;position:absolute;left:3.017241%;width:93.965517%!important;max-width:none!important;object-fit:fill;margin:0;border:0;padding:0;mix-blend-mode:multiply;user-select:none;-webkit-user-drag:none}
 #practice-app.sheet-mode .sheet-box{display:flex;align-items:center;position:absolute;transform:translateY(-75%);margin:0;padding:0;z-index:1;height:2.14cqw;min-height:16px;max-height:38px;touch-action:manipulation}
@@ -128,4 +128,18 @@ body.bk-mode:has(.sheet-mode) #practice-note:not(.bad){display:none!important}
  .sheet-mode .paper-top,.sheet-mode .paper-play{padding:3px 6px;flex-wrap:nowrap}
  .sheet-mode .bk-numbers,.sheet-mode .paper-play .bk-tabs{flex:1;order:0}
  .sheet-mode .paper-tools{flex:0 1 auto;order:0}
+}
+
+#practice-app.sheet-mode .sheet-page{background:var(--paper)}
+#practice-app.sheet-mode .paper-play audio{display:none}
+#practice-app.sheet-mode .paper-main [data-paint]::selection{background:#ffdf77;color:#161617}
+#practice-app.sheet-mode .paper-main .lis-text-table th,#practice-app.sheet-mode .paper-main .lis-text-table td{display:table-cell}
+#practice-app.sheet-mode .sheet-box.slot:focus-within input{max-width:30vw!important}
+#practice-app.sheet-mode .paper-controls #pen-open[data-ink="x"]{background:#dedddd}
+@media(max-width:500px){
+ #practice-app.sheet-mode .paper-tools{gap:4px}
+ #practice-app.sheet-mode .paper-shades button{width:16px;min-height:16px}
+ #practice-app.sheet-mode #paper-font{width:76px}
+ #practice-app.sheet-mode .paper-tools svg{display:none}
+ #practice-app.sheet-mode .paper-label>span{font-size:10px}
 }

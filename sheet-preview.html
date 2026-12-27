@@ -231,7 +231,7 @@ button.primary,.nav button.active,.w-nav-link.active{font-weight:700}
 <link rel="stylesheet" href="retro.css?v=5">
 <link rel="stylesheet" href="listening-vol3.css?v=practice-25">
 <link rel="stylesheet" href="teacher.css?v=3">
-<link rel="stylesheet" href="listening-sheet.css?v=sheet-27-1">
+<link rel="stylesheet" href="listening-sheet.css?v=sheet-27-2">
 </head>
 <body data-page="listening">
 <button type="button" id="menu-toggle" aria-label="Mở menu" title="Mở menu" aria-haspopup="dialog" aria-controls="site-menu" aria-expanded="false"></button>
@@ -243,7 +243,7 @@ button.primary,.nav button.active,.w-nav-link.active{font-weight:700}
 
 <main><div class="retro-art" aria-hidden="true"></div><div class="w-page"><div id="practice-note" class="w-notice" role="status" aria-live="polite"></div><section id="practice-app">Đang kết nối…</section></div></main>
 <script src="classroom.js?v=3-name-login"></script>
-<script src="listening-vol3.js?v=sheet-27-1"></script>
+<script src="listening-vol3.js?v=sheet-27-2"></script>
 <script>
 const sample=`## Questions 1–6
 Complete the table below.
@@ -262,11 +262,37 @@ Complete the table below.
 >B ticket
 >C pencil
 >D bottle`;
+// Standalone test fixture. No live student services.
 const app=document.querySelector('#practice-app');
-const ctx={app,profile:{id:'offline-preview'},note(msg){document.querySelector('#practice-note').textContent=msg||''},back(){location.reload()},run(fn){return fn()},async rpc(method,params){
+function silence(){
+ const data=new Uint8Array(44+8000*24),v=new DataView(data.buffer);
+ const put=(i,t)=>data.set(new TextEncoder().encode(t),i);
+ put(0,'RIFF');v.setUint32(4,data.length-8,true);put(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
+ v.setUint32(24,8000,true);v.setUint32(28,8000,true);v.setUint16(32,1,true);v.setUint16(34,8,true);put(36,'data');v.setUint32(40,data.length-44,true);
+ data.fill(128,44);let s='';for(let b of data)s+=String.fromCharCode(b);return btoa(s);
+}
+const rows=[1,2,3,4].map(n=>({id:'demo-part-'+n,title:'Vol 01 · Test 1 · Part '+n+' · Preview'}));
+const ctx={app,profile:{id:'test-offline'},note(msg){document.querySelector('#practice-note').textContent=msg||''},back(){location.reload()},run(fn){return fn()},async rpc(method,params){
  if(method==='bw_lis_start')return {passed:true,vocab:[]};
- if(method==='bw_lis_material')return {topic:'Open day · Bài mẫu',part:1,page_count:0,audio_chunks:0,questions:Array.from({length:10},(_,i)=>({number:i+1,...(!i?{inlinePaper:sample}:{})}))};
- if(method==='bw_lis_submit_attempt')return alert('Demo');
+ if(method==='bw_lis_exam'){
+  const n=params.p_rows.reduce((s,r)=>s+r.answers.filter(a=>a.trim()).length,0);
+  return {score:n}
+ }
+ const n=rows.findIndex(x=>x.id===params.p_assignment)+1;
+ const offset=10*(n-1);
+ if(method==='bw_lis_material'){
+  const paper=sample.replace(/\{(\d+)\}/g,(_,i)=>'{'+(offset+Number(i))+'}').replace('?9,10','?'+(offset+9)+','+(offset+10)).replace('1–6',1+offset+'–'+(6+offset)).replace('7–10',7+offset+'–'+(10+offset));
+  const meta=n%2?{inlinePaper:paper}:{inlineLayout:[[1000,100,900,Array.from({length:10},(_,i)=>[i,360,180+i*70,132,'d'])]]};
+  return {topic:'Bản thử · Âm thanh im lặng',part:n,page_count:n%2?0:1,audio_chunks:1,questions:Array.from({length:10},(_,i)=>({number:offset+i+1,...(!i?meta:{})}))}
+ }
+ if(method==='bw_lis_asset'){
+  if(params.p_kind==='audio')return silence();
+  const c=document.createElement('canvas');c.width=1090;c.height=1000;
+  const d=c.getContext('2d');d.fillStyle='white';d.fillRect(0,0,1090,1000);
+  d.font='21px Arial';d.fillStyle='black';
+  for(let i=0;i<10;i++)d.fillText('The library needs  '+(offset+i+1)+'   ........................    to open on Monday.',100,180+i*70);
+  return c.toDataURL("image/webp").split(',')[1];
+ }
 }};
-BWListening.mount(ctx,{title:'Vol 01 · Test 1 · Part 1 · Demo',id:'preview-part'}).catch(e=>ctx.note(e.message));
+BWListening.fullTest(ctx,rows).catch(e=>ctx.note(e.message));
 </script></body></html>
