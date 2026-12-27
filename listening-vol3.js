@@ -73,6 +73,18 @@ window.BWListening=(()=>{
   if(!e.maps?.length)return '';
   return '<div class="bw-pairs"><h4>Paraphrasing</h4><small>Câu hỏi ↔ '+(reading?'Bài đọc':'Bài nghe')+'</small>'+e.maps.map(([a,b,c])=>'<p><b>'+esc(a)+'</b> ↔ <strong>'+esc(b)+'</strong>'+(c?'<br><small>'+esc(c)+'</small>':'')+'</p>').join('')+'</div>';
  }
+
+ function scriptContextHtml(e){
+  const main='<blockquote class="lis-quote" lang="en">'+evidenceScript(e)+'</blockquote>';
+  if(typeof e.script_context==='string'&&e.script_context.trim()){
+   return '<h4>Script dẫn chứng mở rộng</h4><p class="lis-script-source">'+esc(e.context_source||'Transcript nguồn')+' · Có thêm các câu trước và sau; bản chép nguồn có thể còn lỗi nhận dạng và dài hơn audio dẫn chứng ngắn.</p>'+
+    '<blockquote class="lis-quote lis-long-script" lang="en">'+evidenceScript({...e,evidence:e.script_context})+'</blockquote>'+
+    '<details class="lis-core-quote"><summary>Trích đoạn trọng tâm của câu hỏi</summary>'+main+'</details>';
+  }
+  const extras=Array.isArray(e.context_nearby)?e.context_nearby.filter(x=>x?.evidence):[];
+  return '<h4>Script dẫn chứng đã lưu</h4>'+main+'<p class="lis-script-source">Chưa đối chiếu được transcript đầy đủ. Các trích đoạn liền kề bên dưới không phải một bản chép liền mạch.</p>'+
+    (extras.length?'<div class="lis-nearby"><h4>Ngữ cảnh liền kề</h4>'+extras.map(x=>'<section><small>Câu '+esc(x.number)+(x.clip&&Number.isFinite(x.clip.start)&&Number.isFinite(x.clip.end)?' · '+clipTime(x.clip.start)+'–'+clipTime(x.clip.end):'')+'</small><blockquote class="lis-quote" lang="en">'+esc(x.evidence)+'</blockquote></section>').join('')+'</div>':'');
+ }
  function evidenceHtml(n,m,e){
   const [key,...aliases]=keyForms(m);
   const heading='<div class="lis-evidence-heading"><span>Câu '+n+' · '+(m.status==='correct'?'Đúng':m.status==='blank'?'Bỏ trống':'Sai')+'</span>'+
@@ -82,11 +94,12 @@ window.BWListening=(()=>{
   const c=e.clip,range=c&&Number.isFinite(c.start)&&Number.isFinite(c.end)
    ?'<p class="lis-clip-range">'+clipTime(c.start)+' – '+clipTime(c.end)+' · '+Math.round(c.end-c.start)+' giây trong bài nghe</p>':'';
   return heading+'<div class="lis-evidence-audio"><button type="button" id="lis-play-evidence" class="primary">'+paperIcon('play',15)+' Nghe dẫn chứng</button>'+
+   (range?'<button type="button" id="lis-play-context">Nghe rộng hơn (±15 giây)</button>':'')+
    '<audio id="lis-review-player" controls preload="metadata" hidden></audio>'+range+'<p id="lis-clip-status" role="status"></p></div>'+
-   '<h4>Script dẫn chứng</h4><blockquote class="lis-quote" lang="en">'+evidenceScript(e)+'</blockquote>'+
+   scriptContextHtml(e)+
    (e.uncertain?'<p class="lis-review-note">'+(String(e.evidence).includes('[…]')?'Dấu […] chỉ chỗ chưa nghe rõ trong bản chép. Audio vẫn giữ nguyên đoạn này.':'Cần đối chiếu thêm bản chép với audio gốc.')+'</p>':'')+
    (c?.approximate?'<p class="lis-review-note">Mốc thời gian ước lượng.</p>':'')+
-   mappingHtml(e)+'<div class="lis-evidence-explain"><h4>Vì sao chọn đáp án này?</h4><p>'+esc(e.paraphrase)+'</p><h4>Dịch nghĩa</h4><p>'+esc(e.translation)+'</p></div>';
+   mappingHtml(e)+'<div class="lis-evidence-explain"><h4>Vì sao chọn đáp án này?</h4><p>'+esc(e.paraphrase)+'</p><h4>Dịch đoạn trọng tâm</h4><p>'+esc(e.translation)+'</p></div>';
  }
  function reviewControl(m){
   const ok=m.status==='correct',blank=m.status==='blank',n=Number(m.number);
@@ -651,10 +664,105 @@ window.BWListening=(()=>{
  }
 
 
- function artHTML(word){
-   const icon=word.art||'📖',code=[...icon].map(x=>x.codePointAt(0).toString(16)).filter(x=>x!=='fe0f'||icon.includes('\u200d')).join('-');
-   return '<span class="bk-illustration" aria-hidden="true"><span>'+esc(icon)+'</span><img hidden width="76" height="76" alt="" referrerpolicy="no-referrer" decoding="async" src="https://cdn.jsdelivr.net/gh/jdecked/twemoji@16.0.1/assets/svg/'+code+'.svg"></span>';
+
+ // Wikimedia Commons: use photographs with a verifiable, relevant filename and a reusable licence.
+ // No emoji fallback: it is better to omit an uncertain picture than teach the wrong meaning.
+ const photoCache=new Map();
+ const photoQueries={
+  "harvest":["fruit harvesting","harvest","fruit"],"cultivation":["crop cultivation","crop"],
+  "agriculture":["agricultural field","agricultur"],"farmland":["farmland","farmland"],
+  "landscape":["landscape","landscape"],"woodland":["woodland","woodland"],"vegetation":["vegetation","vegetation"],
+  "conservation":["wildlife conservation","conservation"],"habitat":["wildlife habitat","habitat"],
+  "archaeologist":["archaeological excavation","excavat"],"archaeological":["archaeological excavation","archaeolog"],
+  "bacteria":["bacteria microscopy","bacter"],"fertilizer":["fertilizer","fertiliz"],"fertiliser":["fertiliser","fertilis"],
+  "footwear":["footwear shoes","shoe"],"physiotherapy":["physiotherapy exercise","physiotherap"],
+  "voucher":["voucher coupon","voucher"],"documentation":["paper documents","document"],
+  "identification":["identity card","identity card"],"deposit":["security deposit receipt","deposit"],
+  "residential":["residential building","residential"],"construction":["building construction","construction"],
+  "manufacturer":["factory manufacturing","manufactur"],"manufacturing":["factory manufacturing","manufactur"],
+  "manufacture":["factory manufacturing","manufactur"],"machinery":["industrial machinery","machinery"],
+  "appliance":["household appliance","appliance"],"antique":["antique furniture","antique"],
+  "consultation":["medical consultation","consultation"],"childcare":["childcare centre","childcare"],
+  "refreshments":["refreshment table","refreshment"],"rehearsal":["orchestra rehearsal","rehearsal"],
+  "migration":["bird migration","migration"],"species":["wildlife species","species"],
+  "satellite":["artificial satellite","satellite"],"trail":["hiking trail","trail"],
+  "textile":["textile weaving","textile"],"geology":["geological rock layers","geolog"],
+  "altitude":["mountain altitude","altitude"],"nutrient":["food nutrients","nutrient"],
+  "component":["electronic component","component"],"emissions":["vehicle exhaust emissions","emission"],
+  "endangered":["endangered species","endangered"],"layout":["floor plan layout","floor plan"],
+  "organic":["organic produce","organic"],"calculation":["mathematical calculation","calculat"],
+  "observation":["scientific observation","observation"],"demonstration":["science demonstration","demonstration"],
+  "interviewee":["job interview","interview"],"applicant":["job interview","interview"],
+  "recruitment":["job interview","interview"],"refurbish":["building renovation","renovat"]
+ };
+ function photoQuery(word){
+  const term=String(word.word||'').toLowerCase().trim().replace(/\s*\([^)]*\)\s*$/,'');
+  if(!term||term.length>80)return null;
+  const meaning=String(word.meaning||'').toLowerCase();
+  // A word with several senses is searched only when its Vietnamese sense fits the illustration.
+  if(term==='deposit'&&!/cọc|gửi tiền/.test(meaning))return null;
+  if(term==='construction'&&!/xây|thi công/.test(meaning))return null;
+  if(term==='migration'&&/người|dân số|lao động/.test(meaning))return ['human migration','migration'];
+  if(term==='migration'&&!/chim|di cư/.test(meaning))return null;
+  if(term==='consultation'&&!/khám|tư vấn/.test(meaning))return null;
+  if(photoQueries[term])return photoQueries[term];
+  // The definition must signal something concrete; abstract vocabulary remains text-only.
+  if(!/^(?:cái |con |chiếc |loài )?(?:cây|hoa|quả|chim|cá|côn trùng|động vật|thực vật|nấm|vi khuẩn|núi|đồi|sông|hồ|bãi biển|rừng|đầm|đảo|đất|đá|khoáng|mỏ|hang|tàu|xe|máy|thiết bị|dụng cụ|công cụ|tòa nhà|cầu|nhà máy|bến|cảng|đường|vườn|trang trại|giày|áo|quần|mũ|bánh|thực phẩm|thức ăn|đồ uống|bảo tàng|nhà kho|sân vận động|bệnh viện|thư viện|tháp|lều|bàn|ghế|giường|vải|đồ gỗ|kính|hộp|túi)(?:\b|$|\s)/u.test(meaning))return null;
+  if(!/^[a-z][a-z -]+$/.test(term))return null;
+  const words=term.split(/[\s-]+/).filter(x=>x.length>2&&!['the','and','with','for','from'].includes(x));
+  return words.length?[term,...words]:null;
  }
+ const plainMeta=s=>new DOMParser().parseFromString(String(s||''),'text/html').body.textContent.trim();
+ function validCommonsUrl(value,host){try{const u=new URL(value);return u.protocol==='https:'&&u.hostname===host?u.href:''}catch{return ''}}
+ function getPhoto(spec){
+  const key=spec.join('|');if(photoCache.has(key))return photoCache.get(key);
+  const task=(async()=>{
+   const params=new URLSearchParams({action:'query',format:'json',origin:'*',generator:'search',gsrnamespace:'6',gsrlimit:'12',gsrsearch:spec[0],prop:'imageinfo',iiprop:'url|mime|extmetadata',iiurlwidth:'420',iiextmetadatafilter:'LicenseShortName|Artist|Attribution|ImageDescription'});
+   const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),6500);
+   try{
+    const response=await fetch('https://commons.wikimedia.org/w/api.php?'+params,{signal:abort.signal,credentials:'omit',referrerPolicy:'no-referrer'});
+    if(!response.ok)return null;
+    const result=await response.json();
+    for(const page of Object.values(result.query?.pages||{}).sort((a,b)=>(a.index||0)-(b.index||0))){
+     const i=page.imageinfo?.[0],meta=i?.extmetadata||{},file=String(page.title||'').toLowerCase().replace(/[_-]/g,' ');
+     if(!i||!/^image\/(?:jpeg|png|webp)$/.test(i.mime||'')||!spec.slice(1).every(word=>file.includes(word.toLowerCase())))continue;
+     if(/\b(?:logo|icon|flag|poster|stamp|screenshot|coat of arms|map|chart)\b/.test(file))continue;
+     const licence=plainMeta(meta.LicenseShortName?.value);
+     if(!/^(?:CC BY(?:-SA)?(?: [234]\.\d)?|CC0(?: 1\.0)?|Public domain|PDM(?: 1\.0)?)$/i.test(licence))continue;
+     const url=validCommonsUrl(i.thumburl||i.url,'upload.wikimedia.org'),source=validCommonsUrl(i.descriptionurl,'commons.wikimedia.org');
+     if(!url||!source)continue;
+     const credit=plainMeta(meta.Attribution?.value||meta.Artist?.value);
+     if(/^CC BY/i.test(licence)&&!credit)continue;
+     return {url,source,credit,licence};
+    }
+    return null;
+   }catch{return null}finally{clearTimeout(timer)}
+  })();
+  photoCache.set(key,task);return task;
+ }
+ function artHTML(word){return photoQuery(word)?'<span class="bk-photo" hidden><img alt="" referrerpolicy="no-referrer" decoding="async"></span>':''}
+ function loadCardPhoto(card,word){
+  const spec=photoQuery(word),slot=card.querySelector('.bk-photo');
+  if(!spec||!slot)return;
+  const credit=document.createElement('small');credit.className='bk-credit';credit.hidden=true;
+  card.insertAdjacentElement('afterend',credit);
+  // Painting the current card never waits on a third-party image.
+  setTimeout(async()=>{
+   if(!card.isConnected)return;
+   const data=await getPhoto(spec);if(!data||!card.isConnected)return;
+   const img=slot.querySelector('img');
+   img.onload=()=>{
+    if(!card.isConnected)return;
+    slot.hidden=false;credit.hidden=false;
+    const link=document.createElement('a');link.href=data.source;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Nguồn ảnh · Wikimedia Commons · '+data.licence;
+    credit.replaceChildren(link);
+    if(data.credit)credit.append(document.createTextNode(' · '+data.credit));
+   };
+   img.onerror=()=>{slot.hidden=true;credit.hidden=true};
+   img.alt='Ảnh minh họa: '+word.word;img.src=data.url;
+  },160);
+ }
+
  function teacherProgress(roster,progress){
   const map=new Map(progress.map(p=>[p.roster_id,p]));
   const rows=roster.map(r=>{
@@ -743,8 +851,7 @@ window.BWListening=(()=>{
    const done=viewed.size>=total;
    set(head(0,'Học '+total+' từ và cụm từ · B2+')+'<section class="w-panel lis-study"><div class="lis-progress"><span>Đã xem '+viewed.size+'/'+total+' thẻ</span><progress aria-label="Tiến độ xem thẻ" max="'+total+'" value="'+viewed.size+'"></progress></div><button type="button" class="cardflip lis-study-card '+(flipped?'card-back':'card-front')+(motion?' motion-'+motion:'')+'" id="lis-flip" aria-label="Lật thẻ">'+artHTML(word)+'<span class="term">'+esc(flipped?word.meaning:word.word)+'</span>'+(!flipped&&word.ipa?'<span class="lis-study-ipa">'+esc(word.ipa)+'</span>':'')+'<span class="hint">Bấm để lật thẻ</span></button><div class="lis-study-actions">'+btn('lis-prev','← Trước')+btn('lis-tts','🔊 Phát âm')+'<strong aria-live="polite">'+(index+1)+' / '+total+'</strong>'+btn('lis-next','Tiếp →')+'</div>'+(db.score!=null&&!db.passed?'<p class="lis-alert">Lần trước: '+db.score+'/'+(db.score_total||10)+'. Cần đạt tối thiểu '+required+'.</p>':'')+'<button type="button" class="primary lis-quiz-start" id="lis-quiz-start" '+(done?'':'disabled')+'>Bắt đầu khảo '+quizSize+' câu</button></section>');
    const card=get('lis-flip');
-   const pic=card.querySelector('.bk-illustration img');if(pic){pic.onload=()=>{pic.hidden=false;pic.previousElementSibling.hidden=true};if(pic.complete&&pic.naturalWidth)pic.onload()}
-   card.parentElement.insertAdjacentHTML('beforeend','<small class="bk-credit">Minh họa · <a href="https://github.com/jdecked/twemoji" rel="noopener" target="_blank">Twemoji</a> © Twitter &amp; contributors · <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener" target="_blank">CC BY 4.0</a></small>');
+   loadCardPhoto(card,word);
    bind('lis-flip',()=>{if(Date.now()<suppressFlipUntil)return;flipped=!flipped;study(flipped?'flip-front':'flip-back',true)});
    let touch=null;
    card.addEventListener('touchstart',e=>{touch=e.touches.length===1?{x:e.touches[0].clientX,y:e.touches[0].clientY,id:e.touches[0].identifier}:null},{passive:true});
@@ -873,14 +980,31 @@ window.BWListening=(()=>{
     }
     if(!e)return;
     const player=get('lis-review-player'),status=get('lis-clip-status'),play=get('lis-play-evidence');
-    async function listen(){
+
+    const contextPlay=get('lis-play-context');
+    async function listen(expanded=false){
      if(!e.clip){status.textContent='Chưa có mốc audio cho câu này.';return}
-     play.disabled=true;status.textContent='Đang tải đoạn dẫn chứng…';
-     try{const exact=e.clip.byte_start!=null&&m.status!=='correct';const url=exact?await clipUrl(n):await loadAudio();if(closed||generation!==seq||get('lis-evidence-content')!==pane)return;player.src=url;player.hidden=false;if(!exact){player.onloadedmetadata=()=>{player.currentTime=e.clip.start};player.ontimeupdate=()=>{if(player.currentTime>=e.clip.end)player.pause()};player.onplay=()=>{if(player.currentTime<e.clip.start||player.currentTime>=e.clip.end)player.currentTime=e.clip.start}}status.textContent='';try{await player.play()}catch{if(generation===seq)status.textContent='Bấm nút phát trên thanh audio để nghe.'}}
-     catch(err){if(!closed&&generation===seq)status.textContent='Không tải được đoạn dẫn chứng. Bấm nghe để thử lại.'}
-     finally{if(!closed&&generation===seq)play.disabled=false}
+     play.disabled=true;if(contextPlay)contextPlay.disabled=true;status.textContent='Đang tải đoạn dẫn chứng…';
+     try{
+      player.pause();player.onloadedmetadata=null;player.ontimeupdate=null;player.onplay=null;
+      const exact=!expanded&&e.clip.byte_start!=null&&m.status!=='correct';
+      const url=exact?await clipUrl(n):await loadAudio();
+      if(closed||generation!==seq||get('lis-evidence-content')!==pane)return;
+      const start=Math.max(0,e.clip.start-(expanded?15:0)),end=e.clip.end+(expanded?15:0);
+      if(!exact){
+       const seek=()=>{player.currentTime=start};
+       player.onloadedmetadata=seek;
+       player.ontimeupdate=()=>{if(player.currentTime>=end)player.pause()};
+       player.onplay=()=>{if(player.currentTime<start||player.currentTime>=end)player.currentTime=start};
+      }
+      if(player.src!==url){player.src=url}else if(!exact&&player.readyState>=1)player.currentTime=start;else if(exact&&player.readyState>=1)player.currentTime=0;
+      player.hidden=false;status.textContent=expanded?'Đang phát khoảng '+clipTime(start)+' – '+clipTime(end)+' (ước lượng).':'';
+      try{await player.play()}catch{if(generation===seq)status.textContent='Bấm nút phát trên thanh audio để nghe.'}
+     }catch(err){if(!closed&&generation===seq)status.textContent='Không tải được đoạn dẫn chứng. Bấm nghe để thử lại.'}
+     finally{if(!closed&&generation===seq){play.disabled=false;if(contextPlay)contextPlay.disabled=false}}
     }
-    play.onclick=listen;
+    play.onclick=()=>listen(false);
+    if(contextPlay)contextPlay.onclick=()=>listen(true);
     if(autoplay){if(window.innerWidth<=800)get('lis-evidence-panel')?.scrollIntoView({block:'start',behavior:'smooth'});await listen()}
    }
    const bindReview=()=>{app.querySelectorAll('[data-review-q]').forEach(b=>b.onclick=()=>select(Number(b.dataset.reviewQ),true));selection()};

@@ -203,7 +203,7 @@ function vocabActivity(event) {
       if(event==='submit')state.result.review?.forEach(({chosen,correct},i)=>{
         const q=state.quiz[i];
         if(q&&chosen===correct){
-          const en=q.direction==='en-vi'?q.prompt:q.options[correct];
+          const en=['en-vi','en-ipa'].includes(q.direction)?q.prompt:q.options[correct];
           if(en)words.add(key(en));
         }
       });
@@ -383,7 +383,7 @@ function renderQuiz(){
   html(`<div class="study"><div class="head quiz-head"><div><h1>Kiểm tra</h1><small>${esc(deckOf(state.deck)?.name||'')} · ${esc(state.learner)}</small></div>
   ${button('back-to-cards','← Quay lại flashcard',false,'aria-haspopup="dialog"')}<strong>${i+1}/15</strong></div>
   <div class="progress" id="quiz-progress" role="progressbar" aria-valuemin="0" aria-valuemax="15" aria-valuenow="${answered}"><div style="width:${answered/15*100}%"></div></div>
-  <div class="panel"><small>${q.direction==='en-vi'?'Chọn nghĩa tiếng Việt':'Chọn từ tiếng Anh'}</small><h2 style="font-size:clamp(25px,4vw,38px);margin-top:10px;overflow-wrap:anywhere">${esc(q.prompt)}</h2></div>
+  <div class="panel"><small>${({'en-vi':'Chọn nghĩa tiếng Việt','vi-en':'Chọn từ tiếng Anh','ipa-en':'Đọc IPA và chọn từ tiếng Anh','en-ipa':'Chọn phiên âm IPA đúng'}[q.direction]||'Chọn đáp án đúng')}</small><h2 style="font-size:clamp(25px,4vw,38px);margin-top:10px;overflow-wrap:anywhere">${esc(q.prompt)}</h2></div>
   <div class="options" role="group" aria-label="Đáp án">${q.options.map((o,j)=>`<button class="option ${state.answers[i]===j?'selected':''}" type="button" data-answer="${j}" aria-pressed="${state.answers[i]===j}"><span class="letter">${'ABCD'[j]}</span><span>${esc(o)}</span></button>`).join('')}</div>
   <div class="study-actions">${button('prev-q','← Câu trước',false,i===0?'disabled':'')}<small id="quiz-answered">Đã trả lời ${answered}/15</small>${i===14?button('submit-q','Nộp bài',true,answered===15?'':'disabled'):button('next-q','Câu tiếp →',true,state.answers[i]===null?'disabled':'')}</div></div>`);
   const options=[...document.querySelectorAll('[data-answer]')];

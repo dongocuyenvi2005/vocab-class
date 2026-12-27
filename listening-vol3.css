@@ -339,3 +339,19 @@ body.bk-mode #menu-toggle{display:none!important}
 #practice-app .bk-spread [data-paint]{user-select:text!important;-webkit-user-select:text!important}
 .bk-top .bk-heading small{white-space:nowrap}
 @media(max-height:540px) and (orientation:landscape){#practice-app .bk-spread.bw-panes{grid-template-rows:auto;grid-template-columns:1fr 1fr}.bk-top .bk-heading,.bk-top #lis-count{display:none}.bk-top .bk-numbers{order:initial;flex:1}.bk-top,.bk-bar{padding:3px 8px}.bk-bar{max-height:80px;overflow:auto}}
+
+/* Source context and relevant, openly licensed photo flashcards. */
+#practice-app .bk-photo{display:block;width:min(100%,300px);height:clamp(118px,24vw,178px);margin:0 auto 12px;flex:none;border-radius:14px;overflow:hidden;background:#edf4f8}
+#practice-app .bk-photo img{display:block;width:100%;height:100%;object-fit:contain;box-shadow:none;border:0}
+#practice-app .bk-photo[hidden],#practice-app .bk-credit[hidden]{display:none!important}
+#practice-app .bk-credit{max-width:100%;margin:8px auto 0;overflow-wrap:anywhere;font-size:.72rem;line-height:1.45}
+#practice-app .lis-study-card:has(.bk-photo:not([hidden])){min-height:360px;height:auto;padding-top:22px;padding-bottom:22px}
+.lis-script-source{font-size:.84rem;color:#526779;margin:4px 0 10px;line-height:1.5}
+.lis-review-pane .lis-long-script{font-size:1.1rem;line-height:1.8;padding:16px;white-space:normal}
+.lis-core-quote{margin:10px 0 16px}
+.lis-core-quote summary{cursor:pointer;font-weight:650;color:#31546e;margin-bottom:8px}
+.lis-nearby{display:grid;gap:8px;margin:12px 0}
+.lis-nearby section small{display:block;color:#526779;margin:0 0 5px}
+.lis-nearby .lis-quote{font-size:.98rem;line-height:1.65}
+#lis-play-context{font-size:.83rem;white-space:normal}
+@media(max-width:480px){#practice-app .bk-photo{height:145px;width:min(100%,240px)}#practice-app .lis-study-card:has(.bk-photo:not([hidden])){min-height:320px}.lis-review-pane .lis-long-script{font-size:1rem}}
