@@ -437,7 +437,17 @@ window.BWListening=(()=>{
    clean();if(dead)return;
    const states=await Promise.all(rows.map(r=>call(r,'bw_lis_start')));if(dead)return;
    const ready=states.every(s=>s.passed);
-   app.innerHTML=heading()+'<section class="w-panel"><h2>Làm full đề · 40 câu</h2><p>'+(ready?'Đã mở đủ các phần. Em có thể chuyển phần trong lúc làm và nộp một lần.':'Học từ và đạt 8/10 ở từng phần để mở đề. Phần đã đạt được giữ lại.')+'</p><div class="bk-summary">'+rows.map((r,i)=>'<button data-study="'+i+'">'+(states[i].passed?'✓ ':'')+sectionName+' '+part(r)+' · '+esc(topic(r))+'<small>'+(states[i].passed?'Đã đạt':(states[i].seen?.length||0)+'/'+states[i].vocab.length+' thẻ →')+'</small></button>').join('')+'</div><button type="button" id="bk-start" class="primary" '+(!ready?'disabled':'')+'>Bắt đầu làm đề</button></section>';
+   const sectionButtons=rows.map((row,i)=>{
+    const state=states[i],total=state.vocab.length;
+    const progress=total===0?'Không cần khảo':state.passed?'Đã đạt':(state.seen?.length||0)+'/'+total+' thẻ →';
+    return '<button data-study="'+i+'" '+(total?'':'disabled')+'>'+(state.passed?'✓ ':'')+
+      sectionName+' '+part(row)+' · '+esc(topic(row))+'<small>'+progress+'</small></button>';
+   }).join('');
+   const instruction=ready?'Đã mở đủ các phần. Em có thể chuyển phần trong lúc làm và nộp một lần.':
+     'Đạt ít nhất 80% ở mỗi phần có khảo từ để mở đề.';
+   app.innerHTML=heading()+'<section class="w-panel"><h2>Làm full đề · 40 câu</h2><p>'+instruction+
+     '</p><div class="bk-summary">'+sectionButtons+'</div><button type="button" id="bk-start" class="primary" '+
+     (ready?'':'disabled')+'>Bắt đầu làm đề</button></section>';
    menu();
    app.querySelectorAll('[data-study]').forEach(b=>b.onclick=()=>run(async()=>{child=await mount({...ctx,studyOnly:true,back:()=>run(gate),onUnlock:gate},rows[+b.dataset.study])}));
    app.querySelector('#bk-start').onclick=()=>run(async()=>{let ms=await Promise.all(rows.map(r=>call(r,'bw_lis_material')));if(!dead)child=await studio(ctx,rows,ms,summary)});
@@ -452,7 +462,18 @@ window.BWListening=(()=>{
  }
  function teacherProgress(roster,progress){
   const map=new Map(progress.map(p=>[p.roster_id,p]));
-  return '<section class="w-panel lis-teacher"><h2>Tiến độ bắt buộc trước khi làm bài</h2><p class="w-note">Đạt ít nhất 8/10 để mở đề.</p><div class="tablewrap"><table class="wr-table"><thead><tr><th>Học sinh</th><th>Thẻ đã xem</th><th>Khảo từ vựng</th><th>Số lần</th><th>Trạng thái</th></tr></thead><tbody>'+roster.map(r=>{const p=map.get(r.id);return '<tr><td>'+esc(r.name)+'</td><td>'+(p?p.seen+'/'+p.total:'Chưa xem')+'</td><td>'+(p?.score!=null?p.score+'/10':'—')+'</td><td>'+(p?.attempts||0)+'</td><td>'+(p?.passed?'Đã mở Listening':p?'Chưa đạt':'Chưa bắt đầu')+'</td></tr>';}).join('')+'</tbody></table></div></section>';
+  const rows=roster.map(r=>{
+   const p=map.get(r.id);
+   const viewed=p?p.seen+'/'+p.total:'Chưa xem';
+   const score=p?.score!=null?p.score+'/'+(p.score_total||10):'—';
+   const status=p?.passed?'Đã mở '+skillName:p?'Chưa đạt':'Chưa bắt đầu';
+   return '<tr><td>'+esc(r.name)+'</td><td>'+(p?.total===0?'—':viewed)+'</td><td>'+
+     (p?.total===0&&p.score==null?'Miễn khảo':score)+'</td><td>'+(p?.attempts||0)+'</td><td>'+status+'</td></tr>';
+  }).join('');
+  return '<section class="w-panel lis-teacher"><h2>Tiến độ học từ trước khi làm bài</h2>'+
+    '<p class="w-note">Đạt ít nhất 80% để mở đề.</p><div class="tablewrap"><table class="wr-table">'+
+    '<thead><tr><th>Học sinh</th><th>Thẻ đã xem</th><th>Khảo từ vựng</th><th>Số lần</th><th>Trạng thái</th></tr></thead>'+
+    '<tbody>'+rows+'</tbody></table></div></section>';
  }
  async function mount(ctx,a){
   const {app,profile,rpc,back,note,run}=ctx;
@@ -460,7 +481,9 @@ window.BWListening=(()=>{
   const args={p_code:profile.code,p_assignment:a.id},call=(n,x={})=>rpc(n,{...args,...x});
   const get=id=>app.querySelector('#'+id),bind=(id,fn)=>{const e=get(id);if(e)e.onclick=fn};
   const db=await call('bw_lis_start');let closeStudio=null;
-  let seen=new Set(db.seen||[]),index=db.vocab.findIndex((_,i)=>!seen.has(i)),flipped=false,quiz=db.quiz,chosen=Array(10).fill(null),material=null;
+  const quizSize=Math.min(10,db.vocab.length);
+  const required=Math.ceil(quizSize*4/5)+'/'+quizSize;
+  let seen=new Set(db.seen||[]),index=db.vocab.findIndex((_,i)=>!seen.has(i)),flipped=false,quiz=db.quiz,chosen=Array(quizSize).fill(null),material=null;
   if(index<0)index=0;
   const viewed=new Set(seen);let studySync=null,suppressFlipUntil=0;
   // Record viewed cards automatically, one RPC at a time; the quiz still checks server progress.
@@ -472,16 +495,22 @@ window.BWListening=(()=>{
   const draftBase='bw-lis:'+profile.id+':'+a.id;
   const draftKey=()=>draftBase+(db.retake_started_at?':'+db.retake_started_at:'');
   const quizDraftKey=draftBase+':quiz';
-  function restoreQuiz(){try{const saved=JSON.parse(localStorage.getItem(quizDraftKey)||'null');if(saved?.quiz===JSON.stringify(quiz)&&saved.chosen?.length===10&&saved.chosen.every(v=>v===null||(Number.isInteger(v)&&v>=0&&v<4)))chosen=saved.chosen}catch{}}
+  function restoreQuiz(){try{const saved=JSON.parse(localStorage.getItem(quizDraftKey)||'null');if(saved?.quiz===JSON.stringify(quiz)&&saved.chosen?.length===quiz.length&&saved.chosen.every((v,i)=>v===null||(Number.isInteger(v)&&v>=0&&v<quiz[i].options.length)))chosen=saved.chosen}catch{}}
   function saveQuiz(){try{localStorage.setItem(quizDraftKey,JSON.stringify({quiz:JSON.stringify(quiz),chosen}))}catch{}}
   if(quiz)restoreQuiz();
   const unlocked=()=>[true,viewed.size>=db.vocab.length,!!db.passed,!!db.submitted_at&&!db.retake_started_at];
   const completed=()=>[viewed.size>=db.vocab.length,!!db.passed,!!db.submitted_at&&!db.retake_started_at,!!db.submitted_at&&!db.retake_started_at];
   async function openQuiz(){
-   if(viewed.size<db.vocab.length)return;
+   if(!quizSize||viewed.size<db.vocab.length)return;
    await syncStudy();
    if(closed)return;
-   if(!quiz){quiz=await call('bw_lis_quiz');chosen=Array(10).fill(null);restoreQuiz()}
+   if(!quiz){
+    const questions=await call('bw_lis_quiz');
+    if(questions.length!==quizSize)throw Error('Danh sách từ đã thay đổi. Em mở lại bài nhé.');
+    quiz=questions;
+    chosen=Array(quiz.length).fill(null);
+    restoreQuiz();
+   }
    if(!closed)renderQuiz();
   }
   async function go(stage){
@@ -498,8 +527,8 @@ window.BWListening=(()=>{
    finally{navBusy=false}
   }
   function head(stage,sub,action=''){
-   let steps=['Học từ vựng','Khảo 10 câu',skillName,'Chữa bài'];const open=unlocked(),done=completed();currentStage=stage;
-   return '<div class="w-head"><div><h1>'+esc('Vol '+volume(a)+' · '+testLabel(a)+' · '+sectionName+' '+db.part)+'</h1><p>'+esc(db.topic+' · '+sub)+'</p></div><div class="w-actions">'+action+btn('lis-back','← Danh sách')+'</div></div><nav class="lis-steps" aria-label="Quy trình làm bài">'+steps.map((label,i)=>'<button type="button" data-lis-stage="'+i+'" class="'+(i===stage?'current':done[i]?'complete':'')+'" '+(i===stage?'aria-current="step" disabled':!open[i]?'disabled title="Hoàn thành bước trước để mở"':'')+'><b>'+(done[i]&&i!==stage?'✓':i+1)+'</b>'+esc(label)+(!open[i]?' <small aria-label="Chưa mở">🔒</small>':'')+'</button>').join('')+'</nav>';
+   const steps=['Học từ vựng','Khảo '+quizSize+' câu',skillName,'Chữa bài'];const open=unlocked(),done=completed();currentStage=stage;
+   return '<div class="w-head"><div><h1>'+esc('Vol '+volume(a)+' · '+testLabel(a)+' · '+sectionName+' '+db.part)+'</h1><p>'+esc(db.topic+' · '+sub)+'</p></div><div class="w-actions">'+action+btn('lis-back','← Danh sách')+'</div></div><nav class="lis-steps" aria-label="Quy trình làm bài">'+steps.map((label,i)=>!quizSize&&i<2?'':'<button type="button" data-lis-stage="'+i+'" class="'+(i===stage?'current':done[i]?'complete':'')+'" '+(i===stage?'aria-current="step" disabled':!open[i]?'disabled title="Hoàn thành bước trước để mở"':'')+'><b>'+(done[i]&&i!==stage?'✓':i+(quizSize?1:-1))+'</b>'+esc(label)+(!open[i]?' <small aria-label="Chưa mở">🔒</small>':'')+'</button>').join('')+'</nav>';
   }
   const set=(html)=>{if(closed)return;get('lis-player')?.pause();get('lis-review-player')?.pause();if('speechSynthesis' in window)speechSynthesis.cancel();app.innerHTML=html;bind('lis-back',back);bind('lis-retake',()=>run(beginRetake));bind('lis-view-result',()=>run(()=>go(3)));app.querySelectorAll('[data-lis-stage]:not([disabled])').forEach(b=>b.onclick=()=>run(()=>go(Number(b.dataset.lisStage))))};
   const safe=fn=>()=>run(async()=>{if(!closed)await fn()});
@@ -517,7 +546,7 @@ window.BWListening=(()=>{
    const word=db.vocab[index],total=db.vocab.length;
    viewed.add(index);
    const done=viewed.size>=total;
-   set(head(0,'Học '+total+' từ quan trọng')+'<section class="w-panel lis-study"><div class="lis-progress"><span>Đã xem '+viewed.size+'/'+total+' thẻ</span><progress aria-label="Tiến độ xem thẻ" max="'+total+'" value="'+viewed.size+'"></progress></div><button type="button" class="cardflip lis-study-card '+(flipped?'card-back':'card-front')+(motion?' motion-'+motion:'')+'" id="lis-flip" aria-label="Lật thẻ">'+artHTML(word)+'<span class="term">'+esc(flipped?word.meaning:word.word)+'</span>'+(!flipped&&word.ipa?'<span class="lis-study-ipa">'+esc(word.ipa)+'</span>':'')+'<span class="hint">Bấm để lật thẻ</span></button><div class="lis-study-actions">'+btn('lis-prev','← Trước')+btn('lis-tts','🔊 Phát âm')+'<strong aria-live="polite">'+(index+1)+' / '+total+'</strong>'+btn('lis-next','Tiếp →')+'</div>'+(db.score!=null&&!db.passed?'<p class="lis-alert">Lần trước: '+db.score+'/10. Cần đạt tối thiểu 8/10.</p>':'')+'<button type="button" class="primary lis-quiz-start" id="lis-quiz-start" '+(done?'':'disabled')+'>Bắt đầu khảo 10 câu</button></section>');
+   set(head(0,'Học '+total+' từ và cụm từ · B2+')+'<section class="w-panel lis-study"><div class="lis-progress"><span>Đã xem '+viewed.size+'/'+total+' thẻ</span><progress aria-label="Tiến độ xem thẻ" max="'+total+'" value="'+viewed.size+'"></progress></div><button type="button" class="cardflip lis-study-card '+(flipped?'card-back':'card-front')+(motion?' motion-'+motion:'')+'" id="lis-flip" aria-label="Lật thẻ">'+artHTML(word)+'<span class="term">'+esc(flipped?word.meaning:word.word)+'</span>'+(!flipped&&word.ipa?'<span class="lis-study-ipa">'+esc(word.ipa)+'</span>':'')+'<span class="hint">Bấm để lật thẻ</span></button><div class="lis-study-actions">'+btn('lis-prev','← Trước')+btn('lis-tts','🔊 Phát âm')+'<strong aria-live="polite">'+(index+1)+' / '+total+'</strong>'+btn('lis-next','Tiếp →')+'</div>'+(db.score!=null&&!db.passed?'<p class="lis-alert">Lần trước: '+db.score+'/'+(db.score_total||10)+'. Cần đạt tối thiểu '+required+'.</p>':'')+'<button type="button" class="primary lis-quiz-start" id="lis-quiz-start" '+(done?'':'disabled')+'>Bắt đầu khảo '+quizSize+' câu</button></section>');
    const card=get('lis-flip');
    const pic=card.querySelector('.bk-illustration img');if(pic){pic.onload=()=>{pic.hidden=false;pic.previousElementSibling.hidden=true};if(pic.complete&&pic.naturalWidth)pic.onload()}
    card.parentElement.insertAdjacentHTML('beforeend','<small class="bk-credit">Minh họa · <a href="https://github.com/jdecked/twemoji" rel="noopener" target="_blank">Twemoji</a> © Twitter &amp; contributors · <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener" target="_blank">CC BY 4.0</a></small>');
@@ -536,15 +565,39 @@ window.BWListening=(()=>{
   }
   function renderQuiz(){
    const types={en_vi:'Chọn nghĩa tiếng Việt',vi_en:'Chọn từ tiếng Anh',audio:'Nghe và chọn từ tiếng Anh',ipa:'Đọc IPA và chọn từ tiếng Anh'};
-   set(head(1,'Từ vựng · đạt ít nhất 8/10')+'<section class="w-panel lis-quiz"><form id="lis-quiz-form">'+quiz.map((q,i)=>'<fieldset class="lis-quiz-q"><legend><span class="lis-quiz-type">Câu '+(i+1)+' · '+esc(types[q.type]||types.en_vi)+'</span>'+(q.type==='audio'?'<button type="button" class="lis-quiz-speak" data-quiz-speak="'+i+'">▶ Nghe từ</button><span class="lis-quiz-fallback" id="lis-quiz-fallback-'+i+'" hidden></span>':'<span class="lis-quiz-prompt">'+esc(q.prompt||q.word)+'</span>')+'</legend><div class="lis-options">'+q.options.map((v,j)=>'<label><input type="radio" name="q'+i+'" value="'+j+'" '+(chosen[i]===j?'checked':'')+' required><span>'+esc(v)+'</span></label>').join('')+'</div></fieldset>').join('')+'<div class="lis-quiz-footer"><p id="lis-quiz-count"></p><button type="submit" class="primary">Nộp khảo từ vựng</button></div></form></section>');
+   set(head(1,'Từ vựng · đạt ít nhất '+required)+'<section class="w-panel lis-quiz"><form id="lis-quiz-form">'+quiz.map((q,i)=>'<fieldset class="lis-quiz-q"><legend><span class="lis-quiz-type">Câu '+(i+1)+' · '+esc(types[q.type]||types.en_vi)+'</span>'+(q.type==='audio'?'<button type="button" class="lis-quiz-speak" data-quiz-speak="'+i+'">▶ Nghe từ</button><span class="lis-quiz-fallback" id="lis-quiz-fallback-'+i+'" hidden></span>':'<span class="lis-quiz-prompt">'+esc(q.prompt||q.word)+'</span>')+'</legend><div class="lis-options">'+q.options.map((v,j)=>'<label><input type="radio" name="q'+i+'" value="'+j+'" '+(chosen[i]===j?'checked':'')+' required><span>'+esc(v)+'</span></label>').join('')+'</div></fieldset>').join('')+'<div class="lis-quiz-footer"><p id="lis-quiz-count"></p><button type="submit" class="primary">Nộp khảo từ vựng</button></div></form></section>');
    app.querySelectorAll('[data-quiz-speak]').forEach(b=>{
     const i=Number(b.dataset.quizSpeak),q=quiz[i],fallback=()=>{const e=get('lis-quiz-fallback-'+i);if(e){e.hidden=false;e.textContent='IPA: '+(q.ipa||'Không hỗ trợ phát âm');}};
     if(!('speechSynthesis' in window)||!('SpeechSynthesisUtterance' in window)){fallback();b.disabled=true}
     b.onclick=()=>{if(closed)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(q.speech||q.word);u.lang='en-GB';u.rate=.9;u.onerror=e=>{if(e.error!=='canceled'&&e.error!=='interrupted')fallback()};speechSynthesis.speak(u)}catch{fallback()}};
    });
-   const count=()=>get('lis-quiz-count').textContent='Đã trả lời '+chosen.filter(x=>x!==null).length+'/10';
+   const count=()=>get('lis-quiz-count').textContent='Đã trả lời '+chosen.filter(x=>x!==null).length+'/'+quiz.length;
    get('lis-quiz-form').onchange=e=>{const m=e.target.name.match(/^q(\d+)$/);if(m){chosen[Number(m[1])]=Number(e.target.value);saveQuiz();count()}};
-   count();get('lis-quiz-form').onsubmit=e=>{e.preventDefault();if('speechSynthesis' in window)speechSynthesis.cancel();run(async()=>{if(chosen.some(x=>x===null))throw Error('Trả lời đủ 10 câu.');const result=await call('bw_lis_quiz_submit',{p_answers:chosen});db.score=db.passed?Math.max(db.score||0,result.score):result.score;db.passed=result.passed;quiz=null;chosen=Array(10).fill(null);try{localStorage.removeItem(quizDraftKey)}catch{}if(!result.passed){note('Kết quả '+result.score+'/10. Hãy ôn lại rồi khảo lại.',true);index=0;flipped=false;study();return}note(result.attempt_passed===false?'Lần ôn này: '+result.score+'/10. Quyền làm bài đã đạt trước đó vẫn được giữ.':'Đạt '+result.score+'/10. Đã mở bài tập!');await listening()})};
+   count();
+   get('lis-quiz-form').onsubmit=e=>{
+    e.preventDefault();
+    if('speechSynthesis' in window)speechSynthesis.cancel();
+    run(async()=>{
+     if(chosen.some(x=>x===null))throw Error('Trả lời đủ '+quiz.length+' câu.');
+     const result=await call('bw_lis_quiz_submit',{p_answers:chosen});
+     const total=result.total||quiz.length;
+     const score=result.score+'/'+total;
+     if(!db.passed||db.score==null||result.score*(db.score_total||10)>db.score*total){
+      db.score=result.score;
+      db.score_total=total;
+     }
+     db.passed=result.passed;
+     quiz=null;
+     chosen=Array(quizSize).fill(null);
+     try{localStorage.removeItem(quizDraftKey)}catch{}
+     if(!result.passed){
+      note('Kết quả '+score+'. Hãy ôn lại rồi khảo lại.',true);
+      index=0;flipped=false;study();return;
+     }
+     note(result.attempt_passed===false?'Lần ôn này: '+score+'. Em vẫn có thể làm bài.':'Đạt '+score+'. Đã mở bài tập!');
+     await listening();
+    });
+   };
   }
   const fetchChunk=async(kind,item,no)=>{const b64=await call('bw_lis_asset',{p_kind:kind,p_item:item,p_chunk:no});if(closed)throw Error('Đã đóng bài.');return Uint8Array.from(atob(b64),c=>c.charCodeAt(0))};
   function makeUrl(chunks,type){const url=URL.createObjectURL(new Blob(chunks,{type}));if(closed){URL.revokeObjectURL(url);return ''}urls.push(url);return url}
@@ -563,7 +616,7 @@ window.BWListening=(()=>{
    if(closed)return;
    db.retake_started_at=material.retake_started_at||null;
    currentStage=2;
-   closeStudio=await studio({...ctx,words:()=>{closeStudio=null;flipped=false;study()}},[a],[material],async res=>{
+   closeStudio=await studio({...ctx,words:quizSize?()=>{closeStudio=null;flipped=false;study()}:null},[a],[material],async res=>{
     closeStudio=null;
     if(res){db.submitted_at=res.submitted_at;db.retake_started_at=null;material=null}
     await result();
@@ -649,7 +702,13 @@ window.BWListening=(()=>{
    }catch(err){if(!closed&&get('lis-review-paper')===paperEl)paperEl.insertAdjacentHTML('beforeend','<p class="lis-review-note">Không tải được bố cục đề. Vẫn có thể nghe từng câu ở danh sách trên.</p>')}
    BWReports.bind(app);
   }
-  if(ctx.studyOnly)study();else if(db.retake_started_at&&db.passed)await listening();else if(db.submitted_at)await result();else if(db.passed)await listening();else if(quiz)renderQuiz();else study();
+  if(ctx.studyOnly&&quizSize)study();
+  else if(db.retake_started_at&&db.passed)await listening();
+  else if(db.submitted_at)await result();
+  else if(db.passed)await listening();
+  else if(quiz)renderQuiz();
+  else if(quizSize)study();
+  else throw Error('Em mở lại bài để cập nhật danh sách từ.');
   document.addEventListener('keydown',studyKeys);
   return ()=>{closeStudio?.();closed=true;document.removeEventListener('keydown',studyKeys);get('lis-player')?.pause();get('lis-review-player')?.pause();if('speechSynthesis' in window)speechSynthesis.cancel();urls.forEach(u=>URL.revokeObjectURL(u));urls=[]};
  }
