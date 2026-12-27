@@ -26,7 +26,7 @@ window.BWListening=(()=>{
    const fields=[];
    for(const [n,x,y,ww] of f){
     const i=mark(n),q=questions[i],attrs=' class="lis-inline-field" id="lis-field-'+i+'" data-qa="'+i+'" aria-label="Câu '+n+'" style="'+pos(x,y,ww,16)+'"';
-    const control=q.options.length?'<select'+attrs+'><option value="">—</option>'+q.options.map(v=>'<option value="'+esc(v)+'"'+(answers[i]===v?' selected':'')+'>'+esc(v)+'</option>').join('')+'</select>':'<input type="text"'+attrs+' value="'+esc(answers[i])+'" maxlength="300" autocomplete="off" spellcheck="false" autocapitalize="off">';
+    const control=q.options.length?'<select'+attrs+'><option value="">—</option>'+q.options.map(v=>'<option value="'+esc(v)+'"'+(value===v||answers[i]===v?' selected':'')+'>'+esc(v)+'</option>').join('')+'</select>':'<input type="text"'+attrs+' value="'+esc(answers[i])+'" maxlength="300" autocomplete="off" spellcheck="false" autocapitalize="off">';
     fields.push([n,control]);
    }
    const optionRows=(ns,x,ys,ww,group)=>{
@@ -99,7 +99,9 @@ window.BWListening=(()=>{
   const mark=n=>{const i=questions.findIndex(q=>q.number===n);if(i<0||seen.has(i))throw Error('Số câu không khớp đề.');seen.add(i);return i};
   const gap=n=>{
    const i=mark(n),q=questions[i];if(reviewMarks)return reviewControl(reviewMarks.get(n));const attrs=' class="lis-text-field" id="lis-field-'+i+'" data-qa="'+i+'" aria-label="Câu '+n+'"';
-   const control=(q.options||[]).length?'<select'+attrs+'><option value="">—</option>'+q.options.map(v=>'<option value="'+esc(v)+'"'+(answers[i]===v?' selected':'')+'>'+esc(v)+'</option>').join('')+'</select>':'<input type="text"'+attrs+' value="'+esc(answers[i])+'" maxlength="300" autocomplete="off" spellcheck="false" autocapitalize="off">';
+   const options=questions[0]?.inlineLetters?.[n]?.split('')||q.options||[];
+   const value=String(answers[i]||'').trim().toUpperCase();
+   const control=options.length?'<select'+attrs+'><option value="">—</option>'+(value&&!options.includes(value)?[...options,answers[i]]:options).map(v=>'<option value="'+esc(v)+'"'+(answers[i]===v?' selected':'')+'>'+esc(v)+'</option>').join('')+'</select>':'<input type="text"'+attrs+' value="'+esc(answers[i])+'" maxlength="300" autocomplete="off" spellcheck="false" autocapitalize="off">';
    return '<span class="lis-text-gap"><span class="lis-q-badge" aria-hidden="true">'+n+'</span>'+control+'</span>';
   };
   const format=s=>s.split(' ~ ').map(line=>line.split(/(\{\d+\})/).map(v=>/^\{\d+\}$/.test(v)?gap(Number(v.slice(1,-1))):painted(v)).join('')).join('<br>');
@@ -110,11 +112,11 @@ window.BWListening=(()=>{
    if(line.startsWith('|')){
     const rows=[line];while(i<lines.length&&lines[i].startsWith('|'))rows.push(lines[i++]);
     const data=rows.map(r=>r.slice(1).split('|')),cols=data[0].length;
-    const header=cols>2||data[0][1]==='Letter';
+    const labels=data[0].map(c=>c.replace(/^!/,'')),header=cols>2||labels[1]==='Letter'||['Tools','Day','Process','Past','Observational techniques','Non-observational techniques'].includes(labels[0]);
     if(data.some(r=>r.length!==cols))throw Error('Số cột không khớp.');
     html+='<div class="lis-text-table-wrap"><table class="lis-text-table '+(header?'lis-text-grid':'lis-text-form')+'">'+(header?'<thead><tr>'+data.shift().map(c=>'<th scope="col">'+format(c.replace(/^!/,''))+'</th>').join('')+'</tr></thead>':'')+'<tbody>'+data.map(r=>'<tr>'+r.map((c,k)=>{
      const tag=!header&&k===0?'th':'td';
-     return '<'+tag+(tag==='th'?' scope="row"':'')+'>'+format(c.replace(/^!/,''))+'</'+tag+'>'
+     return '<'+tag+(tag==='th'?' scope="row"':header?' data-label="'+esc(labels[k])+'"':'')+'>'+format(c.replace(/^!/,''))+'</'+tag+'>'
     }).join('')+'</tr>').join('')+'</tbody></table></div>';continue;
    }
    if(line.startsWith('?')){
@@ -126,7 +128,7 @@ window.BWListening=(()=>{
      const ms=ns.map(n=>reviewMarks.get(n)),keys=new Set(ms.flatMap(m=>String(m.expected||'').split(/\||,\s*/).map(v=>v.trim()))),picked=new Set(ms.map(m=>m.answer));
      html+='<section class="lis-text-mcq"><p><strong>'+ns.join('–')+'. '+esc(m[2])+'</strong></p>'+opts.map(([v,t])=>'<div class="lis-review-option '+(keys.has(v)?'correct':picked.has(v)?'wrong':'')+'"><span class="lis-option-letter">'+esc(v)+'</span><span>'+esc(t)+'</span></div>').join('')+'<div class="lis-review-chips">'+ms.map(reviewControl).join('')+'</div></section>';continue;
     }
-    html+='<fieldset class="lis-text-mcq bk-item"><legend><span class="lis-q-badge">'+ns.join('–')+'</span> '+painted(m[2])+'</legend>'+ids.map(k=>'<input type="hidden" data-qa="'+k+'" id="lis-field-'+k+'" value="'+esc(answers[k])+'">').join('')+opts.map(([v,s])=>'<button type="button" class="lis-inline-option lis-text-option'+(group?' lis-inline-multi':'')+'" '+(group?'data-group="'+ids.join(',')+'"':'data-qi="'+ids[0]+'"')+' data-val="'+esc(v)+'" aria-pressed="'+ids.some(k=>answers[k]===v)+'"><span class="lis-option-letter">'+esc(v)+'</span><span data-paint>'+esc(s)+'</span></button>').join('')+'</fieldset>';continue;
+    html+='<fieldset class="lis-text-mcq bk-item"><legend><span class="lis-q-badge">'+ns.join('–')+'</span> '+painted(m[2])+'</legend>'+ids.map(k=>'<input type="hidden" data-qa="'+k+'" id="lis-field-'+k+'" value="'+esc(answers[k])+'">').join('')+opts.map(([v,s])=>'<button type="button" class="lis-inline-option lis-text-option'+(group?' lis-inline-multi':'')+'" '+(group?'data-group="'+ids.join(',')+'"':'data-qi="'+ids[0]+'"')+' data-val="'+esc(v)+'" aria-pressed="'+ids.some(k=>String(answers[k]||'').trim().toUpperCase()===v)+'"><span class="lis-option-letter">'+esc(v)+'</span><span data-paint>'+esc(s)+'</span></button>').join('')+'</fieldset>';continue;
    }
    if(line==='@bank'){
     const {i:next,opts}=optionLines(i);i=next;
@@ -489,7 +491,7 @@ window.BWListening=(()=>{
     menu(true);return;
    }
    const ids=(b.dataset.group??b.dataset.qi).split(',').map(Number),val=b.dataset.val;
-   let chosen=ids.map(i=>answers[i]).filter(Boolean);
+   let chosen=ids.map(i=>answers[i].trim().toUpperCase()).filter(Boolean);
    if(chosen.includes(val))chosen=chosen.filter(v=>v!==val);
    else if(ids.length===1)chosen=[val];
    else if(chosen.length>=ids.length){note('Đã chọn đủ '+ids.length+' phương án. Bấm lại một phương án để bỏ chọn.',true);return}
@@ -544,7 +546,7 @@ window.BWListening=(()=>{
    if(dead||locked)return;
    sync();ready=false;
    if(get('lis-submit')){scrolls[current]=[get('bk-left')?.scrollTop||0,get('lis-submit').scrollTop];if(player){tracks[current]=player.currentTime;player.pause()}}
-   current=j;const id=++epoch,m=materials[j],row=rows[j],key=rootId+(reading?':h:':':sheet-1:')+j;
+   current=j;const id=++epoch,m=materials[j],row=rows[j],key=rootId+(reading?':h:':m.questions[0]?.inlineLayout&&m.questions[0]?.inlinePaper?':sheet-2:':':sheet-1:')+j;
    const live=()=>!dead&&epoch===id;
    const tabs=full?'<div class="bk-tabs">'+rows.map((z,i)=>'<button type="button" data-section="'+i+'" class="'+(i===j?'active':'')+'">'+sectionName+' '+part(z)+'</button>').join('')+'</div>':'';
    const tools='<div class="bk-colors"><b>Bút tô</b>'+['Vàng','Xanh','Hồng'].map((label,i)=>'<button type="button" data-color="'+i+'" aria-label="'+label+'" title="'+label+'" class="ink'+i+'"></button>').join('')+'<button type="button" data-color="x" title="Xóa vùng chọn">Tẩy</button><button type="button" data-color="undo" title="Bỏ nét vừa tô">↶</button><button type="button" data-color="clean" title="Xóa hết màu phần này">Xóa hết</button></div>';

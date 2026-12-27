@@ -197,3 +197,26 @@ body.bk-mode:has(.sheet-mode) #practice-note:not(.bad){display:none!important}
  #practice-app.sheet-mode .paper-controls #paper-play{width:37px;height:37px}
  .sheet-mode .paper-menu{max-height:calc(100dvh - 160px);overflow-y:auto}
 }
+
+/* Let long questions and table cells reflow inside the paper on phones. */
+#practice-app.sheet-mode .lis-text-document :is(fieldset,legend,.lis-text-bank,.lis-text-option>span:last-child){min-inline-size:0;max-width:100%;overflow-wrap:anywhere}
+#practice-app.sheet-mode .lis-text-option [data-paint]{user-select:text;-webkit-user-select:text}
+#practice-app.sheet-mode .lis-text-document .lis-text-mcq{margin-block:1.35em;padding-inline:0}
+#practice-app.sheet-mode .lis-text-mcq legend{font-weight:600;padding:0 0 .35em;line-height:1.5}
+#practice-app.sheet-mode .lis-text-document button.lis-text-option{min-height:44px;align-items:flex-start;padding:10px 12px!important}
+#practice-app.sheet-mode .lis-text-option .lis-option-letter{flex:none;margin-top:.08em}
+#practice-app.sheet-mode .lis-text-bank>div{margin:.35em 0}
+#practice-app.sheet-mode .lis-text-gap select.lis-text-field{appearance:auto;min-width:4em;cursor:pointer}
+@media(max-width:650px){
+ #practice-app.sheet-mode .lis-text-document .lis-text-grid,
+ #practice-app.sheet-mode .lis-text-document .lis-text-grid :is(tbody,tr,td){display:block!important;min-width:0!important;width:100%!important;max-width:100%;overflow-wrap:anywhere;border:0!important}
+ #practice-app.sheet-mode .lis-text-grid thead{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+ #practice-app.sheet-mode .lis-text-document .lis-text-grid tr+tr{border-top:2px solid var(--ink)!important}
+ #practice-app.sheet-mode .lis-text-document .lis-text-grid td{padding:.48em .8em}
+ #practice-app.sheet-mode .lis-text-document .lis-text-grid td:first-child{background:#f7c4481c!important}
+ #practice-app.sheet-mode .lis-text-document .lis-text-grid td[data-label]::before{content:attr(data-label);display:block;font:600 .77em/1.45 Lexend,Arial,sans-serif;color:#5c5b4f;margin-bottom:.25em}
+ #practice-app.sheet-mode .lis-text-form :is(th,td){overflow-wrap:anywhere!important;padding:8px!important}
+ #practice-app.sheet-mode .lis-text-form .lis-text-gap input.lis-text-field{max-width:34vw!important}
+ #practice-app.sheet-mode .lis-text-document .lis-text-mcq{padding:0}
+ #practice-app.sheet-mode .lis-text-document .lis-text-bank{grid-template-columns:1fr}
+}

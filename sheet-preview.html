@@ -231,7 +231,7 @@ button.primary,.nav button.active,.w-nav-link.active{font-weight:700}
 <link rel="stylesheet" href="retro.css?v=5">
 <link rel="stylesheet" href="listening-vol3.css?v=practice-25">
 <link rel="stylesheet" href="teacher.css?v=3">
-<link rel="stylesheet" href="listening-sheet.css?v=listen-ui-27-3">
+<link rel="stylesheet" href="listening-sheet.css?v=listen-ui-27-4">
 </head>
 <body data-page="listening">
 <button type="button" id="menu-toggle" aria-label="Mở menu" title="Mở menu" aria-haspopup="dialog" aria-controls="site-menu" aria-expanded="false"></button>
@@ -243,7 +243,7 @@ button.primary,.nav button.active,.w-nav-link.active{font-weight:700}
 
 <main><div class="retro-art" aria-hidden="true"></div><div class="w-page"><div id="practice-note" class="w-notice" role="status" aria-live="polite"></div><section id="practice-app">Đang kết nối…</section></div></main>
 <script src="classroom.js?v=3-name-login"></script>
-<script src="listening-vol3.js?v=listen-ui-27-3"></script>
+<script src="listening-vol3.js?v=listen-ui-27-4"></script>
 <script>
 const sample=`## Questions 1–6
 Complete the table below.
@@ -272,7 +272,7 @@ function silence(){
  data.fill(128,44);let s='';for(let b of data)s+=String.fromCharCode(b);return btoa(s);
 }
 const rows=[1,2,3,4].map(n=>({id:'demo-part-'+n,title:'Vol 01 · Test 1 · Part '+n+' · Preview'}));
-const ctx={app,words:()=>{},profile:{id:'test-offline'},note(msg){document.querySelector('#practice-note').textContent=msg||''},back(){location.reload()},run(fn){return fn()},async rpc(method,params){
+const ctx={app,words:()=>{},profile:{id:'test-main-v4'},note(msg){document.querySelector('#practice-note').textContent=msg||''},back(){location.reload()},run(fn){return fn()},async rpc(method,params){
  if(method==='bw_lis_start')return {passed:true,vocab:[]};
  if(method==='bw_lis_exam'){
   const n=params.p_rows.reduce((s,r)=>s+r.answers.filter(a=>a.trim()).length,0);
@@ -282,7 +282,9 @@ const ctx={app,words:()=>{},profile:{id:'test-offline'},note(msg){document.query
  const offset=10*(n-1);
  if(method==='bw_lis_material'){
   const paper=sample.replace(/\{(\d+)\}/g,(_,i)=>'{'+(offset+Number(i))+'}').replace('?9,10','?'+(offset+9)+','+(offset+10)).replace('1–6',1+offset+'–'+(6+offset)).replace('7–10',7+offset+'–'+(10+offset));
-  const meta=n%2?{inlinePaper:paper}:{inlineLayout:[[1000,100,900,Array.from({length:10},(_,i)=>[i,360,180+i*70,132,'d'])]]};
+  const meta={inlinePaper:paper};
+  if(n===2)meta.inlinePaper="## Questions 11–13\n!Choose the correct answer.\n?11 What does the guide recommend doing on the first afternoon of the city tour?\n>A taking a bus to the visitor centre\n>B reserving a space on the guided walk near the old harbour\n>C visiting the museum\n?12,13 Which TWO items should visitors bring?\n>A a jacket\n>B a ticket\n>C an umbrella\n>D a map\n>E a pen\n## Questions 14–16\n@bank\n>A Red\n>B Blue\n>C Green\n>D Orange\nBus {14}\nBoat {15}\nCar {16}\n## Questions 17–20\nMeet at {17}\nTickets cost {18}\nOpen at {19}\nClosed on {20}";
+  if(n===2)meta.inlineLetters={14:'ABCD',15:'ABCD',16:'ABCD'};
   return {topic:'Listening practice',part:n,page_count:n%2?0:1,audio_chunks:1,questions:Array.from({length:10},(_,i)=>({number:offset+i+1,...(!i?meta:{})}))}
  }
  if(method==='bw_lis_asset'){
@@ -295,6 +297,6 @@ const ctx={app,words:()=>{},profile:{id:'test-offline'},note(msg){document.query
  }
 }};
 if(location.search.includes('single')) {
- BWListening.mount(ctx,rows[0]).catch(e=>ctx.note(e.message))
+ BWListening.mount(ctx,rows[location.search.includes("mcq")?1:0]).catch(e=>ctx.note(e.message))
 } else BWListening.fullTest(ctx,rows).catch(e=>ctx.note(e.message));
 </script></body></html>
