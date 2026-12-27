@@ -729,7 +729,7 @@ window.BWListening=(()=>{
      if(/\b(?:logo|icon|flag|poster|stamp|screenshot|coat of arms|map|chart)\b/.test(file))continue;
      const licence=plainMeta(meta.LicenseShortName?.value);
      if(!/^(?:CC BY(?:-SA)?(?: [234]\.\d)?|CC0(?: 1\.0)?|Public domain|PDM(?: 1\.0)?)$/i.test(licence))continue;
-     const url=validCommonsUrl(i.thumburl||i.url,'upload.wikimedia.org'),source=validCommonsUrl(i.descriptionurl,'commons.wikimedia.org');
+     const url=validCommonsUrl(i.thumburl,'thumb.wikimedia.org')||validCommonsUrl(i.thumburl,'upload.wikimedia.org')||validCommonsUrl(i.url,'upload.wikimedia.org'),source=validCommonsUrl(i.descriptionurl,'commons.wikimedia.org');
      if(!url||!source)continue;
      const credit=plainMeta(meta.Attribution?.value||meta.Artist?.value);
      if(/^CC BY/i.test(licence)&&!credit)continue;
@@ -740,8 +740,9 @@ window.BWListening=(()=>{
   })();
   photoCache.set(key,task);return task;
  }
- function artHTML(word){return photoQuery(word)?'<span class="bk-photo" hidden><img alt="" referrerpolicy="no-referrer" decoding="async"></span>':''}
- function loadCardPhoto(card,word){
+ function artHTML(word){const local=window.BWPhotos?.markup(word);if(local)return local;return photoQuery(word)?'<span class="bk-photo" hidden><img alt="" referrerpolicy="no-referrer" decoding="async"></span>':''}
+ function loadCardPhoto(card,word,flipped){
+  if(window.BWPhotos?.attach(card,word,flipped))return;
   const spec=photoQuery(word),slot=card.querySelector('.bk-photo');
   if(!spec||!slot)return;
   const credit=document.createElement('small');credit.className='bk-credit';credit.hidden=true;
@@ -851,7 +852,7 @@ window.BWListening=(()=>{
    const done=viewed.size>=total;
    set(head(0,'Học '+total+' từ và cụm từ · B2+')+'<section class="w-panel lis-study"><div class="lis-progress"><span>Đã xem '+viewed.size+'/'+total+' thẻ</span><progress aria-label="Tiến độ xem thẻ" max="'+total+'" value="'+viewed.size+'"></progress></div><button type="button" class="cardflip lis-study-card '+(flipped?'card-back':'card-front')+(motion?' motion-'+motion:'')+'" id="lis-flip" aria-label="Lật thẻ">'+artHTML(word)+'<span class="term">'+esc(flipped?word.meaning:word.word)+'</span>'+(!flipped&&word.ipa?'<span class="lis-study-ipa">'+esc(word.ipa)+'</span>':'')+'<span class="hint">Bấm để lật thẻ</span></button><div class="lis-study-actions">'+btn('lis-prev','← Trước')+btn('lis-tts','🔊 Phát âm')+'<strong aria-live="polite">'+(index+1)+' / '+total+'</strong>'+btn('lis-next','Tiếp →')+'</div>'+(db.score!=null&&!db.passed?'<p class="lis-alert">Lần trước: '+db.score+'/'+(db.score_total||10)+'. Cần đạt tối thiểu '+required+'.</p>':'')+'<button type="button" class="primary lis-quiz-start" id="lis-quiz-start" '+(done?'':'disabled')+'>Bắt đầu khảo '+quizSize+' câu</button></section>');
    const card=get('lis-flip');
-   loadCardPhoto(card,word);
+   loadCardPhoto(card,word,flipped);
    bind('lis-flip',()=>{if(Date.now()<suppressFlipUntil)return;flipped=!flipped;study(flipped?'flip-front':'flip-back',true)});
    let touch=null;
    card.addEventListener('touchstart',e=>{touch=e.touches.length===1?{x:e.touches[0].clientX,y:e.touches[0].clientY,id:e.touches[0].identifier}:null},{passive:true});

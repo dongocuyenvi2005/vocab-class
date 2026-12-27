@@ -321,11 +321,12 @@ function bindCardSwipe(card){
   },true);
 }
 function cardMarkup(w,motion){
-  return `<button class="cardflip ${state.flipped?'card-back':'card-front'} ${motion?'motion-'+motion:''}" id="flip" aria-label="Lật thẻ" type="button"><span class="term">${esc(state.flipped?w.meaning:w.english)}</span>${!state.flipped&&w.ipa?`<span class="ipa">${esc(w.ipa)}</span>`:''}${state.flipped&&(w.synonyms||w.antonyms)?`<span class="lexical-links">${w.synonyms?`<span class="lexical-item"><b>Synonyms · Đồng nghĩa</b><span>${esc(w.synonyms)}</span></span>`:""}${w.antonyms?`<span class="lexical-item opposite"><b>Antonyms · Trái nghĩa</b><span>${esc(w.antonyms)}</span></span>`:""}</span>`:""}<span class="hint">Bấm để lật thẻ</span></button>`;
+  return `<button class="cardflip ${state.flipped?'card-back':'card-front'} ${motion?'motion-'+motion:''}" id="flip" aria-label="Lật thẻ" type="button">${window.BWPhotos?.markup(w)||""}<span class="term">${esc(state.flipped?w.meaning:w.english)}</span>${!state.flipped&&w.ipa?`<span class="ipa">${esc(w.ipa)}</span>`:''}${state.flipped&&(w.synonyms||w.antonyms)?`<span class="lexical-links">${w.synonyms?`<span class="lexical-item"><b>Synonyms · Đồng nghĩa</b><span>${esc(w.synonyms)}</span></span>`:""}${w.antonyms?`<span class="lexical-item opposite"><b>Antonyms · Trái nghĩa</b><span>${esc(w.antonyms)}</span></span>`:""}</span>`:""}<span class="hint">Bấm để lật thẻ</span></button>`;
 }
 function bindActiveCard(){
   bind('flip',flipCard);
   bindCardSwipe($('flip'));
+  window.BWPhotos?.attach($('flip'),state.studyWords[state.index],state.flipped);
 }
 function renderCards(motion=''){
   tick();state.screen='cards';tick();navMark('study');if(motion)scheduleProgress();else saveProgress();
