@@ -75,8 +75,8 @@ window.BWListening=(()=>{
  }
  function evidenceHtml(n,m,e){
   const [key,...aliases]=keyForms(m);
-  const heading='<div class="lis-evidence-heading"><span>Câu '+n+' · '+(m.status==='blank'?'Bỏ trống':'Sai')+'</span>'+
-   '<h3>Đáp án'+(m.group?' nhóm '+esc(m.group):'')+': <strong>'+esc(key||'—')+'</strong></h3>'+
+  const heading='<div class="lis-evidence-heading"><span>Câu '+n+' · '+(m.status==='correct'?'Đúng':m.status==='blank'?'Bỏ trống':'Sai')+'</span>'+
+   '<p>Bài làm: '+esc(m.answer||'Bỏ trống')+'</p><h3>Đáp án'+(m.group?' nhóm '+esc(m.group):'')+': <strong>'+esc(key||'—')+'</strong></h3>'+
    (aliases.length?'<p class="lis-key-alias">Cũng chấp nhận '+aliases.map(v=>'<strong>'+esc(v)+'</strong>').join(', ')+'.</p>':'')+'</div>';
   if(!e)return heading+'<p>Chưa có dẫn chứng cho câu này.</p>';
   const c=e.clip,range=c&&Number.isFinite(c.start)&&Number.isFinite(c.end)
@@ -849,9 +849,9 @@ window.BWListening=(()=>{
   }
 
   async function result(){
-   if(db.retake_started_at)return;const x=await call('bw_lis_review');if(closed)return;db.submitted_at=x.submitted_at;if(reading||x.review.some(q=>q.book))return bookResult(x);const r=displayReport(x.report,a),by=new Map(x.review.map(q=>[q.number,q])),marks=new Map(r.marks.map(m=>[m.number,m])),bad=r.marks.filter(m=>m.status==='wrong'||m.status==='blank');
+   if(db.retake_started_at)return;const x=await call('bw_lis_review');if(closed)return;db.submitted_at=x.submitted_at;if(reading)return bookResult(x);const r=displayReport(x.report,a),by=new Map(x.review.map(q=>[q.number,q])),marks=new Map(r.marks.map(m=>[m.number,m])),bad=r.marks.filter(m=>m.status==='wrong'||m.status==='blank');
    let active=null,seq=0;const clips=new Map(),pending=new Map();
-   set(head(3,'Đã hoàn thành Part '+db.part,btn('lis-retake','Làm lại bài',true))+BWReports.summary(r,{duration:x.duration_seconds,submitted:x.submitted_at})+'<section class="w-panel lis-review-workspace"><div class="lis-review-nav"><h2>Chữa bài Listening</h2><div class="lis-review-numbers" aria-label="Câu cần chữa">'+r.marks.map(m=>m.status==='correct'?'<span class="correct" aria-label="Câu '+m.number+' đúng">'+m.number+'</span>':'<button type="button" data-review-q="'+m.number+'" aria-label="Nghe dẫn chứng câu '+m.number+'" aria-pressed="false">'+m.number+'</button>').join('')+'</div></div><div class="lis-review-split"><aside id="lis-evidence-panel" class="lis-review-pane" aria-label="Dẫn chứng"><div id="lis-evidence-content"></div></aside><section class="lis-review-paper" aria-label="Đề đã chấm"><div class="lis-review-paper-head">Đề bài · Part '+db.part+'</div><div id="lis-review-paper">'+r.marks.map(reviewControl).join(' ')+'</div></section></div></section>');
+   set(head(3,'Đã hoàn thành Part '+db.part,btn('lis-retake','Làm lại bài',true))+BWReports.summary(r,{duration:x.duration_seconds,submitted:x.submitted_at})+'<section class="w-panel lis-review-workspace"><div class="lis-review-nav"><h2>Chữa bài Listening</h2><div class="lis-review-numbers" aria-label="Câu cần chữa">'+r.marks.map(m=>'<button class="'+(m.status==='correct'?'correct':'wrong')+'" type="button" data-review-q="'+m.number+'" aria-label="Nghe dẫn chứng câu '+m.number+'" aria-pressed="false">'+m.number+'</button>').join('')+'</div></div><div class="lis-review-split"><aside id="lis-evidence-panel" class="lis-review-pane" aria-label="Dẫn chứng"><div id="lis-evidence-content"></div></aside><section class="lis-review-paper" aria-label="Đề đã chấm"><div class="lis-review-paper-head">Đề bài · Part '+db.part+'</div><div id="lis-review-paper">'+r.marks.map(reviewControl).join(' ')+'</div></section></div></section>');
    const pane=get('lis-evidence-content');
    function selection(){
     app.querySelectorAll('[data-review-q]').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.reviewQ)===active)));
@@ -862,7 +862,7 @@ window.BWListening=(()=>{
     return pending.get(n);
    }
    async function select(n,autoplay=false){
-    const m=marks.get(n),e=by.get(n);if(closed||get('lis-evidence-content')!==pane||!m||m.status==='correct')return;
+    const m=marks.get(n),e=by.get(n);if(closed||get('lis-evidence-content')!==pane||!m)return;
     const generation=++seq;get('lis-review-player')?.pause();active=n;selection();
     pane.innerHTML=evidenceHtml(n,m,e);
     get('lis-evidence-panel').scrollTop=0;
@@ -876,7 +876,7 @@ window.BWListening=(()=>{
     async function listen(){
      if(!e.clip){status.textContent='Chưa có mốc audio cho câu này.';return}
      play.disabled=true;status.textContent='Đang tải đoạn dẫn chứng…';
-     try{const url=await clipUrl(n);if(closed||generation!==seq||get('lis-evidence-content')!==pane)return;player.src=url;player.hidden=false;status.textContent='';try{await player.play()}catch{if(generation===seq)status.textContent='Bấm nút phát trên thanh audio để nghe.'}}
+     try{const exact=e.clip.byte_start!=null&&m.status!=='correct';const url=exact?await clipUrl(n):await loadAudio();if(closed||generation!==seq||get('lis-evidence-content')!==pane)return;player.src=url;player.hidden=false;if(!exact){player.onloadedmetadata=()=>{player.currentTime=e.clip.start};player.ontimeupdate=()=>{if(player.currentTime>=e.clip.end)player.pause()};player.onplay=()=>{if(player.currentTime<e.clip.start||player.currentTime>=e.clip.end)player.currentTime=e.clip.start}}status.textContent='';try{await player.play()}catch{if(generation===seq)status.textContent='Bấm nút phát trên thanh audio để nghe.'}}
      catch(err){if(!closed&&generation===seq)status.textContent='Không tải được đoạn dẫn chứng. Bấm nghe để thử lại.'}
      finally{if(!closed&&generation===seq)play.disabled=false}
     }
@@ -884,11 +884,11 @@ window.BWListening=(()=>{
     if(autoplay){if(window.innerWidth<=800)get('lis-evidence-panel')?.scrollIntoView({block:'start',behavior:'smooth'});await listen()}
    }
    const bindReview=()=>{app.querySelectorAll('[data-review-q]').forEach(b=>b.onclick=()=>select(Number(b.dataset.reviewQ),true));selection()};
-   bindReview();if(bad.length)select(bad[0].number);else pane.innerHTML='<div class="lis-all-correct"><h3>Hoàn thành xuất sắc!</h3><p>Không có câu sai hoặc bỏ trống.</p></div>';
+   bindReview();if(r.marks.length)select((bad[0]||r.marks[0]).number);
    const paperEl=get('lis-review-paper');
    try{
     if(!material)material=await call('bw_lis_material');
-    const paper=material.questions[0]?.inlinePaper||material.questions[0]?.paper;if(typeof paper!=='string'||!paper.trim())return;
+    const paper=material.questions[0]?.inlinePaper||material.questions[0]?.paper;if(typeof paper!=='string'||!paper.trim()){paperEl.innerHTML=listeningPaper(material,material.questions.map(q=>marks.get(q.number)?.answer||''),true);await Promise.all([...paperEl.querySelectorAll('[data-img]')].map(async el=>{el.src=makeUrl([await fetchChunk('page',Number(el.dataset.img)+1,0)],'image/webp')}));return;}
     const imageUrls={},figs=[...new Set([...paper.matchAll(/^@figure (\d+) /gm)].map(m=>Number(m[1])))];
     await Promise.all(figs.map(async i=>{imageUrls[i]=makeUrl([await fetchChunk('page',i+1,0)],'image/jpeg')}));
     if(closed||get('lis-review-paper')!==paperEl)return;
