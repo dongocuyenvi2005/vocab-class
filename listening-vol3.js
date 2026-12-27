@@ -94,14 +94,15 @@ window.BWListening=(()=>{
   return ok?'<span class="lis-review-chip correct" aria-label="Câu '+n+' đúng">'+inner+'</span>':'<button type="button" class="lis-review-chip '+(blank?'blank':'wrong')+'" data-review-q="'+n+'" aria-label="Nghe dẫn chứng câu '+n+'" aria-pressed="false">'+inner+'</button>';
  }
  function textPaper(paper,questions,answers,imageUrls={},reviewMarks=null){
+  const painted=s=>reviewMarks||!s.trim()?esc(s):'<span data-paint>'+esc(s)+'</span>';
   const lines=paper.split(/\r?\n/).filter(Boolean), seen=new Set();
   const mark=n=>{const i=questions.findIndex(q=>q.number===n);if(i<0||seen.has(i))throw Error('Số câu không khớp đề.');seen.add(i);return i};
   const gap=n=>{
    const i=mark(n),q=questions[i];if(reviewMarks)return reviewControl(reviewMarks.get(n));const attrs=' class="lis-text-field" id="lis-field-'+i+'" data-qa="'+i+'" aria-label="Câu '+n+'"';
-   const control=q.options.length?'<select'+attrs+'><option value="">—</option>'+q.options.map(v=>'<option value="'+esc(v)+'"'+(answers[i]===v?' selected':'')+'>'+esc(v)+'</option>').join('')+'</select>':'<input type="text"'+attrs+' value="'+esc(answers[i])+'" maxlength="300" autocomplete="off" spellcheck="false" autocapitalize="off">';
+   const control=(q.options||[]).length?'<select'+attrs+'><option value="">—</option>'+q.options.map(v=>'<option value="'+esc(v)+'"'+(answers[i]===v?' selected':'')+'>'+esc(v)+'</option>').join('')+'</select>':'<input type="text"'+attrs+' value="'+esc(answers[i])+'" maxlength="300" autocomplete="off" spellcheck="false" autocapitalize="off">';
    return '<span class="lis-text-gap"><span class="lis-q-badge" aria-hidden="true">'+n+'</span>'+control+'</span>';
   };
-  const format=s=>s.split(' ~ ').map(line=>line.split(/(\{\d+\})/).map(v=>/^\{\d+\}$/.test(v)?gap(Number(v.slice(1,-1))):esc(v)).join('')).join('<br>');
+  const format=s=>s.split(' ~ ').map(line=>line.split(/(\{\d+\})/).map(v=>/^\{\d+\}$/.test(v)?gap(Number(v.slice(1,-1))):painted(v)).join('')).join('<br>');
   const optionLines=(start)=>{let i=start,opts=[];while(i<lines.length&&/^>[A-Z] /.test(lines[i])){opts.push([lines[i][1],lines[i].slice(3)]);i++}return {i,opts}};
   let html='',i=0;
   while(i<lines.length){
@@ -119,23 +120,23 @@ window.BWListening=(()=>{
    if(line.startsWith('?')){
     const m=/^\?([\d,]+) (.*)$/.exec(line);if(!m)throw Error('Câu trắc nghiệm không hợp lệ.');
     const ns=m[1].split(',').map(Number),ids=ns.map(mark),{i:next,opts}=optionLines(i);i=next;
-    if(!opts.length||ids.some(k=>opts.map(o=>o[0]).join('|')!==questions[k].options.join('|')))throw Error('Phương án không khớp đề.');
+    if(!opts.length||ids.some(k=>questions[k].options?.length&&opts.map(o=>o[0]).join('|')!==questions[k].options.join('|')))throw Error('Phương án không khớp đề.');
     const group=ids.length>1;
     if(reviewMarks){
      const ms=ns.map(n=>reviewMarks.get(n)),keys=new Set(ms.flatMap(m=>String(m.expected||'').split(/\||,\s*/).map(v=>v.trim()))),picked=new Set(ms.map(m=>m.answer));
      html+='<section class="lis-text-mcq"><p><strong>'+ns.join('–')+'. '+esc(m[2])+'</strong></p>'+opts.map(([v,t])=>'<div class="lis-review-option '+(keys.has(v)?'correct':picked.has(v)?'wrong':'')+'"><span class="lis-option-letter">'+esc(v)+'</span><span>'+esc(t)+'</span></div>').join('')+'<div class="lis-review-chips">'+ms.map(reviewControl).join('')+'</div></section>';continue;
     }
-    html+='<fieldset class="lis-text-mcq"><legend><span class="lis-q-badge">'+ns.join('–')+'</span> '+esc(m[2])+'</legend>'+opts.map(([v,s])=>'<button type="button" class="lis-inline-option lis-text-option'+(group?' lis-inline-multi':'')+'" '+(group?'data-group="'+ids.join(',')+'"':'data-qi="'+ids[0]+'"')+' data-val="'+esc(v)+'" aria-pressed="'+ids.some(k=>answers[k]===v)+'"><span class="lis-option-letter">'+esc(v)+'</span><span>'+esc(s)+'</span></button>').join('')+'</fieldset>';continue;
+    html+='<fieldset class="lis-text-mcq bk-item"><legend><span class="lis-q-badge">'+ns.join('–')+'</span> '+painted(m[2])+'</legend>'+ids.map(k=>'<input type="hidden" data-qa="'+k+'" id="lis-field-'+k+'" value="'+esc(answers[k])+'">').join('')+opts.map(([v,s])=>'<button type="button" class="lis-inline-option lis-text-option'+(group?' lis-inline-multi':'')+'" '+(group?'data-group="'+ids.join(',')+'"':'data-qi="'+ids[0]+'"')+' data-val="'+esc(v)+'" aria-pressed="'+ids.some(k=>answers[k]===v)+'"><span class="lis-option-letter">'+esc(v)+'</span><span data-paint>'+esc(s)+'</span></button>').join('')+'</fieldset>';continue;
    }
    if(line==='@bank'){
     const {i:next,opts}=optionLines(i);i=next;
-    html+='<div class="lis-text-bank">'+opts.map(([v,s])=>'<div><strong>'+esc(v)+'</strong> '+esc(s)+'</div>').join('')+'</div>';continue;
+    html+='<div class="lis-text-bank">'+opts.map(([v,s])=>'<div><strong>'+esc(v)+'</strong> '+painted(s)+'</div>').join('')+'</div>';continue;
    }
    if(line.startsWith('@figure ')){
     const args=line.slice(8).split(' ').map(Number),[page,l,t,r,b]=args,w=r-l,h=b-t;
-    if(args.length!==5||args.some(v=>!Number.isInteger(v))||page<0||l<0||t<0||r>619||b>875||w<=0||h<=0||!imageUrls[page])throw Error('Không tải được sơ đồ.');
+    if(args.length!==5||args.some(v=>!Number.isInteger(v))||page<0||l<0||t<0||r>619||b>875||w<=0||h<=0||(reviewMarks&&!imageUrls[page]))throw Error('Không tải được sơ đồ.');
     const pct=(a,z)=>(100*a/z).toFixed(5)+'%';
-    html+='<div class="lis-figure"><div style="aspect-ratio:'+w+'/'+h+'"><img src="'+esc(imageUrls[page])+'" alt="Sơ đồ trong đề gốc" style="left:'+pct(-l,w)+';top:'+pct(-t,h)+';width:'+pct(619,w)+';height:'+pct(875,h)+'"></div></div>';continue;
+    html+='<div class="lis-figure"><div class="bk-page" style="aspect-ratio:'+w+'/'+h+'"><img draggable="false" '+(reviewMarks?'src="'+esc(imageUrls[page])+'"':'data-img="'+page+'"')+' alt="Sơ đồ trong đề gốc" style="left:'+pct(-l,w)+';top:'+pct(-t,h)+';width:'+pct(619,w)+';height:'+pct(875,h)+'"></div></div>';continue;
    }
    if(line.startsWith('### ')){html+='<h4>'+format(line.slice(4))+'</h4>';continue}
    if(line.startsWith('## ')){html+='<h3 class="lis-text-range">'+format(line.slice(3))+'</h3>';continue}
@@ -231,6 +232,7 @@ window.BWListening=(()=>{
  function markTool(root,key){
   const drawer=root.querySelector('.bk-spread'),tool=root.querySelector('.bk-colors');
   let ink=readLocal(key,[]),selected='',drag=null;
+  const undo=[],remember=()=>{undo.push(ink.slice());if(undo.length>50)undo.shift()};
   const stack=[...drawer.querySelectorAll('[data-paint]')];
   const clear=()=>{for(const el of stack)el.querySelectorAll('mark.bk-ink').forEach(m=>m.replaceWith(...m.childNodes));stack.forEach(el=>el.normalize());drawer.querySelectorAll('.bk-stroke').forEach(n=>n.remove());drawer.querySelectorAll('[data-ink]').forEach(el=>el.removeAttribute('data-ink'))};
   const paint=()=>{
@@ -253,7 +255,7 @@ window.BWListening=(()=>{
   const commit=()=>{putLocal(key,ink);paint()};
   const draw=c=>{
    const focus=drawer.querySelector('input:focus');
-   if(focus&&focus.selectionEnd>focus.selectionStart){ink=ink.filter(m=>m.field!==focus.dataset.qa);if(c!=='x')ink.push({field:focus.dataset.qa,c});focus.blur();commit();return true}
+   if(focus&&focus.selectionEnd>focus.selectionStart){remember();ink=ink.filter(m=>m.field!==focus.dataset.qa);if(c!=='x')ink.push({field:focus.dataset.qa,c});focus.blur();commit();return true}
    const sel=window.getSelection();if(!sel.rangeCount||sel.isCollapsed)return false;
    const r=sel.getRangeAt(0);if(!drawer.contains(r.commonAncestorContainer))return false;
    let changed=false;
@@ -261,20 +263,20 @@ window.BWListening=(()=>{
     if(!r.intersectsNode(el))return;
     const off=(node,k,def)=>{if(!el.contains(node))return def;const x=new Range();x.selectNodeContents(el);x.setEnd(node,k);return x.toString().length};
     const a=off(r.startContainer,r.startOffset,0),b=off(r.endContainer,r.endOffset,el.textContent.length);if(b<=a)return;
-    ink=ink.flatMap(m=>m.el!==i||m.b<=a||m.a>=b?[m]:[...(m.a<a?[{...m,b:a}]:[]),...(m.b>b?[{...m,a:b}]:[])]);
+    if(!changed)remember();ink=ink.flatMap(m=>m.el!==i||m.b<=a||m.a>=b?[m]:[...(m.a<a?[{...m,b:a}]:[]),...(m.b>b?[{...m,a:b}]:[])]);
     if(c!=='x')ink.push({el:i,a,b,c});changed=true;
    });
    if(changed){sel.removeAllRanges();commit()}return changed;
   };
   const select=c=>{selected=c;tool.querySelectorAll('[data-color]').forEach(b=>b.setAttribute('aria-pressed',String(c===b.dataset.color)));drawer.classList.toggle('painting',!!selected)};
   tool.onmousedown=e=>e.preventDefault();
-  tool.onclick=e=>{const b=e.target.closest('button');if(!b)return;const c=b.dataset.color;if(c==='undo'){ink.pop();commit();return}if(c==='clean'){ink=[];commit();select('');return}if(!draw(c))select(selected===c?'':c)};
-  drawer.addEventListener('pointerup',e=>{if(!drag&&selected&&e.pointerType==='mouse')requestAnimationFrame(()=>{if(root.isConnected)draw(selected)})});
+  tool.onclick=e=>{const b=e.target.closest('button');if(!b)return;const c=b.dataset.color;if(c==='undo'){if(undo.length)ink=undo.pop();else ink.pop();commit();return}if(c==='clean'){remember();ink=[];commit();select('');return}if(!draw(c))select(selected===c?'':c)};
+  drawer.addEventListener('pointerup',e=>{if(!drag&&selected&&!e.target.closest('input,select'))requestAnimationFrame(()=>{if(root.isConnected&&drawer.isConnected&&selected)draw(selected)})});
   drawer.querySelectorAll('.bk-page').forEach((host,pic)=>{
    const pt=e=>{const r=host.getBoundingClientRect();return [Math.min(100,Math.max(0,(e.clientX-r.left)/r.width*100)),Math.min(100,Math.max(0,(e.clientY-r.top)/r.height*100))]};
-   host.onpointerdown=e=>{if(!selected)return;e.preventDefault();host.setPointerCapture(e.pointerId);const [x,y]=pt(e);if(selected==='x'){ink=ink.filter(m=>!(m.pic===pic&&x>=m.x&&x<=m.x+m.w&&y>=m.y&&y<=m.y+m.h));commit();return}drag={pic,x,y,c:selected}};
-   host.onpointermove=e=>{if(!drag||drag.pic!==pic)return;const [x,y]=pt(e);let box=host.querySelector('.bk-drag');if(!box){box=document.createElement('i');box.className='bk-stroke bk-drag ink'+selected;host.append(box)}Object.assign(box.style,{left:Math.min(drag.x,x)+'%',top:Math.min(drag.y,y)+'%',width:Math.abs(drag.x-x)+'%',height:Math.abs(drag.y-y)+'%'})};
-   host.onpointerup=e=>{if(!drag)return;const [x,y]=pt(e),w=Math.abs(x-drag.x),h=Math.abs(y-drag.y);if(w>.4&&h>.12)ink.push({pic,x:Math.min(x,drag.x),y:Math.min(y,drag.y),w,h,c:selected});commit();drag=null};
+   host.onpointerdown=e=>{if(!selected||e.target.closest('input,select,label,button'))return;e.preventDefault();host.setPointerCapture(e.pointerId);const [x,y]=pt(e);if(selected==='x'){remember();ink=ink.filter(m=>!(m.pic===pic&&x>=m.x&&x<=m.x+m.w&&y>=m.y&&y<=m.y+m.h));commit();return}drag={pic,x,y,c:selected}};
+   host.onpointermove=e=>{if(!drag||drag.pic!==pic)return;const [x,y]=pt(e);let box=host.querySelector('.bk-drag');if(!box){box=document.createElement('i');box.className='bk-stroke bk-drag ink'+selected;host.append(box)}Object.assign(box.style,{left:Math.min(drag.x,x)+'%',top:Math.min(drag.y,y)+'%',width:Math.abs(drag.x-x)+'%',height:Math.max(Math.abs(drag.y-y),100*16/host.clientHeight)+'%'})};
+   host.onpointerup=e=>{if(!drag)return;const [x,y]=pt(e),w=Math.abs(x-drag.x),h=Math.abs(y-drag.y);if(w>.4){remember();ink.push({pic,x:Math.min(x,drag.x),y:Math.min(y,drag.y),w,h:Math.max(h,100*16/host.clientHeight),c:selected})}commit();drag=null};
    host.onpointercancel=()=>{drag=null;paint()};
   });
   drawer.addEventListener('dblclick',e=>{const m=e.target.closest('.bk-ink');if(m){const s=window.getSelection(),r=new Range();r.selectNodeContents(m);s.removeAllRanges();s.addRange(r);draw('x')}});
@@ -283,7 +285,7 @@ window.BWListening=(()=>{
  function questionHTML(material,answers,readonly){
   const list=material.questions,meta=list[0],used=new Set();
   const input=i=>'<label class="bw-answer"><b>'+list[i].number+'</b><input aria-label="Câu '+list[i].number+'" id="lis-field-'+i+'" data-qa="'+i+'" value="'+esc(answers[i]||'')+'" maxlength="300" spellcheck="false" autocapitalize="off" autocomplete="off" '+(readonly?'readonly':'')+'></label>';
-  if(!reading)return list.map((q,i)=>'<div class="bk-item" data-q="'+i+'">'+input(i)+'</div>').join('');
+  
   const lines=meta.lines||[],html=[];let options=null;
   for(let j=0;j<lines.length;j++){
    let l=lines[j];if(j===0&&lines[1]?.startsWith('Questions'))continue;
@@ -307,20 +309,155 @@ window.BWListening=(()=>{
   return html.join('')+list.map((q,i)=>used.has(i)?'':input(i)).join('');
  }
  function sourceHTML(row,m){
-  const meta=m.questions[0],body=meta.body||[],lines=meta.textLines||[],legacy=meta.paper||'';
+  const meta=m.questions[0],body=meta.body||[];
   const original=Array.from({length:m.page_count},(_,i)=>'<div class="bk-page"><img draggable="false" data-img="'+i+'" alt="Trang '+(i+1)+'"></div>').join('');
-  const text=reading?body.map(l=>'<p data-paint>'+esc(l)+'</p>').join(''):(lines.length?lines:legacy.split('\n').filter(l=>!l.startsWith('@figure')).map(l=>l.replace(/^([?!#>]+)(\d+(?:,\d+)*)?\s*/,'$2 ').replace(/\|/g,'  ').replace(/\{(\d+)\}/g,' ($1) ______ ').replace(/!/g,' '))).filter(l=>l.trim()).map(l=>'<p data-paint class="'+(/^Questions? \d/i.test(l)?'bk-group':'')+'">'+esc(l)+'</p>').join('');
-  const first=!text||(!reading&&!meta.preferText&&m.page_count&&(!legacy||legacy.includes('@figure')));
+  const text=body.map(l=>'<p data-paint>'+esc(l)+'</p>').join('');
+  const first=!text;
   return '<small>'+sectionName+' '+part(row)+'</small><h2 data-paint>'+esc(topic(row))+'</h2>'+(meta.notice?'<p class="bk-note" data-paint>'+esc(meta.notice)+'</p>':'')+(text&&original?'<button type="button" id="bk-switch">'+(first?'Xem dạng chữ':'Xem đề gốc')+'</button>':'')+'<div id="bk-type" '+(first?'hidden':'')+'>'+text+'</div><div id="bk-scan" '+(!first?'hidden':'')+'>'+original+'</div>';
  }
 
 
+
+ // The numbers returned by bw_lis_material are absolute. Values in sets and data-qa are local to a part.
+ function listeningPaper(m,answers,readonly){
+  const meta=m.questions[0],paper=meta.inlinePaper||meta.paper;
+  if(paper){
+   const html=textPaper(paper,m.questions,answers);
+   return !readonly?html:html.replace(/<(input|select|button) /g,'<$1 disabled ');
+  }
+  // The originals are anchored to their own aspect ratios. No textLines/OCR is shown to students.
+  const pages=meta.inlineLayout,seen=new Set();
+  if(!Array.isArray(pages)||pages.length!==m.page_count)throw Error('Chưa tải được bố cục đề. Hãy mở lại bài.');
+  const pct=(x,d)=>(x*100/d).toFixed(5)+'%';
+  const content=pages.map(([h,top,bottom,fields],i)=>{
+   const height=bottom-top;
+   if(height<=0||top<0||bottom>h)throw Error('Trang đề không hợp lệ.');
+   const fieldsHTML=fields.map(([k,x,y,w,kind])=>{
+    const n=m.questions[k]?.number;
+    if(!n||seen.has(k)||x<0||x+w>1160||y<top||y>bottom)throw Error('Vị trí câu hỏi không hợp lệ.');
+    seen.add(k);
+    const compact=kind==='g';
+    const cls=kind==='d'?'slot':compact?'letters':'single';
+    const attrs='id="lis-field-'+k+'" data-qa="'+k+'" aria-label="Câu '+n+'" maxlength="300" spellcheck="false" autocapitalize="off" autocomplete="off"';
+    return '<label class="sheet-box '+cls+(x>820?' end':'')+'" style="left:'+pct(x,1160)+';top:'+pct(y-top,height)+';width:'+pct(w,1160)+'">'+
+     (compact?'<b>'+n+'</b>':'')+'<input '+attrs+' value="'+esc(answers[k])+'" '+(readonly?'readonly':'')+'></label>';
+   }).join('');
+   return '<div class="sheet-page bk-page" style="aspect-ratio:1160/'+height+'"><img draggable="false" alt="Trang '+(i+1)+' của đề nghe" data-img="'+i+'" style="top:'+pct(-top,height)+';height:'+pct(h,height)+'">'+fieldsHTML+'</div>';
+  }).join('');
+  if(seen.size!==m.questions.length)throw Error('Thiếu vị trí điền đáp án.');
+  return '<div class="sheet-stack">'+content+'</div>';
+ }
+
+ const paperFaces=['Lexend, Arial, sans-serif','Arial, sans-serif','Georgia, serif','"Times New Roman", serif'];
+ const paperSizes=[16,17,18,19,20,22,24,26,28];
+ function listeningView(row,m,answers,readonly,full,nav,tabs,tools,words){
+  const text=!!(m.questions[0].inlinePaper||m.questions[0].paper);
+  const num=part(row),first=m.questions[0].number,last=m.questions[m.questions.length-1].number;
+  return '<header class="paper-controls"><div class="paper-top">'+
+   '<button type="button" id="lis-back" title="Quay lại" aria-label="Quay lại">←</button>'+
+   '<strong class="paper-part">PART '+num+'</strong><div class="bk-numbers" aria-label="Chuyển câu">'+nav+'</div>'+
+   '<div class="paper-tools"><div class="paper-shades" role="group" aria-label="Màu giấy">'+['Trắng','Kem','Cát','Vàng nhạt','Xanh nhạt'].map((n,i)=>'<button type="button" title="'+n+'" aria-label="Giấy '+n+'" data-shade="'+i+'"></button>').join('')+'</div>'+
+   '<button id="pen-open" type="button" aria-expanded="false" aria-controls="pen-pop"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 12 10-10 6 6-10 10H7l-3 3-2-2 4-4zM6 12l6 6M12 22h10"/></svg> Bút tô</button>'+
+   (text?'<select id="paper-font" aria-label="Phông chữ">'+['Mặc định','Arial','Georgia','Times New Roman'].map((v,i)=>'<option value="'+i+'">'+v+'</option>').join('')+'</select>':'')+
+   '<select id="paper-size" aria-label="'+(text?'Cỡ chữ':'Thu phóng')+'">'+paperSizes.map(v=>'<option value="'+v+'">'+(text?v+'px':Math.round(v/19*100)+'%')+'</option>').join('')+'</select>'+
+   '<button type="button" id="paper-full" title="Toàn màn hình" aria-label="Toàn màn hình">⛶</button></div>'+
+   '<span id="lis-count"></span>'+(readonly?'':'<time id="bk-time" aria-label="Thời gian đã làm">00:00</time>')+
+   '<button id="lis-send" type="submit" form="lis-submit" class="primary" disabled>'+(readonly?'Xem kết quả':full?'Nộp full đề':'Nộp bài')+'</button></div>'+
+   '<div class="paper-play">'+tabs+(words?'<button type="button" id="bk-learn">Ôn từ</button>':'')+
+   '<audio id="lis-player" preload="metadata"></audio><button type="button" id="paper-play" aria-label="Phát" disabled>▶</button>'+
+   '<span id="play-pos">00:00</span><input type="range" id="paper-seek" min="0" max="1" step="0.1" value="0" aria-label="Tua bài nghe" disabled>'+
+   '<span id="play-end">–:––</span><select id="paper-rate" aria-label="Tốc độ nghe">'+[0.5,0.75,1,1.25,1.5,1.75,2].map(v=>'<option value="'+v+'">'+v+'x</option>').join('')+'</select>'+
+   '<span id="bk-sound-status" role="status">Đang tải…</span><button id="bk-retry" type="button" hidden>Tải lại</button></div>'+
+   '<div id="pen-pop" hidden>'+tools+'<small>Kéo để tô. Bấm lại màu đang chọn để dừng và chọn đáp án.</small></div></header>'+
+   '<div class="bk-spread paper-main"><header class="paper-label"><div><b>Part '+num+'</b> · Câu '+first+'–'+last+'<small data-paint>'+esc(m.topic||topic(row))+'</small></div><span>Vol '+volume(row)+' · '+esc(testLabel(row))+'</span></header>'+
+   '<form id="lis-submit" lang="en" class="bk-content paper-form"><div id="bk-scan">'+listeningPaper(m,answers,readonly)+'</div></form></div>';
+ }
+ function wireSheet(app,get,q,player,live,note,readonly,answers,changed){
+  const prefKey='bw-listening-paper-v1',prefs=readLocal(prefKey,{});
+  const set=(name,value)=>{prefs[name]=value;putLocal(prefKey,prefs)};
+  function shade(n){
+   app.dataset.sheet=String(n);
+   q('[data-shade]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.shade===n)));
+  }
+  shade(Number.isInteger(prefs.shade)&&prefs.shade>=0&&prefs.shade<5?prefs.shade:1);
+  q('[data-shade]').forEach(b=>b.onclick=()=>{shade(+b.dataset.shade);set('shade',+b.dataset.shade)});
+  const font=get('paper-font'),size=get('paper-size'),form=get('lis-submit');
+  if(font){
+   font.value=String(paperFaces[prefs.face]?prefs.face:0);
+   font.onchange=()=>{form.style.setProperty('--face',paperFaces[+font.value]);set('face',+font.value)};
+   font.onchange();
+  }
+  const sk=font?'size':'zoom';
+  size.value=String(paperSizes.includes(prefs[sk])?prefs[sk]:19);
+  size.onchange=()=>{
+   const n=+size.value;
+   form.style.setProperty('--lis-paper-size',n+'px');
+   form.style.setProperty('--page-w',Math.round(1160*n/19)+'px');
+   form.style.setProperty('--page-min',Math.round(800*n/19)+'px');
+   form.style.setProperty('--page-scale',(100*n/19)+'%');
+   set(sk,n);
+  };
+  size.onchange();
+  const pen=get('pen-open'),pop=get('pen-pop');
+  function menu(open){pop.hidden=!open;pen.setAttribute('aria-expanded',String(open))}
+  pen.onmousedown=e=>e.preventDefault();
+  pen.onclick=()=>menu(pop.hidden);
+  pop.addEventListener('click',e=>{
+   const btn=e.target.closest('[data-color]');if(!btn)return;
+   const active=pop.querySelector('[aria-pressed="true"]');
+   pen.dataset.ink=active?.dataset.color||'';
+   if(btn.dataset.color!=='undo')menu(false);
+  });
+  form.addEventListener('pointerdown',()=>menu(false));
+  pen.onkeydown=pop.onkeydown=e=>{if(e.key==='Escape'){menu(false);pen.focus()}};
+  const fs=get('paper-full');
+  if(!document.documentElement.requestFullscreen||!document.fullscreenEnabled)fs.hidden=true;
+  fs.onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{note('Trình duyệt chưa cho phép mở toàn màn hình.',true)}};
+  const rate=get('paper-rate'),play=get('paper-play'),seek=get('paper-seek');
+  rate.value=String(prefs.rate||1);if(!rate.value)rate.value='1';
+  rate.onchange=()=>{player.defaultPlaybackRate=player.playbackRate=+rate.value;set('rate',+rate.value)};
+  rate.onchange();
+  const update=()=>{
+   if(!live())return;
+   const t=player.currentTime,d=player.duration,ok=d>0&&Number.isFinite(d);
+   play.disabled=seek.disabled=!ok;
+   if(ok){seek.max=d;seek.value=t;seek.style.setProperty('--heard',(100*t/d)+'%');get('play-end').textContent=clockLabel(d)}
+   get('play-pos').textContent=clockLabel(t);
+   play.textContent=player.paused?'▶':'Ⅱ';play.setAttribute('aria-label',player.paused?'Phát':'Tạm dừng');
+  };
+  for(const event of ['timeupdate','durationchange','loadedmetadata','pause','play','ended'])player.addEventListener(event,update);
+  seek.oninput=()=>{player.currentTime=+seek.value;update()};
+  play.onclick=()=>{if(player.paused)player.play().catch(()=>{if(live())get('bk-sound-status').textContent='Bấm phát để nghe.'});else player.pause()};
+  player.onerror=()=>{if(live()){get('bk-sound-status').textContent='Không phát được audio';get('bk-retry').hidden=false}};
+  const focus=i=>q('[data-lis-nav].here').forEach(b=>b.classList.toggle('now',Number(b.dataset.lisNav)===i));
+  form.addEventListener('focusin',e=>{
+   const el=e.target,attr=el.dataset.qa??el.dataset.qi??el.dataset.group?.split(',')[0];
+   if(attr!=null)focus(+attr);
+  });
+  q('.lis-text-option').forEach(b=>b.onclick=()=>{
+   if(readonly||String(window.getSelection()).trim())return;
+   if(app.querySelector('.bk-colors [aria-pressed="true"]')){
+    menu(true);return;
+   }
+   const ids=(b.dataset.group??b.dataset.qi).split(',').map(Number),val=b.dataset.val;
+   let chosen=ids.map(i=>answers[i]).filter(Boolean);
+   if(chosen.includes(val))chosen=chosen.filter(v=>v!==val);
+   else if(ids.length===1)chosen=[val];
+   else if(chosen.length>=ids.length){note('Đã chọn đủ '+ids.length+' phương án. Bấm lại một phương án để bỏ chọn.',true);return}
+   else chosen.push(val);
+   note();
+   ids.forEach((i,j)=>{answers[i]=chosen[j]||'';get('lis-field-'+i).value=answers[i]});
+   b.closest('fieldset').querySelectorAll('[data-val]').forEach(y=>y.setAttribute('aria-pressed',String(chosen.includes(y.dataset.val))));
+   changed();
+  });
+ }
 
  async function studio(ctx,rows,materials,showResult){
   const {app,profile,rpc,note,run,back}=ctx,full=rows.length>1,a=rows[0],total=materials.reduce((s,m)=>s+m.questions.length,0);
   let current=0,dead=false,locked=false,frame,player,ready=false,stamp=performance.now(),tick,epoch=0;
   const urls=new Set(),assets=new Map(),scrolls=[],tracks=[],cache=new Map();
   const call=(i,n,x={})=>rpc(n,{p_code:profile.code,p_assignment:rows[i].id,...x});
+  const alreadyFull=!!document.fullscreenElement;
   const rootId='bw-'+(full?'exam':'lesson')+':'+profile.id+':'+a.id+':'+materials.map(m=>m.retake_started_at||m.submitted_at||'new').join('_');
   const originalKey='bw-lis:'+profile.id+':'+a.id+(materials[0].retake_started_at?':'+materials[0].retake_started_at:'');
   const readonly=!full&&!!materials[0].submitted_at&&!materials[0].retake_started_at;
@@ -333,7 +470,7 @@ window.BWListening=(()=>{
   const get=id=>app.querySelector('#'+id),q=sel=>[...app.querySelectorAll(sel)];
   const sync=()=>{const now=performance.now();if(!locked&&ready&&!readonly&&!document.hidden)elapsed[current]+=Math.max(0,(now-stamp)/1000);stamp=now};
   const save=()=>{if(!dead&&!locked&&!readonly){sync();putLocal(rootId,{answers:sets,times:elapsed,current})}};
-  const release=()=>{save();dead=true;player?.pause();clearInterval(tick);document.removeEventListener('visibilitychange',save);window.removeEventListener('pagehide',save);urls.forEach(x=>URL.revokeObjectURL(x));urls.clear();app.classList.remove('bk-wide');document.body.classList.remove('bk-mode')};
+  const release=()=>{save();dead=true;player?.pause();if(!reading&&!alreadyFull&&document.fullscreenElement===document.documentElement)document.exitFullscreen().catch(()=>{});clearInterval(tick);document.removeEventListener('visibilitychange',save);window.removeEventListener('pagehide',save);urls.forEach(x=>URL.revokeObjectURL(x));urls.clear();app.classList.remove('bk-wide','sheet-mode');delete app.dataset.sheet;document.body.classList.remove('bk-mode')};
   const nav=()=>materials.map((m,j)=>m.questions.map((z,i)=>'<button class="'+(j===current?'here ':'')+(sets[j][i].trim()?'filled':'')+'" type="button" data-lis-nav="'+i+'" data-at="'+j+'">'+z.number+'</button>').join('')).join('');
   const timer=()=>{if(dead)return;sync();const el=get('bk-time');if(el)el.textContent=clockLabel(elapsed.reduce((a,b)=>a+b,0))};
   const counts=()=>{const n=sets.flat().filter(x=>x.trim()).length;get('lis-count').textContent=n+'/'+total;q('[data-lis-nav]').forEach(b=>b.classList.toggle('filled',!!sets[+b.dataset.at][+b.dataset.lisNav].trim()))};
@@ -352,19 +489,21 @@ window.BWListening=(()=>{
   }
   const jump=i=>{
    const field=get('lis-field-'+i),host=field?.closest('.bk-item')||field;if(!host)return;
-   host.scrollIntoView({block:'center'});(field.type==='hidden'?host.querySelector('button'):field)?.focus({preventScroll:true});
+   host.scrollIntoView({block:'center',inline:'center'});(field.type==='hidden'?host.querySelector('button'):field)?.focus({preventScroll:true});
   };
   async function render(j,which,auto=false){
    if(dead||locked)return;
    sync();ready=false;
-   if(get('bk-left')){scrolls[current]=[get('bk-left').scrollTop,get('lis-submit').scrollTop];if(player){tracks[current]=player.currentTime;player.pause()}}
-   current=j;const id=++epoch,m=materials[j],row=rows[j],key=rootId+':h:'+j;
+   if(get('lis-submit')){scrolls[current]=[get('bk-left')?.scrollTop||0,get('lis-submit').scrollTop];if(player){tracks[current]=player.currentTime;player.pause()}}
+   current=j;const id=++epoch,m=materials[j],row=rows[j],key=rootId+(reading?':h:':':sheet-1:')+j;
    const live=()=>!dead&&epoch===id;
    const tabs=full?'<div class="bk-tabs">'+rows.map((z,i)=>'<button type="button" data-section="'+i+'" class="'+(i===j?'active':'')+'">'+sectionName+' '+part(z)+'</button>').join('')+'</div>':'';
    const tools='<div class="bk-colors"><b>Bút tô</b>'+['Vàng','Xanh','Hồng'].map((label,i)=>'<button type="button" data-color="'+i+'" aria-label="'+label+'" title="'+label+'" class="ink'+i+'"></button>').join('')+'<button type="button" data-color="x" title="Xóa vùng chọn">Tẩy</button><button type="button" data-color="undo" title="Bỏ nét vừa tô">↶</button><button type="button" data-color="clean" title="Xóa hết màu phần này">Xóa hết</button></div>';
-   const sound=reading?'':'<div class="bk-sound"><audio id="lis-player" controls preload="metadata"></audio><span id="bk-sound-status">Đang tải…</span><button id="bk-retry" type="button" hidden>Tải lại</button></div>';
+   const sheetHTML=reading?'':listeningView(row,m,sets[j],readonly,full,nav(),tabs,tools,ctx.words);
+   if(!reading)note();
+   app.classList.toggle('sheet-mode',!reading);
    app.classList.add('bk-wide');document.body.classList.add('bk-mode');
-   app.innerHTML='<div class="bk-top"><button type="button" id="lis-back" aria-label="Quay lại">←</button><div class="bk-heading"><b>'+skillName+'</b><small>Vol '+volume(row)+' · '+esc(testLabel(row))+' · '+sectionName+' '+part(row)+'</small></div><div class="bk-numbers">'+nav()+'</div><span id="lis-count"></span>'+(readonly?'':'<time id="bk-time" aria-label="Thời gian đã làm">00:00</time>')+'<button id="lis-send" type="submit" form="lis-submit" class="primary" disabled>'+(readonly?'Xem kết quả':full?'Nộp full đề':'Nộp bài')+'</button></div><div class="bk-bar">'+tabs+(ctx.words?'<button id="bk-learn" type="button">Ôn từ</button>':'')+sound+tools+'</div><div class="bk-spread bw-panes"><article id="bk-left" lang="en" class="bk-content">'+sourceHTML(row,m)+'</article><form id="lis-submit" lang="en" class="bk-content bk-questions">'+questionHTML(m,sets[j],readonly)+'</form></div>';
+   app.innerHTML=!reading?sheetHTML:'<div class="bk-top"><button type="button" id="lis-back" aria-label="Quay lại">←</button><div class="bk-heading"><b>'+skillName+'</b><small>Vol '+volume(row)+' · '+esc(testLabel(row))+' · '+sectionName+' '+part(row)+'</small></div><div class="bk-numbers">'+nav()+'</div><span id="lis-count"></span>'+(readonly?'':'<time id="bk-time" aria-label="Thời gian đã làm">00:00</time>')+'<button id="lis-send" type="submit" form="lis-submit" class="primary" disabled>'+(readonly?'Xem kết quả':full?'Nộp full đề':'Nộp bài')+'</button></div><div class="bk-bar">'+tabs+(ctx.words?'<button id="bk-learn" type="button">Ôn từ</button>':'')+tools+'</div><div class="bk-spread bw-panes"><article id="bk-left" lang="en" class="bk-content">'+sourceHTML(row,m)+'</article><form id="lis-submit" lang="en" class="bk-content bk-questions">'+questionHTML(m,sets[j],readonly)+'</form></div>';
    const form=get('lis-submit'),send=get('lis-send');
    markTool(app,key);
    get('lis-back').onclick=()=>{save();back()};if(ctx.words)get('bk-learn').onclick=()=>{release();ctx.words()};
@@ -372,6 +511,10 @@ window.BWListening=(()=>{
    q('[data-section]').forEach(b=>b.onclick=()=>{if(+b.dataset.section!==current)render(+b.dataset.section)});
    const currentButton=app.querySelector('.bk-numbers .here');if(currentButton)currentButton.parentNode.scrollLeft=currentButton.offsetLeft-currentButton.parentNode.offsetLeft;
    form.oninput=e=>{if(readonly||e.target.dataset.qa==null)return;sets[j][+e.target.dataset.qa]=e.target.value;save();counts()};
+   form.onchange=e=>{if(e.target.tagName==='SELECT')form.oninput(e)};
+   form.addEventListener('focusin',e=>{
+    if(e.target.closest('.sheet-box'))e.target.scrollIntoView({block:'nearest',inline:'nearest'});
+   });
    form.onkeydown=e=>{if(e.key==='Enter'&&e.target.dataset.qa!=null){e.preventDefault();jump(+e.target.dataset.qa+1)}};
    q('[data-choice]').forEach(b=>b.onclick=()=>{
     if(readonly||String(getSelection()).trim()||app.querySelector('.bk-colors [aria-pressed="true"]'))return;
@@ -396,24 +539,25 @@ window.BWListening=(()=>{
    async function images(){
     if(scans.hidden)return;
     try{
-     await Promise.all(q('[data-img]').map(async el=>{const url=await blob(j,'page',+el.dataset.img+1);if(!live())return;el.src=url;await el.decode()}));
-    }catch(e){if(live()){note('Chưa tải được trang đề. Em có thể mở lại dạng chữ hoặc thử tải lại.',true);if(!toggle){scans.insertAdjacentHTML('beforeend','<button type="button">Tải lại</button>');scans.lastChild.onclick=e=>{e.target.remove();images()}}}}
+     await Promise.all(q('[data-img]').map(async el=>{const item=+el.dataset.img+1,url=await blob(j,'page',item);if(!live())return;el.src=url;try{await el.decode()}catch(e){cache.delete(j+'page'+item);throw e}}));
+    }catch(e){if(live()){note('Chưa tải được trang đề. Em hãy bấm Tải lại.',true);if(!toggle){scans.insertAdjacentHTML('afterbegin','<button type="button">Tải lại</button>');scans.firstChild.onclick=e=>{e.target.remove();note();images()}}}}
    }
    if(toggle)toggle.onclick=()=>{scans.hidden=!scans.hidden;type.hidden=!type.hidden;toggle.textContent=scans.hidden?'Xem đề gốc':'Xem dạng chữ';images()};
    if(!reading){
     player=get('lis-player');
+    wireSheet(app,get,q,player,live,note,readonly,sets[j],()=>{counts();save()});
     const load=async()=>{get('bk-retry').hidden=true;try{
      const u=await blob(j,'audio',1);if(!live())return;
-     player.onloadedmetadata=()=>{if(live())player.currentTime=tracks[j]||0};
+     player.onloadedmetadata=()=>{if(live()){player.currentTime=tracks[j]||0;player.playbackRate=+get('paper-rate').value}};
      player.src=u;get('bk-sound-status').textContent='';if(auto)player.play().catch(()=>{if(live())get('bk-sound-status').textContent='Bấm phát để tiếp tục.'});
-     player.onended=()=>{if(full&&live()&&j+1<rows.length){tracks[j]=0;render(j+1,null,true)}};
+     player.onended=()=>{if(full&&live()&&j+1<rows.length){tracks[j+1]=0;render(j+1,null,true);tracks[j]=0}};
      if(full&&j+1<rows.length)player.onplay=()=>{if(!live()||player.currentTime>0)return;blob(j+1,'audio',1).catch(()=>{})};
     }catch{if(live()){get('bk-sound-status').textContent='Lỗi audio';get('bk-retry').hidden=false}}};
-    get('bk-retry').onclick=load;load();
+    get('bk-retry').onclick=()=>{cache.delete(j+'audio1');load()};load();
    }
    images();if(!live())return;
    ready=true;stamp=performance.now();counts();timer();save();send.disabled=false;
-   if(scrolls[j]){get('bk-left').scrollTop=scrolls[j][0];form.scrollTop=scrolls[j][1]}
+   if(scrolls[j]){if(get('bk-left'))get('bk-left').scrollTop=scrolls[j][0];form.scrollTop=scrolls[j][1]}
    if(which!=null)jump(which);
   }
   await render(Number.isInteger(saved.current)&&materials[saved.current]?saved.current:0);
@@ -693,7 +837,7 @@ window.BWListening=(()=>{
    const paperEl=get('lis-review-paper');
    try{
     if(!material)material=await call('bw_lis_material');
-    const paper=material.questions[0]?.paper;if(typeof paper!=='string'||!paper.trim())return;
+    const paper=material.questions[0]?.inlinePaper||material.questions[0]?.paper;if(typeof paper!=='string'||!paper.trim())return;
     const imageUrls={},figs=[...new Set([...paper.matchAll(/^@figure (\d+) /gm)].map(m=>Number(m[1])))];
     await Promise.all(figs.map(async i=>{imageUrls[i]=makeUrl([await fetchChunk('page',i+1,0)],'image/jpeg')}));
     if(closed||get('lis-review-paper')!==paperEl)return;
