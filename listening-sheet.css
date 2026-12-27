@@ -1,14 +1,14 @@
 /* Student Listening only */
 body.bk-mode #practice-app.bk-wide.sheet-mode{
- --ink:#212620;--gold:#ffc34a;--panel:#fffcf3;--paper:#fffefa;--muted:#626958;
+ --ink:#0c1936;--gold:#ffc420;--panel:#fff2d6;--paper:#fffefa;--muted:#435368;
  --edge:#d9d9ca;--pad:clamp(10px,1.3vw,24px);--inset:clamp(13px,1.4vw,24px);
- background-color:#739556!important;
+ background-color:#0975b5!important;
  background-image:linear-gradient(#ffffff20 1px,transparent 1px),linear-gradient(90deg,#ffffff20 1px,transparent 1px)!important;
  background-size:24px 24px!important;color:var(--ink);padding:var(--pad)!important;gap:clamp(9px,1vw,18px);
  font:500 15px/1.45 Lexend,Arial,sans-serif;-webkit-text-size-adjust:100%
 }
 #practice-app.sheet-mode [hidden],.sheet-mode .paper-play audio{display:none!important}
-.sheet-mode .paper-main,.sheet-mode .paper-controls{background:var(--panel);border:2.5px solid var(--ink);border-radius:20px;box-shadow:0 3px 0 #20331c45;min-width:0}
+.sheet-mode .paper-main,.sheet-mode .paper-controls{background:var(--panel);border:2.5px solid var(--ink);border-radius:20px;box-shadow:0 3px 0 #0c1936;min-width:0}
 .sheet-mode .paper-controls{flex:none}
 .sheet-mode .paper-top,.sheet-mode .paper-play,.sheet-mode .paper-tools,.sheet-mode .paper-label,.sheet-mode .paper-stats,.sheet-mode .paper-stats>*,.sheet-mode .paper-status{display:flex;align-items:center;gap:10px}
 .sheet-mode .paper-top,.sheet-mode .paper-play{padding:11px var(--inset);gap:14px;font-variant-numeric:tabular-nums}
@@ -220,3 +220,22 @@ body.bk-mode:has(.sheet-mode) #practice-note:not(.bad){display:none!important}
  #practice-app.sheet-mode .lis-text-document .lis-text-mcq{padding:0}
  #practice-app.sheet-mode .lis-text-document .lis-text-bank{grid-template-columns:1fr}
 }
+
+/* Bandwing native Retro Pop review and exam */
+body.bk-mode #practice-app.bk-wide.sheet-mode{background:repeating-conic-gradient(from 0deg at 75% 46%,#1797bc 0deg 6deg,#0674b4 6deg 12deg)!important}
+.sheet-mode .paper-main,.sheet-mode .paper-controls{border-radius:3px;box-shadow:4px 4px var(--ink)}
+#practice-app .lis-review-workspace{background:var(--cream);border:3px solid var(--ink);box-shadow:5px 5px var(--ink);border-radius:2px}
+#practice-app .lis-review-nav{background:var(--yellow);border-bottom:2px solid var(--ink)}
+#practice-app .lis-review-numbers button{border:2px solid var(--ink);border-radius:2px}
+#practice-app .lis-review-numbers button[aria-pressed=true]{outline:3px solid #0879b7;outline-offset:2px}
+#practice-app .lis-review-paper{border-left:2px solid var(--ink);max-height:82dvh}
+#practice-app .lis-review-pane{background:var(--cream);max-height:82dvh}
+#practice-app .lis-review-split{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+#practice-app .lis-review-pane .lis-quote{background:white;color:var(--ink)}
+#practice-app .lis-evidence-audio{background:white;border:2px solid var(--ink);border-radius:2px}
+#practice-app .lis-review-paper .sheet-stack{width:100%}
+#practice-app .lis-review-paper .sheet-page{position:relative;overflow:hidden}
+#practice-app .lis-review-paper .sheet-page>img{position:absolute;left:3.017241%;width:93.965517%;max-width:none}
+#practice-app .lis-review-paper .sheet-box{position:absolute;transform:translateY(-75%);display:flex}
+#practice-app .lis-review-paper .sheet-box input{font-size:12px;padding:0;background:#fff2d6}
+@media(max-width:800px){#practice-app .lis-review-paper,#practice-app .lis-review-pane{max-height:none;border-left:0}#practice-app .lis-review-paper{border-top:2px solid var(--ink)}}
