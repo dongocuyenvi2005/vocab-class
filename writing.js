@@ -205,7 +205,11 @@ function annotationsHTML(s,editable=false){
  return marks.map((m,i)=>'<div class="w-annotation"><div class="w-actions"><strong>['+(i+1)+'] '+esc(typeName[m.type]||m.type)+'</strong>'+(editable?'<button type="button" data-edit-mark="'+i+'">Sửa / ghi âm</button><button type="button" data-remove-mark="'+i+'">Bỏ</button>':'')+'</div><p>'+(m.type==='insert'?'<strong>+ '+esc(m.replacement)+'</strong>':'“'+esc(String(s.essay).slice(m.start,m.end))+'”')+(m.type==='replace'?' → <strong>'+esc(m.replacement)+'</strong>':'')+'</p>'+(m.comment?'<p>'+esc(m.comment)+'</p>':'')+voicePlayer(m.voice)+foundationLabel(m,i,editable,s.id)+'</div>').join('');
 }
 function scoreHTML(s,a){return '<div class="w-scoreboard">'+[[taskCriterion(a),s.ta],['CC',s.cc],['LR',s.lr],['GRA',s.gra],['Overall',s.overall]].map(([k,v])=>'<div><small>'+k+'</small><strong>'+band(v)+'</strong></div>').join('')+'</div>';}
-function feedbackHTML(s,a){s={...s,annotations:unpack(s.annotations)};return s.returned_at?scoreHTML(s,a)+markHTML(s)+(s.annotations?.length?'<div class="w-list w-section">'+annotationsHTML(s)+'</div>':'')+'<h3>Nhận xét chung</h3><div class="w-feedback">'+esc(s.feedback||'Không có nhận xét chung.')+'</div>':'<div class="w-marked">'+esc(s.essay)+'</div><p class="w-note">Đang chờ giáo viên chấm.</p>';}
+function bandUpgradeHTML(value){
+ const content=String(value??'').trim();
+ return content?'<section class="w-band-upgrade"><h3>Nâng cấp band</h3><div class="w-band-upgrade-text">'+esc(content)+'</div></section>':'';
+}
+function feedbackHTML(s,a){s={...s,annotations:unpack(s.annotations)};return s.returned_at?scoreHTML(s,a)+markHTML(s)+(s.annotations?.length?'<div class="w-list w-section">'+annotationsHTML(s)+'</div>':'')+'<h3>Nhận xét chung</h3><div class="w-feedback">'+esc(s.feedback||'Không có nhận xét chung.')+'</div>'+bandUpgradeHTML(s.band_upgrade):'<div class="w-marked">'+esc(s.essay)+'</div><p class="w-note">Đang chờ giáo viên chấm.</p>';}
 async function openWrite(id){
  const a=await rpc('bw_writing_prompt',{p_code:identity.code,p_assignment:id}),prev=myVersions(id)[0];
  if(prev&&(!prev.returned_at||!prev.rewrite_required))throw Error('Bài này chưa được mở lượt viết lại.');
@@ -361,15 +365,15 @@ async function teacherGrade(id,a){
  if(!teacher)throw Error('Cần đăng nhập giáo viên.');
  const s=must(await db.from('bw_writing_submissions').select('*').eq('class_id',teacherClass).eq('assignment_id',a.id).eq('id',id).single());
  if(s.returned_at){show(header(s.student_name,'Lần '+s.version+' · '+a.title,button('back-assignment','← Danh sách bài nộp'))+'<div class="w-layout"><section class="w-panel"><h2>Đề bài</h2>'+promptHTML(a)+'</section><section class="w-panel"><h2>Bài đã trả</h2>'+feedbackHTML(s,a)+'</section></div>');bind('back-assignment',()=>run(()=>teacherAssignment(a.id)));return;}
- const cache=get(gradeKey(id))||{},draft={aiVersion:cache.aiVersion||null,annotations:Array.isArray(cache.annotations)?cache.annotations:[],feedback:cache.feedback||'',ta:cache.ta??'',cc:cache.cc??'',lr:cache.lr??'',gra:cache.gra??'',rewrite:cache.rewrite??(s.version===1)};
+ const cache=get(gradeKey(id))||{},draft={aiVersion:cache.aiVersion||null,annotations:Array.isArray(cache.annotations)?cache.annotations:[],feedback:cache.feedback||'',bandUpgrade:cache.bandUpgrade||'',bandUpgradeInitialized:cache.bandUpgradeInitialized===true||!!cache.bandUpgrade,aiUpgradeApplied:cache.aiUpgradeApplied===true,ta:cache.ta??'',cc:cache.cc??'',lr:cache.lr??'',gra:cache.gra??'',rewrite:cache.rewrite??(s.version===1)};
  let selection=null,markType='replace';
  show(header(s.student_name,'Lần '+s.version+' · '+a.title+' · '+words(s.essay)+' từ',button('back-assignment','← Danh sách bài nộp'))+
  '<div class="w-layout"><section class="w-panel"><h2>Đề bài</h2>'+promptHTML(a)+'<details class="w-section"><summary style="cursor:pointer;font-weight:700">Bản gốc</summary><div class="w-marked">'+esc(s.essay)+'</div></details><h3 class="w-section">Chi tiết chỉnh sửa</h3><div id="grade-marks" class="w-list w-section"></div></section>'+
  '<section class="w-panel"><h2>Chấm &amp; sửa bài</h2><div id="ai-review" class="w-section"></div><p class="w-note">Đặt con trỏ để chèn, bôi đen rồi gõ để thay thế. Bấm vào chữ xanh để sửa tiếp. Delete để gạch bỏ.</p><div id="mark-editor"><div class="w-toolbar">'+button('undo-edit','↶ Hoàn tác')+button('redo-edit','↷ Làm lại')+'</div><div class="w-marked" id="original" contenteditable="true" role="textbox" aria-label="Chỉnh sửa bài viết" aria-multiline="true" spellcheck="false"></div><div class="w-note" id="selected-text">Chưa chọn đoạn.</div><div class="w-actions" style="margin-top:8px">'+button('record-mark','Ghi âm',true)+button('cancel-mark','Hủy')+'<small id="voice-budget"></small></div><div id="mark-status" role="status" style="font-weight:700;margin:6px 0"></div><div id="voice-preview"></div><button type="button" id="clear-voice" hidden>Bỏ ghi âm</button><div class="w-toolbar">'+[['replace','Chèn / thay thế'],['delete','Gạch bỏ'],['highlight','Tô sáng'],['underline','Gạch chân'],['comment','Nhận xét'],['bold','B'],['italic','I']].map(([k,l])=>'<button type="button" data-mark-type="'+k+'"'+(k===markType?' class="active"':'')+'>'+l+'</button>').join('')+'</div>'+
  '<div class="w-grade-form"><label id="replacement-label">Nội dung thay thế<input id="replacement" maxlength="1000" placeholder="Nhập từ hoặc câu đúng"></label><label>Giải thích / nhận xét<textarea id="mark-comment" maxlength="3000" placeholder="Ví dụ: GRA – Sửa cấu trúc câu"></textarea></label>'+button('apply-mark','Áp dụng',true)+'</div></div>'+
- '<form id="grade-form" class="w-form w-section"><h2>Điểm IELTS Writing</h2><div class="w-grade-grid">'+scoreSelect('ta',taskCriterion(a),draft.ta)+scoreSelect('cc','CC',draft.cc)+scoreSelect('lr','LR',draft.lr)+scoreSelect('gra','GRA',draft.gra)+'<div class="w-grade-box">Overall<strong id="overall">—</strong></div></div><p class="w-note">Overall của bài này = trung bình 4 tiêu chí, làm tròn đến 0.5; không phải điểm Writing chính thức của cả hai task.</p><label>Nhận xét chung<textarea id="feedback" name="feedback" maxlength="20000" placeholder="Điểm mạnh, điểm yếu, cách cải thiện…">'+esc(draft.feedback)+'</textarea></label><label class="w-inline" style="display:flex"><input id="rewrite" type="checkbox" '+(draft.rewrite?'checked ':'')+' > Yêu cầu học sinh viết lại</label><small class="w-note">Bỏ tích nếu bài đã đạt yêu cầu; học sinh sẽ nhận điểm và nhận xét, không cần nộp lại.</small><span class="w-note" id="grade-saved">Lưu bản chấm nháp trên máy.</span><label id="ai-check" hidden><input type="checkbox" id="ai-approved"> Tôi đã kiểm tra điểm, nhận xét và các chỗ sửa của AI.</label><button id="return-button" class="primary" type="submit">Trả bài cho học sinh</button></form></section></div>');
+ '<form id="grade-form" class="w-form w-section"><h2>Điểm IELTS Writing</h2><div class="w-grade-grid">'+scoreSelect('ta',taskCriterion(a),draft.ta)+scoreSelect('cc','CC',draft.cc)+scoreSelect('lr','LR',draft.lr)+scoreSelect('gra','GRA',draft.gra)+'<div class="w-grade-box">Overall<strong id="overall">—</strong></div></div><p class="w-note">Overall của bài này = trung bình 4 tiêu chí, làm tròn đến 0.5; không phải điểm Writing chính thức của cả hai task.</p><label>Nhận xét chung<textarea id="feedback" name="feedback" maxlength="20000" placeholder="Điểm mạnh, điểm yếu, cách cải thiện…">'+esc(draft.feedback)+'</textarea></label><label class="w-band-upgrade-field">Nâng cấp band<textarea id="band-upgrade" name="band_upgrade" maxlength="20000" rows="24" placeholder="Mục tiêu band và đề xuất cụ thể cho từng tiêu chí TA/TR, CC, LR, GRA, kèm ví dụ…">'+esc(draft.bandUpgrade)+'</textarea></label><label class="w-inline" style="display:flex"><input id="rewrite" type="checkbox" '+(draft.rewrite?'checked ':'')+' > Yêu cầu học sinh viết lại</label><small class="w-note">Bỏ tích nếu bài đã đạt yêu cầu; học sinh sẽ nhận điểm và nhận xét, không cần nộp lại.</small><span class="w-note" id="grade-saved">Lưu bản chấm nháp trên máy.</span><label id="ai-check" hidden><input type="checkbox" id="ai-approved"> Tôi đã kiểm tra điểm, nhận xét, phần nâng cấp band và các chỗ sửa của AI.</label><button id="return-button" class="primary" type="submit">Trả bài cho học sinh</button></form></section></div>');
  bind('back-assignment',()=>run(()=>teacherAssignment(a.id)));
- function saveGrade(){for(const k of ['ta','cc','lr','gra'])draft[k]=$('score-'+k).value;draft.feedback=$('feedback').value;draft.rewrite=$('rewrite').checked;const values=['ta','cc','lr','gra'].map(k=>draft[k]);$('overall').textContent=values.some(v=>v==='')?'—':band(Math.round(values.reduce((n,v)=>n+Number(v),0)/2)/2);$('grade-saved').textContent=put(gradeKey(id),draft)?'Đã lưu bản chấm nháp trên máy.':'Không lưu được bản chấm nháp.';}
+ function saveGrade(){for(const k of ['ta','cc','lr','gra'])draft[k]=$('score-'+k).value;draft.feedback=$('feedback').value;draft.bandUpgrade=$('band-upgrade').value;draft.rewrite=$('rewrite').checked;const values=['ta','cc','lr','gra'].map(k=>draft[k]);$('overall').textContent=values.some(v=>v==='')?'—':band(Math.round(values.reduce((n,v)=>n+Number(v),0)/2)/2);$('grade-saved').textContent=put(gradeKey(id),draft)?'Đã lưu bản chấm nháp trên máy.':'Không lưu được bản chấm nháp.';}
  const original=$('original'),replacement=$('replacement'),comment=$('mark-comment'),mic=$('record-mark');
  let cloud=false,editing=null,voice='',session=null;
  const status=(msg='')=>{$('mark-status').textContent=msg;};
@@ -675,12 +679,15 @@ async function teacherGrade(id,a){
  });
  setVoice('');
  for(const k of ['ta','cc','lr','gra'])$('score-'+k).addEventListener('change',saveGrade);
- $('feedback').addEventListener('input',()=>scheduleWrite(saveGrade));$('rewrite').addEventListener('change',saveGrade);
+ $('feedback').addEventListener('input',()=>scheduleWrite(saveGrade));
+  $('band-upgrade').addEventListener('input',()=>{draft.bandUpgradeInitialized=true;scheduleWrite(saveGrade);});
+  $('rewrite').addEventListener('change',saveGrade);
  preview();saveGrade();
  const review=$('ai-review'), criteria=['ta','cc','lr','gra'];
  function requireReview(){
-  $('ai-check').style.display=draft.aiVersion?'block':'none';
-  $('ai-check').hidden=!draft.aiVersion;
+  const aiUsed=!!draft.aiVersion||draft.aiUpgradeApplied;
+  $('ai-check').style.display=aiUsed?'block':'none';
+  $('ai-check').hidden=!aiUsed;
   $('ai-approved').checked=false;
  }
  requireReview();
@@ -725,11 +732,26 @@ async function teacherGrade(id,a){
    }
   }
   const scores=criteria.map(k=>(k==='ta'?taskCriterion(a):k.toUpperCase())+' '+ai[k]).join(' · ');
-  review.innerHTML='<details><summary style="cursor:pointer"><strong>Nháp AI · Chưa trả bài</strong> — Xem đề xuất</summary><p>'+esc(scores)+'</p><div class="w-feedback">'+esc(ai.feedback)+'</div>'+
+   const upgrade=typeof ai.band_upgrade==='string'?ai.band_upgrade.trim():'';
+   const fillUpgrade=()=>{
+    if(!upgrade||draft.bandUpgradeInitialized||$('band-upgrade').value.trim())return false;
+    $('band-upgrade').value=upgrade;
+    draft.bandUpgradeInitialized=true;
+    draft.aiUpgradeApplied=true;
+    return true;
+   };
+  review.innerHTML='<details><summary style="cursor:pointer"><strong>Nháp AI · Chưa trả bài</strong> — Xem đề xuất</summary><p>'+esc(scores)+'</p><div class="w-feedback">'+esc(ai.feedback)+'</div>'+bandUpgradeHTML(upgrade)+(upgrade?'<button type="button" id="use-band-upgrade">Dùng đề xuất nâng cấp band</button>':'')+
     marks.map((m,i)=>'<label style="display:block"><input type="checkbox" checked data-ai-mark="'+i+'"> '+esc(s.essay.slice(m.start,m.end))+' → '+esc(m.type==='delete'?'Xóa':m.type==='comment'?'Nhận xét':m.replacement)+'<br>'+esc(m.comment)+'</label>').join('')+
     '<p class="w-note">Giữ điểm và nhận xét đã nhập, bỏ qua vùng đã sửa. Bỏ tích ở những đề xuất không muốn dùng.</p><button type="button" id="use-ai">Áp dụng vào nháp trên máy</button></details><p class="w-note" id="ai-result"></p>';
   const use=$('use-ai'), result=$('ai-result');
-  if(draft.aiVersion===ai.created_at){use.disabled=true;result.textContent='Đã áp dụng nháp AI trên máy này.';}
+  if(draft.aiVersion===ai.created_at){use.disabled=true;if(fillUpgrade()){requireReview();saveGrade();}result.textContent='Đã áp dụng nháp AI trên máy này.';}
+   if(upgrade)bind('use-band-upgrade',()=>{
+    const field=$('band-upgrade');
+    if(field.value.trim()&&field.value!==upgrade&&!confirm('Thay phần nâng cấp band hiện tại bằng đề xuất AI?'))return;
+    field.value=upgrade;draft.bandUpgradeInitialized=true;draft.aiUpgradeApplied=true;
+    requireReview();saveGrade();
+    result.textContent='Đã đưa đề xuất nâng cấp band vào ô chỉnh sửa.';
+   });
   if(refreshed)result.textContent='Đã cập nhật '+refreshed+' chỗ sửa của AI. Đã giữ phần giáo viên chỉnh. Có thể bấm Hoàn tác.';
   use.onclick=()=>{
    if(session||selection){result.textContent='Hãy lưu hoặc hủy phần đang sửa và ghi âm trước.';return;}
@@ -741,12 +763,13 @@ async function teacherGrade(id,a){
    if(added.length)commit(next);
    for(const k of criteria)if(!$('score-'+k).value)$('score-'+k).value=String(ai[k]);
    if(!$('feedback').value.trim())$('feedback').value=ai.feedback;
+   fillUpgrade();
    draft.aiVersion=ai.created_at;requireReview();saveGrade();use.disabled=true;
    result.textContent='Đã thêm '+added.length+' chỗ sửa, bỏ qua '+(chosen.length-added.length)+' chỗ trùng. Kiểm tra điểm và nhận xét bên dưới trước khi trả bài.';
   };
  }).catch(()=>{review.textContent='Không tải được nháp AI hoặc vùng sửa không khớp. Vẫn có thể chấm tay.';});
  rpc('bw_voice_ready',{}).then(ok=>{if(original.isConnected&&ok){cloud=true;setVoice(voice);}}).catch(()=>{});
- form('grade-form',async()=>{if(session)return;if(selection&&(voice!==(editing?.voice||'')||replacement.value!==(editing?.replacement||'')||comment.value!==(editing?.comment||''))&&!apply())return;flushWrite();saveGrade();if(['ta','cc','lr','gra'].some(k=>draft[k]===''))throw Error('Nhập đủ 4 tiêu chí.');if(draft.aiVersion&&!$('ai-approved').checked)throw Error('Hãy kiểm tra và xác nhận bản chấm AI trước khi trả bài.');if(!confirm('Trả bài và điểm cho học sinh? '+(draft.rewrite?'Học sinh sẽ phải viết lại.':'Bài sẽ được đánh dấu hoàn thành.')))return;const b=$('return-button');b.disabled=true;try{await rpc('bw_writing_return',{p_submission:id,p_ta:Number(draft.ta),p_cc:Number(draft.cc),p_lr:Number(draft.lr),p_gra:Number(draft.gra),p_feedback:draft.feedback,p_annotations:pack(draft.annotations),p_rewrite:draft.rewrite});cancelWrite();discardUnused();remove(gradeKey(id));await teacherAssignment(a.id);note('Đã trả bài cho học sinh.');}finally{b.disabled=false;}});
+ form('grade-form',async()=>{if(session)return;if(selection&&(voice!==(editing?.voice||'')||replacement.value!==(editing?.replacement||'')||comment.value!==(editing?.comment||''))&&!apply())return;flushWrite();saveGrade();if(['ta','cc','lr','gra'].some(k=>draft[k]===''))throw Error('Nhập đủ 4 tiêu chí.');if((draft.aiVersion||draft.aiUpgradeApplied)&&!$('ai-approved').checked)throw Error('Hãy kiểm tra và xác nhận bản chấm AI trước khi trả bài.');if(!confirm('Trả bài và điểm cho học sinh? '+(draft.rewrite?'Học sinh sẽ phải viết lại.':'Bài sẽ được đánh dấu hoàn thành.')))return;const b=$('return-button');b.disabled=true;try{await rpc('bw_writing_return_with_upgrade',{p_submission:id,p_ta:Number(draft.ta),p_cc:Number(draft.cc),p_lr:Number(draft.lr),p_gra:Number(draft.gra),p_feedback:draft.feedback,p_band_upgrade:draft.bandUpgrade,p_annotations:pack(draft.annotations),p_rewrite:draft.rewrite});cancelWrite();discardUnused();remove(gradeKey(id));await teacherAssignment(a.id);note('Đã trả bài cho học sinh.');}finally{b.disabled=false;}});
 }
 $('go-vocab').onclick=()=>{location.href='./';};
 $('go-classes').onclick=()=>{location.href='classes.html';};
