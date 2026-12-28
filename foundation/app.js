@@ -346,16 +346,18 @@ function filterReview(only){
 async function login(switching=false){
  if(switching)B.clear();
  profile=null;run=null;
- await B.login(db,app,async p=>{if(!p.active)throw Error('Hồ sơ không hoạt động.');profile=p;await dashboard()},notice);
- const h=app.querySelector('.head h1');if(h)h.textContent='Foundation';
+ location.replace('./');
+}
+async function loadLessons(){
+ const response=await fetch('foundation/lessons.json?v=1');
+ if(!response.ok)throw Error('Không tải được bài học.');
+ lessons=await response.json();
 }
 async function school(){
  if(!window.supabase)throw Error('Không tải được kết nối. Vui lòng tải lại trang.');
  const cfg=window.VOCAB_CONFIG;
  db=window.supabase.createClient(cfg.url,cfg.key,{auth:{storageKey:'vocab-class-auth-v1',persistSession:true,autoRefreshToken:true}});
- const [session,response]=await Promise.all([db.auth.getSession(),fetch('foundation/lessons.json?v=1')]);
- if(!response.ok)throw Error('Không tải được bài học.');
- lessons=await response.json();
+ const session=await db.auth.getSession();
  const auth=session.data?.session;
  if(auth){
    const admin=await db.from('ev_admins').select('user_id').eq('user_id',auth.user.id).maybeSingle();
@@ -363,15 +365,16 @@ async function school(){
    if(admin.data){
      cls=await T.selected(db,params.get('class'));
      if(!cls)return;
-     T.mount(db,cls,'foundation');await dashboard();return;
+     if(!B.foundationAllowed(cls)){location.replace(T.links(cls.id).overview);return;}
+     T.mount(db,cls,'foundation');await loadLessons();await dashboard();return;
    }
  }
  if(params.has('class')||params.get('mode')==='teacher'){location.replace('./?login=teacher');return}
  if(B.get()?.code){
    try{profile=await B.profile(db)}catch(e){if(!/mã cá nhân/i.test(e.message))throw e}
  }
- if(!profile?.active){await login();return}
- await dashboard();
+ if(!profile?.active||!B.foundationAllowed(profile)){await login();return}
+ await loadLessons();await dashboard();
  if(params.has('topic')){
    const match=home.tags.find(t=>t.slot==='w:'+params.get('work')+':'+params.get('topic'));
    if(match)await openRun('start',{slot:match.slot});

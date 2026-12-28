@@ -35,7 +35,7 @@ window.BWTeacher=(()=>{
       nav=link('classes.html','← Đổi lớp','pick')+
         '<a class="t-current" href="'+esc(url.overview)+'"'+(area==='overview'?' aria-current="page"':'')+'>'+esc(c.name)+(c.active?'':' · Đã ẩn')+'</a>'+
         link(url.vocab,'Học từ','vocab')+link(url.writing,'Writing','writing')+link(url.reading,'Reading','reading')+link(url.listening,'Listening','listening')+
-        link(url.foundation,'Foundation','foundation')+link(url.students,'Học sinh','students');
+        (BWClass.foundationAllowed(c)?link(url.foundation,'Foundation','foundation'):'')+link(url.students,'Học sinh','students');
       document.title=c.name+' | '+({vocab:'Học từ',writing:'Writing',reading:'Reading',listening:'Listening',foundation:'Foundation',overview:'Lớp học'}[area]||'Giáo viên')+' · Bandwing IELTS';
     }else{
       nav=link('classes.html','Lớp học','pick');

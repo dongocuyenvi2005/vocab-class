@@ -196,6 +196,7 @@ function voicePlayer(data){
 // Optional remediation per annotation. The existing return RPC saves this with the mark.
 const foundationTopics=['','Danh từ và đại từ','Động từ','Tính từ và trạng từ','Chủ ngữ và vị ngữ','Be và động từ thường','S + V (+ O)','S + V + C','Hòa hợp chủ vị','Câu thiếu thành phần','Viết câu tổng hợp','Modal + động từ nguyên mẫu'];
 function foundationLabel(m,i,editable,submission){
+ if(!B.foundationAllowed(teacher?teacherClass:classProfile))return '';
  const u=Number(m.foundation)||0;
  if(!editable)return foundationTopics[u]?'<p><a class="w-link" href="foundation.html?work='+encodeURIComponent(submission||'')+'&amp;topic='+u+'">Foundation · '+esc(foundationTopics[u])+' →</a></p>':'';
  return '<label style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px">Foundation<select aria-label="Nhãn lỗi Foundation '+(i+1)+'" style="width:auto;max-width:100%;font-size:14px;padding:5px" data-fdn="'+i+'">'+foundationTopics.map((name,n)=>'<option value="'+n+'"'+(n===u?' selected':'')+'>'+esc(name||'Không giao bài ôn')+'</option>').join('')+'</select></label>';
