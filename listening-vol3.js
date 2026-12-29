@@ -175,73 +175,107 @@ window.BWListening=(()=>{
 
  const catMemory={};
  function catalogueText(s){return String(s||'').normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/đ/g,'d').replace(/['’]/g,'').replace(/[^a-z0-9]+/g,' ').replace(/\b(volume|vol|v|quyen|tap)\s*0*(\d+)/g,' vol $2 ').replace(/\b(test|t|de|bai)\s*0*(\d+)/g,' test $2 ').replace(/\b(part|passage|p|phan|doan)\s*0*(\d+)/g,' section $2 ').replace(/\s+/g,' ').trim()}
+ const sortTests=new Intl.Collator('en',{numeric:true});
  function catalog(list,renderTeacher){
-  if(!list.length)return '';
-  const all=new Map(),student=!renderTeacher;
-  for(const a of list){
-   const v=volume(a),t=testLabel(a);
-   if(!all.has(v))all.set(v,new Map());
-   if(!all.get(v).has(t))all.get(v).set(t,[]);
-   all.get(v).get(t).push(a);
-  }
-  const prior=new Map();
+  if(!list.length)return {html:'',bind(){}};
+  const all=new Map(),student=!renderTeacher,prior=new Map();
   const titleKey=a=>catalogueText(topic(a))+'#'+a.question_count;
   if(student)for(const a of list)if(a.submitted_at&&topic(a))prior.set(titleKey(a),a);
-  const repeat=a=>!a.submitted_at&&prior.get(titleKey(a));
-  function state(a){
+  for(const a of list){
+   const v=volume(a),t=testLabel(a),p=part(a),title=topic(a);
+   if(!all.has(v))all.set(v,new Map());
+   const tests=all.get(v);
+   if(!tests.has(t))tests.set(t,[]);
+   const prev=student&&!a.submitted_at&&prior.get(titleKey(a));
+   const status=a.dictation?.pending?'3':a.submitted_at?'1':prev?'2':'0';
+   tests.get(t).push({a,p,title,prev,status,find:' '+catalogueText('vol '+v+' '+t+' section '+p+' '+sectionName+' '+title+' '+skillName)+' '});
+  }
+  function state({a,prev}){
    if(a.dictation?.pending)return 'Cần Dictation<small>'+a.dictation.done+'/'+a.dictation.required+' câu</small>';
    if(a.submitted_at)return '✓ Đã làm'+(a.score==null?'':'<small>'+a.score+'/'+a.question_count+'</small>');
-   const prev=repeat(a);
    return prev?'<strong>Đã gặp</strong><small>Vol '+volume(prev)+' · '+esc(testLabel(prev))+'</small>':'Chưa làm';
   }
-  const row=a=>'<button class="bw-unit'+(a.submitted_at&&!a.dictation?.pending?' done':a.dictation?.pending?' dictation-pending':'')+'" type="button" data-lis="'+esc(a.id)+'"><span class="bw-n bw-n'+part(a)+'">'+part(a)+'</span><span class="bw-name"><small>'+sectionName+' '+part(a)+'</small><b>'+esc(topic(a)||sectionName+' '+part(a))+'</b></span><span class="bw-state">'+state(a)+'</span><span class="bw-enter">→</span></button>';
-  const tools='<div class="bw-filters"><input type="search" id="bw-find" data-lis-search aria-label="Tìm đề" placeholder="Tìm tên bài hoặc gõ V2 T3 P1…"><select aria-label="Chọn tập" id="bw-vol"><option value="">Tất cả Vol</option>'+[...all.keys()].sort((a,b)=>a-b).map(n=>'<option value="'+n+'">Vol '+n+'</option>').join('')+'</select>'+(student?'<select id="bw-state" aria-label="Trạng thái"><option value="">Tất cả bài</option><option value="fresh">Chưa gặp</option><option value="new">Chưa hoàn thành</option><option value="done">Đã làm</option></select>':'')+'<button type="button" id="bw-clear">Đặt lại</button><output id="bw-found" aria-live="polite"></output></div>';
-  return tools+'<div class="bw-library '+(student?'':'bw-admin')+'">'+[...all.keys()].sort((a,b)=>a-b).map(v=>{
-   const tests=all.get(v),items=[...tests.values()].flat(),ct=items.filter(a=>student?a.submitted_at&&!a.dictation?.pending:a.published).length;
-   return '<details class="bw-volume" data-volume="'+v+'"><summary>Vol '+v+'<small>'+tests.size+' Test</small><span>'+ct+'/'+items.length+(student?' đã làm':' đang mở')+'</span></summary><div class="bw-grid">'+[...tests.keys()].sort((a,b)=>a.localeCompare(b,'en',{numeric:true})).map(t=>{
-    const units=tests.get(t).sort((a,b)=>part(a)-part(b)),complete=units.length===(reading?3:4)&&units.reduce((n,x)=>n+Number(x.question_count),0)===40;
-    return '<section class="bw-test"><header><h3><i aria-hidden="true">'+v+'</i>Vol '+v+' · '+esc(t)+'</h3>'+(student&&complete?'<button data-full="'+units.map(a=>esc(a.id)).join(',')+'" type="button">Làm full đề →</button>':!complete?'<small>Bài lẻ</small>':'')+'</header>'+units.map(a=>'<div data-find="'+esc(catalogueText('vol '+v+' '+t+' section '+part(a)+' '+sectionName+' '+topic(a)+' '+skillName))+'" data-done="'+(a.dictation?.pending?3:a.submitted_at?1:repeat(a)?2:0)+'">'+(student?row(a):renderTeacher(a))+'</div>').join('')+'</section>';
-   }).join('')+'</div></details>';
-  }).join('')+'</div>';
- }
- function bindVolumes(app,scope){
-  const search=app.querySelector('#bw-find');if(!search)return;
-  const vs=[...app.querySelectorAll('.bw-volume')],vol=app.querySelector('#bw-vol'),state=app.querySelector('#bw-state'),out=app.querySelector('#bw-found');
-  const m=catMemory[scope]??={query:'',vol:'',state:'',open:vs[0]?.dataset.volume||''};
-  const data=vs.map(v=>[v,[...v.querySelectorAll('.bw-test')].map(t=>[t,[...t.querySelectorAll('[data-find]')]])]);
-  search.value=m.query;vol.value=m.vol;if(state)state.value=m.state;
-  function filter(){
-   m.query=search.value;m.vol=vol.value;m.state=state?.value||'';
-   const q=catalogueText(m.query),tokens=q.replace(/\b(vol|test|section) (\d+)\b/g,'$1:$2').split(' ').filter(Boolean);
-   let total=0;
-   for(const [v,tests] of data){
-    let matches=0;
-    for(const [t,units] of tests){
-     let n=0;
-     for(const u of units){
-      const s=' '+u.dataset.find+' ';
-      const ok=(!m.vol||m.vol===v.dataset.volume)&&(!m.state||(m.state==='fresh'?u.dataset.done==='0':m.state==='done'?u.dataset.done==='1':u.dataset.done!=='1'))&&tokens.every(w=>w.includes(':')?s.includes(' '+w.replace(':',' ')+' '):/^\d+$/.test(w)?s.includes(' '+w+' '):s.includes(w));
-      u.hidden=!ok;if(ok)n++;
-     }
-     t.hidden=!n;matches+=n;
-    }
-    v.hidden=!matches;
-    v.open=!!matches&&(!!q||!!m.vol||!!m.state||v.dataset.volume===m.open);
-    total+=matches;
-   }
-   out.textContent=total?total+' '+sectionName:'Không có bài phù hợp.';
+  function row(unit){
+   const {a,p,title,status}=unit;
+   if(!student)return renderTeacher(a);
+   return '<button class="bw-unit'+(status==='1'?' done':status==='3'?' dictation-pending':'')+'" type="button" data-lis="'+esc(a.id)+'"><span class="bw-n bw-n'+p+'">'+p+'</span><span class="bw-name"><small>'+sectionName+' '+p+'</small><b>'+esc(title||sectionName+' '+p)+'</b></span><span class="bw-state">'+state(unit)+'</span><span class="bw-enter">→</span></button>';
   }
-  vs.forEach(v=>v.querySelector('summary').onclick=()=>{if(!m.vol&&!m.state&&!m.query){m.open=v.open?'':v.dataset.volume;for(const other of vs)if(other!==v)other.open=false}});
-  let frame;
-  search.oninput=()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(filter)};vol.onchange=filter;if(state)state.onchange=filter;
-  app.querySelector('#bw-clear').onclick=()=>{search.value=vol.value='';if(state)state.value='';m.open=vs[0]?.dataset.volume;filter();search.focus()};
-  filter();
-  if(m.last){const row=[...app.querySelectorAll('[data-lis]')].find(b=>b.dataset.lis===m.last);if(row&&!row.closest("[data-find]").hidden&&!row.closest("details").hidden){row.closest('details').open=true;requestAnimationFrame(()=>row.scrollIntoView({block:'center'}))}}
-  app.querySelector('.bw-library').addEventListener('click',e=>{const b=e.target.closest('[data-lis],[data-full]');if(b)m.last=b.dataset.lis||b.dataset.full.split(',')[0]},true);
+  function renderTest(v,t,units){
+   const complete=units.length===(reading?3:4)&&units.reduce((n,x)=>n+Number(x.a.question_count),0)===40;
+   return '<section class="bw-test"><header><h3><i aria-hidden="true">'+v+'</i>Vol '+v+' · '+esc(t)+'</h3>'+(student&&complete?'<button data-full="'+units.map(u=>esc(u.a.id)).join(',')+'" type="button">Làm full đề →</button>':!complete?'<small>Bài lẻ</small>':'')+'</header>'+units.map(u=>'<div data-find="'+esc(u.find.trim())+'" data-done="'+u.status+'">'+row(u)+'</div>').join('')+'</section>';
+  }
+  const volumes=[...all.keys()].sort((a,b)=>a-b);
+  const tools='<div class="bw-filters"><input type="search" id="bw-find" data-lis-search aria-label="Tìm đề" placeholder="Tìm tên bài hoặc gõ V2 T3 P1…"><select aria-label="Chọn tập" id="bw-vol"><option value="">Tất cả Vol</option>'+volumes.map(n=>'<option value="'+n+'">Vol '+n+'</option>').join('')+'</select>'+(student?'<select id="bw-state" aria-label="Trạng thái"><option value="">Tất cả bài</option><option value="fresh">Chưa gặp</option><option value="new">Chưa hoàn thành</option><option value="done">Đã làm</option></select>':'')+'<button type="button" id="bw-clear">Đặt lại</button><output id="bw-found" aria-live="polite"></output></div>';
+  const html=tools+'<div class="bw-library '+(student?'':'bw-admin')+'">'+volumes.map(v=>{
+   const tests=all.get(v),items=[...tests.values()].flat(),ct=items.filter(u=>student?u.status==='1':u.a.published).length;
+   return '<details class="bw-volume" data-volume="'+v+'"><summary>Vol '+v+'<small>'+tests.size+' Test</small><span>'+ct+'/'+items.length+(student?' đã làm':' đang mở')+'</span></summary><div class="bw-grid"></div></details>';
+  }).join('')+'</div>';
+  // Keep a small in-memory search index. Only expanded volumes need actual buttons.
+  function bind(app,scope,onAction){
+   const library=app.querySelector('.bw-library'),search=app.querySelector('#bw-find'),vol=app.querySelector('#bw-vol'),state=app.querySelector('#bw-state'),out=app.querySelector('#bw-found');
+   const m=catMemory[scope]??={query:'',vol:'',state:'',open:String(volumes[0])};
+   const views=[...library.querySelectorAll('.bw-volume')].map(el=>{
+    const v=el.dataset.volume;
+    const tests=[...all.get(+v)].sort(([a],[b])=>sortTests.compare(a,b));
+    for(const [,units] of tests)units.sort((a,b)=>a.p-b.p);
+    const grid=el.querySelector('.bw-grid');
+    function draw(){
+     if(!el.open||grid.childElementCount)return;
+     grid.innerHTML=tests.map(([name,units])=>renderTest(v,name,units)).join('');
+     [...grid.children].forEach((section,i)=>{
+      const units=tests[i][1];
+      units.forEach((u,j)=>{u.node=section.children[j+1];u.node.hidden=!u.visible});
+      section.hidden=!units.some(u=>u.visible);
+     });
+    }
+    el.ontoggle=draw;
+    return {el,v,tests,draw};
+   });
+   search.value=m.query;vol.value=m.vol;if(state)state.value=m.state;
+   function filter(){
+    if(!library.isConnected)return;
+    m.query=search.value;m.vol=vol.value;m.state=state?.value||'';
+    const q=catalogueText(m.query),tokens=q.replace(/\b(vol|test|section) (\d+)\b/g,'$1:$2').split(' ').filter(Boolean).map(w=>w.includes(':')?' '+w.replace(':',' ')+' ':/^\d+$/.test(w)?' '+w+' ':w);
+    let total=0;
+    for(const {el,v,tests,draw} of views){
+     let matches=0;
+     for(const [,units] of tests){
+      let n=0;
+      for(const u of units){
+       const ok=(!m.vol||m.vol===v)&&(!m.state||(m.state==='fresh'?u.status==='0':m.state==='done'?u.status==='1':u.status!=='1'))&&tokens.every(w=>u.find.includes(w));
+       if(u.node&&u.visible!==ok)u.node.hidden=!ok;
+       u.visible=ok;if(ok)n++;
+      }
+      const test=units[0].node?.parentNode;
+      if(test&&test.hidden!==!n)test.hidden=!n;
+      matches+=n;
+     }
+     if(el.hidden!==!matches)el.hidden=!matches;
+     const open=!!matches&&(!!q||!!m.vol||!!m.state||v===m.open);
+     if(el.open!==open)el.open=open;
+     draw();total+=matches;
+    }
+    out.textContent=total?total+' '+sectionName:'Không có bài phù hợp.';
+   }
+   views.forEach(({el,v})=>el.querySelector('summary').onclick=()=>{if(!m.vol&&!m.state&&!m.query){m.open=el.open?'':v;for(const other of views)if(other.el!==el)other.el.open=false}});
+   let frame;
+   search.oninput=()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(filter)};vol.onchange=filter;if(state)state.onchange=filter;
+   app.querySelector('#bw-clear').onclick=()=>{search.value=vol.value='';if(state)state.value='';m.open=String(volumes[0]);filter();search.focus()};
+   filter();
+   if(m.last){
+    for(const view of views){
+     const u=view.tests.flatMap(t=>t[1]).find(x=>x.a.id===m.last&&x.visible);
+     if(u){view.el.open=true;view.draw();requestAnimationFrame(()=>{if(u.node.isConnected)u.node.scrollIntoView({block:'center'})});break}
+    }
+   }
+   library.onclick=e=>{
+    const b=e.target.closest('[data-lis],[data-full],[data-result],[data-publish]');if(!b)return;
+    if(student)m.last=b.dataset.lis||b.dataset.full.split(',')[0];
+    onAction(b);
+   };
+  }
+  return {html,bind};
  }
-
-
-
  const clockLabel=t=>[Math.floor(t/3600),Math.floor(t/60)%60,Math.floor(t)%60].map(n=>String(n).padStart(2,'0')).slice(t>=3600?0:1).join(':');
  const readLocal=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
  const putLocal=(k,d)=>{try{if(d===null)localStorage.removeItem(k);else localStorage.setItem(k,JSON.stringify(d))}catch{}};
@@ -517,10 +551,71 @@ window.BWListening=(()=>{
   });
  }
 
+ // One pool per visit to a Part or full test, never shared across students.
+ // Retain only study media, and release URLs on the way back to the catalogue.
+ function decodeBytes(s){
+  if(typeof Uint8Array.fromBase64==='function')return Uint8Array.fromBase64(s);
+  const raw=atob(s),bytes=new Uint8Array(raw.length);
+  for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
+  return bytes;
+ }
+ function lessonMedia({rpc,profile}){
+  const pending=new Map(),urls=new Set();
+  let closed=false;
+  const key=(id,kind,item)=>id+':'+kind+':'+item;
+  function remember(k,load){
+   if(closed)return Promise.reject(Error('Đã đóng bài.'));
+   if(pending.has(k))return pending.get(k);
+   const task=load().then(blob=>{
+    if(closed)throw Error('Đã đóng bài.');
+    const url=URL.createObjectURL(blob);urls.add(url);return {blob,url};
+   }).catch(e=>{if(pending.get(k)===task)pending.delete(k);throw e});
+   pending.set(k,task);return task;
+  }
+  async function asset(id,kind,item,count=1){
+   const entry=await remember(key(id,kind,item),async()=>{
+    if(!Number.isInteger(count)||count<1)throw Error('Thiếu tệp.');
+    const chunks=new Array(count);
+    let next=0,failed=false;
+    // Keep at most three requests in flight. Don't wait for the slowest in each batch.
+    async function worker(){
+     while(next<count&&!closed&&!failed){
+      const index=next++;
+      try{
+       const s=await rpc('bw_lis_asset',{p_code:profile.code,p_assignment:id,p_kind:kind,p_item:item,p_chunk:index});
+       if(closed)throw Error('Đã đóng bài.');
+       chunks[index]=decodeBytes(s);
+      }catch(e){failed=true;throw e}
+     }
+    }
+    await Promise.all(Array.from({length:Math.min(3,count)},worker));
+    if(closed)throw Error('Đã đóng bài.');
+    return new Blob(chunks,{type:kind==='audio'?'audio/mpeg':chunks[0][0]===255?'image/jpeg':'image/webp'});
+   });
+   return entry.url;
+  }
+  async function clip(id,stamp,n,range){
+   const entry=await remember(key(id,'clip:'+stamp,n),async()=>{
+    // Supabase stores byte_end as an exclusive boundary of the original MP3.
+    const audio=pending.get(key(id,'audio',1)),{byte_start:start,byte_end:end}=range;
+    if(audio&&Number.isInteger(start)&&Number.isInteger(end)&&start>=0&&end>start&&end-start<=250000){
+     const file=await audio.catch(()=>null);
+     if(file&&end<=file.blob.size)return file.blob.slice(start,end,'audio/mpeg');
+    }
+    if(closed)throw Error('Đã đóng bài.');
+    const b64=await rpc('bw_lis_clip',{p_code:profile.code,p_assignment:id,p_number:n});
+    return new Blob([decodeBytes(b64)],{type:'audio/mpeg'});
+   });
+   return entry.url;
+  }
+  function invalidate(id,kind,item){pending.delete(key(id,kind,item))}
+  function close(){closed=true;pending.clear();urls.forEach(url=>URL.revokeObjectURL(url));urls.clear()}
+  return {asset,clip,invalidate,close};
+ }
  async function studio(ctx,rows,materials,showResult){
   const {app,profile,rpc,note,run,back}=ctx,full=rows.length>1,a=rows[0],total=materials.reduce((s,m)=>s+m.questions.length,0);
   let current=0,dead=false,locked=false,frame,player,ready=false,stamp=performance.now(),tick,epoch=0;
-  const urls=new Set(),assets=new Map(),scrolls=[],tracks=[],cache=new Map();
+  const scrolls=[],tracks=[],media=ctx.media;
   const call=(i,n,x={})=>rpc(n,{p_code:profile.code,p_assignment:rows[i].id,...x});
   const alreadyFull=!!document.fullscreenElement;
   const rootId='bw-'+(full?'exam':'lesson')+':'+profile.id+':'+a.id+':'+materials.map(m=>m.retake_started_at||m.submitted_at||'new').join('_');
@@ -534,24 +629,14 @@ window.BWListening=(()=>{
   const elapsed=materials.map((m,i)=>Number(saved.times?.[i])||0);
   const get=id=>app.querySelector('#'+id),q=sel=>[...app.querySelectorAll(sel)];
   const sync=()=>{const now=performance.now();if(!locked&&ready&&!readonly&&!document.hidden)elapsed[current]+=Math.max(0,(now-stamp)/1000);stamp=now};
-  const save=()=>{if(!dead&&!locked&&!readonly){sync();putLocal(rootId,{answers:sets,times:elapsed,current})}};
-  const release=()=>{save();dead=true;player?.pause();if(!reading&&!alreadyFull&&document.fullscreenElement===document.documentElement)document.exitFullscreen().catch(()=>{});clearInterval(tick);document.removeEventListener('visibilitychange',save);window.removeEventListener('pagehide',save);urls.forEach(x=>URL.revokeObjectURL(x));urls.clear();app.classList.remove('bk-wide','sheet-mode');document.body.classList.remove('bk-mode')};
+  let saveTimer;
+  const save=()=>{clearTimeout(saveTimer);if(!dead&&!locked&&!readonly){sync();putLocal(rootId,{answers:sets,times:elapsed,current})}};
+  const scheduleSave=()=>{clearTimeout(saveTimer);saveTimer=setTimeout(save,150)};
+  const release=()=>{if(dead)return;save();dead=true;player?.pause();if(!reading&&!alreadyFull&&document.fullscreenElement===document.documentElement)document.exitFullscreen().catch(()=>{});clearInterval(tick);document.removeEventListener('visibilitychange',save);window.removeEventListener('pagehide',save);app.classList.remove('bk-wide','sheet-mode');document.body.classList.remove('bk-mode')};
   const nav=()=>materials.map((m,j)=>m.questions.map((z,i)=>'<button class="'+(j===current?'here ':'')+(sets[j][i].trim()?'filled':'')+'" type="button" data-lis-nav="'+i+'" data-at="'+j+'">'+z.number+'</button>').join('')).join('');
   const timer=()=>{if(dead)return;sync();const el=get('bk-time');if(el)el.textContent=clockLabel(elapsed.reduce((a,b)=>a+b,0))};
   const counts=()=>{const n=sets.flat().filter(x=>x.trim()).length;get('lis-count').textContent=n+'/'+total;q('[data-lis-nav]').forEach(b=>b.classList.toggle('filled',!!sets[+b.dataset.at][+b.dataset.lisNav].trim()))};
-  async function blob(i,kind,item){
-   const key=i+kind+item;if(cache.has(key))return cache.get(key);
-   const promise=(async()=>{
-    let chunks=[];const n=kind==='audio'?materials[i].audio_chunks:1;
-    if(!n)throw Error('Thiếu tệp audio.');
-    for(let j=0;j<n;j+=3){
-     const block=await Promise.all(Array.from({length:Math.min(3,n-j)},(_,k)=>call(i,'bw_lis_asset',{p_kind:kind,p_item:item,p_chunk:j+k})));
-     if(dead)throw Error('Đã đóng đề');
-     chunks.push(...block.map(b=>{const bin=atob(b),v=new Uint8Array(bin.length);for(let l=0;l<bin.length;l++)v[l]=bin.charCodeAt(l);return v}));
-    }
-    const url=URL.createObjectURL(new Blob(chunks,{type:kind==='audio'?'audio/mpeg':chunks[0][0]===255?'image/jpeg':'image/webp'}));urls.add(url);return url;
-   })().catch(e=>{cache.delete(key);throw e});cache.set(key,promise);return promise;
-  }
+  const blob=(i,kind,item)=>media.asset(rows[i].id,kind,item,kind==='audio'?materials[i].audio_chunks:1);
   const jump=i=>{
    const field=get('lis-field-'+i),host=field?.closest('.bk-item')||field;if(!host)return;
    host.scrollIntoView({block:'center',inline:'center'});(field.type==='hidden'?host.querySelector('button'):field)?.focus({preventScroll:true});
@@ -575,8 +660,8 @@ window.BWListening=(()=>{
    q('[data-lis-nav]').forEach(b=>b.onclick=()=>+b.dataset.at===current?jump(+b.dataset.lisNav):render(+b.dataset.at,+b.dataset.lisNav));
    q('[data-section]').forEach(b=>b.onclick=()=>{if(+b.dataset.section!==current)render(+b.dataset.section)});
    const currentButton=app.querySelector('.bk-numbers .here');if(currentButton)currentButton.parentNode.scrollLeft=currentButton.offsetLeft-currentButton.parentNode.offsetLeft;
-   form.oninput=e=>{if(readonly||e.target.dataset.qa==null)return;sets[j][+e.target.dataset.qa]=e.target.value;save();counts()};
-   form.onchange=e=>{if(e.target.tagName==='SELECT')form.oninput(e)};
+   form.oninput=e=>{if(readonly||e.target.dataset.qa==null)return;const i=+e.target.dataset.qa,before=!!sets[j][i].trim();sets[j][i]=e.target.value;scheduleSave();if(before!==!!sets[j][i].trim())counts()};
+   form.onchange=e=>{if(e.target.tagName==='SELECT')form.oninput(e);save()};
    form.addEventListener('focusin',e=>{
     if(e.target.closest('.sheet-box'))e.target.scrollIntoView({block:'nearest',inline:'nearest'});
    });
@@ -604,7 +689,7 @@ window.BWListening=(()=>{
    async function images(){
     if(scans.hidden)return;
     try{
-     await Promise.all(q('[data-img]').map(async el=>{const item=+el.dataset.img+1,url=await blob(j,'page',item);if(!live())return;el.src=url;try{await el.decode()}catch(e){cache.delete(j+'page'+item);throw e}}));
+     await Promise.all(q('[data-img]').map(async el=>{const item=+el.dataset.img+1,url=await blob(j,'page',item);if(!live())return;el.src=url;try{await el.decode()}catch(e){media.invalidate(rows[j].id,'page',item);throw e}}));
     }catch(e){if(live()){note('Chưa tải được trang đề. Em hãy bấm Tải lại.',true);if(!toggle){scans.insertAdjacentHTML('afterbegin','<button type="button">Tải lại</button>');scans.firstChild.onclick=e=>{e.target.remove();note();images()}}}}
    }
    if(toggle)toggle.onclick=()=>{scans.hidden=!scans.hidden;type.hidden=!type.hidden;toggle.textContent=scans.hidden?'Xem đề gốc':'Xem dạng chữ';images()};
@@ -618,7 +703,7 @@ window.BWListening=(()=>{
      player.onended=()=>{if(full&&live()&&j+1<rows.length){tracks[j+1]=0;render(j+1,null,true);tracks[j]=0}};
      if(full&&j+1<rows.length)player.onplay=()=>{if(!live()||player.currentTime>0)return;blob(j+1,'audio',1).catch(()=>{})};
     }catch{if(live()){get('bk-sound-status').textContent='Lỗi audio';get('bk-retry').hidden=false}}};
-    get('bk-retry').onclick=()=>{cache.delete(j+'audio1');load()};load();
+    get('bk-retry').onclick=()=>{media.invalidate(rows[j].id,'audio',1);load()};load();
    }
    images();if(!live())return;
    ready=true;stamp=performance.now();counts();timer();save();send.disabled=false;
@@ -633,16 +718,19 @@ window.BWListening=(()=>{
  async function fullTest(ctx,rows){
   const {app,run,back,profile,rpc}=ctx;let child=null,dead=false;
   const clean=()=>{if(child){const previous=child;child=null;previous()}};
-  const stop=()=>{dead=true;clean()};
+  ctx={...ctx,media:lessonMedia(ctx)};
+  const stop=()=>{dead=true;clean();ctx.media.close()};
   const call=(r,method)=>rpc(method,{p_code:profile.code,p_assignment:r.id});
   const heading=()=>'<div class="w-head"><h1>'+skillName+' · Vol '+volume(rows[0])+' · '+esc(testLabel(rows[0]))+'</h1>'+btn('bk-back','← Danh sách')+'</div>';
   function menu(){app.querySelector('#bk-back').onclick=back}
-  async function summary(result){
+  async function summary(result,states,changed){
    clean();if(dead)return;
-   const states=reading?[]:await Promise.all(rows.map(r=>call(r,'bw_lis_start')));if(dead)return;
+   if(!states)states=reading?[]:await Promise.all(rows.map(r=>call(r,'bw_lis_start')));
+   else if(!reading)states[changed]=await call(rows[changed],'bw_lis_start');
+   if(dead)return;
    const pending=states.some(s=>s.dictation?.pending);
    app.innerHTML=heading()+'<section class="w-panel"><h2>Đã nộp · '+result.score+'/40</h2><p>'+ (pending?'Chữa từng phần và hoàn thành Dictation bắt buộc của mọi câu sai hoặc bỏ trống.':'Chọn từng phần để xem dẫn chứng và cách diễn đạt tương ứng.')+'</p><div class="bk-summary">'+rows.map((r,i)=>'<button data-detail="'+i+'">'+sectionName+' '+part(r)+' · '+esc(topic(r))+(states[i]?.dictation?.pending?' · Dictation '+states[i].dictation.done+'/'+states[i].dictation.required:'')+' →</button>').join('')+'</div></section>';
-   menu();app.querySelectorAll('[data-detail]').forEach(b=>b.onclick=()=>run(async()=>{child=await mount({...ctx,back:()=>run(()=>summary(result))},rows[+b.dataset.detail])}));
+   menu();app.querySelectorAll('[data-detail]').forEach(b=>b.onclick=()=>run(async()=>{child=await mount({...ctx,back:()=>run(()=>summary(result,states,+b.dataset.detail))},rows[+b.dataset.detail])}));
   }
   async function gate(){
    clean();if(dead)return;
@@ -786,7 +874,8 @@ window.BWListening=(()=>{
  }
  async function mount(ctx,a){
   const {app,profile,rpc,back,note,run}=ctx;
-  let closed=false,urls=[],audioUrl=null,loadingAudio=null,currentStage=0,navBusy=false;
+  let closed=false,currentStage=0,navBusy=false,review=null,materialTask=null;
+  const media=ctx.media||lessonMedia(ctx);
   const args={p_code:profile.code,p_assignment:a.id},call=(n,x={})=>rpc(n,{...args,...x});
   const get=id=>app.querySelector('#'+id),bind=(id,fn)=>{const e=get(id);if(e)e.onclick=fn};
   const db=await call('bw_lis_start');let closeStudio=null;
@@ -832,7 +921,7 @@ window.BWListening=(()=>{
    if(closed||navBusy||!db.passed||!db.submitted_at||db.dictation?.pending)return;
    if(!db.retake_started_at&&!confirm('Làm lại bài từ đầu? Kết quả lần trước vẫn được lưu cho đến khi nộp bài mới.'))return;
    navBusy=true;
-   try{const t=await call('bw_lis_begin_retake');if(closed)return;db.retake_started_at=t.retake_started_at;material=null;await listening();note('Đã mở lần làm lại. Tiến độ học từ và khảo được giữ nguyên.')}
+   try{const t=await call('bw_lis_begin_retake');if(closed)return;db.retake_started_at=t.retake_started_at;resetAttempt();await listening();note('Đã mở lần làm lại. Tiến độ học từ và khảo được giữ nguyên.')}
    finally{navBusy=false}
   }
   function head(stage,sub,action=''){
@@ -907,26 +996,33 @@ window.BWListening=(()=>{
     });
    };
   }
-  const fetchChunk=async(kind,item,no)=>{const b64=await call('bw_lis_asset',{p_kind:kind,p_item:item,p_chunk:no});if(closed)throw Error('Đã đóng bài.');return Uint8Array.from(atob(b64),c=>c.charCodeAt(0))};
-  function makeUrl(chunks,type){const url=URL.createObjectURL(new Blob(chunks,{type}));if(closed){URL.revokeObjectURL(url);return ''}urls.push(url);return url}
+  function getMaterial(){
+   if(material)return Promise.resolve(material);
+   if(!materialTask){
+    const task=call('bw_lis_material').then(m=>{
+     if(materialTask===task&&!closed)material=m;
+     return m;
+    }).finally(()=>{if(materialTask===task)materialTask=null});
+    materialTask=task;
+   }
+   return materialTask;
+  }
   async function loadAudio(){
-   if(audioUrl)return audioUrl;
-   if(!loadingAudio)loadingAudio=(async()=>{if(!material)material=await call('bw_lis_material');const parts=[];for(let i=0;i<material.audio_chunks;i+=3){parts.push(...await Promise.all(Array.from({length:Math.min(3,material.audio_chunks-i)},(_,k)=>fetchChunk('audio',1,i+k))));const status=get('lis-audio-status');if(status)status.textContent='Đang tải audio… '+Math.round(parts.length/material.audio_chunks*100)+'%';}if(!parts.length)throw Error('Chưa có audio.');audioUrl=makeUrl(parts,'audio/mpeg');return audioUrl})().catch(e=>{loadingAudio=null;throw e});
-   return loadingAudio;
+   const m=await getMaterial();
+   if(closed)throw Error('Đã đóng bài.');
+   return media.asset(a.id,'audio',1,m.audio_chunks);
   }
-  async function attachAudio(){
-   try{const u=await loadAudio();if(!closed&&get('lis-player')){get('lis-player').src=u;get('lis-audio-status').textContent='Audio sẵn sàng.'}}catch(e){if(!closed&&get('lis-audio-status'))get('lis-audio-status').textContent='Không tải được audio. Bấm Tải lại.';if(!closed)note(e.message||String(e),true)}
-  }
-
+  const pageUrl=i=>media.asset(a.id,'page',i+1);
+  function resetAttempt(){material=null;materialTask=null;review=null}
   async function listening(){
    if(ctx.onUnlock)return ctx.onUnlock();
-   material=await call('bw_lis_material');
+   material=await getMaterial();
    if(closed)return;
    db.retake_started_at=material.retake_started_at||null;
    currentStage=2;
-   closeStudio=await studio({...ctx,words:quizSize?()=>{closeStudio=null;flipped=false;study()}:null},[a],[material],async res=>{
+   closeStudio=await studio({...ctx,media,words:quizSize?()=>{closeStudio=null;flipped=false;study()}:null},[a],[material],async res=>{
     closeStudio=null;
-    if(res){db.submitted_at=res.submitted_at;db.retake_started_at=null;material=null}
+    if(res){db.submitted_at=res.submitted_at;db.retake_started_at=null;review=null;material={...material,submitted_at:res.submitted_at,answers:res.answers,retake_started_at:null}}
     await result();
    });
   }
@@ -962,18 +1058,13 @@ window.BWListening=(()=>{
   }
 
   async function result(){
-   if(db.retake_started_at)return;const x=await call('bw_lis_review');if(closed)return;db.submitted_at=x.submitted_at;db.dictation=x.dictation;if(reading)return bookResult(x);const r=displayReport(x.report,a),by=new Map(x.review.map(q=>[q.number,q])),marks=new Map(r.marks.map(m=>[m.number,m])),bad=r.marks.filter(m=>m.status==='wrong'||m.status==='blank');
-   let active=null,seq=0;const clips=new Map(),pending=new Map();
+   if(db.retake_started_at)return;const x=await call('bw_lis_review');if(closed)return;if(db.submitted_at!==x.submitted_at)resetAttempt();review=x;db.submitted_at=x.submitted_at;db.dictation=x.dictation;if(reading)return bookResult(x);const r=displayReport(x.report,a),by=new Map(x.review.map(q=>[q.number,q])),marks=new Map(r.marks.map(m=>[m.number,m])),bad=r.marks.filter(m=>m.status==='wrong'||m.status==='blank');
+   let active=null,seq=0;
    set(head(3,(db.dictation?.pending?'Đã nộp · cần hoàn thành Dictation':'Đã hoàn thành Part '+db.part),db.dictation?.pending?'':btn('lis-retake','Làm lại bài',true))+BWReports.summary(r,{duration:x.duration_seconds,submitted:x.submitted_at})+(db.dictation?.pending?'<section class="w-panel lis-dictation-callout"><div><h2>Dictation bắt buộc</h2><p>Chữa bài xong, nghe và chép lại '+db.dictation.required+' đoạn dẫn chứng của các câu sai hoặc bỏ trống. Đã hoàn thành '+db.dictation.done+'/'+db.dictation.required+'.</p></div>'+btn('lis-start-dictation','Tiếp tục Dictation →',true)+'</section>':db.dictation?.enabled?'<p class="lis-dictation-complete">✓ '+(db.dictation.required?'Đã hoàn thành Dictation.':'Tất cả câu đều đúng — không cần Dictation.')+'</p>':'')+'<section class="w-panel lis-review-workspace"><div class="lis-review-nav"><h2>Chữa bài Listening</h2><div class="lis-review-numbers" aria-label="Câu cần chữa">'+r.marks.map(m=>'<button class="'+(m.status==='correct'?'correct':'wrong')+'" type="button" data-review-q="'+m.number+'" aria-label="Nghe dẫn chứng câu '+m.number+'" aria-pressed="false">'+m.number+'</button>').join('')+'</div></div><div class="lis-review-split"><aside id="lis-evidence-panel" class="lis-review-pane" aria-label="Dẫn chứng"><div id="lis-evidence-content"></div></aside><section class="lis-review-paper" aria-label="Đề đã chấm"><div class="lis-review-paper-head">Đề bài · Part '+db.part+'</div><div id="lis-review-paper">'+r.marks.map(reviewControl).join(' ')+'</div></section></div></section>');
    bind('lis-start-dictation',safe(()=>go(4)));
-    const pane=get('lis-evidence-content');
+   const pane=get('lis-evidence-content');
    function selection(){
     app.querySelectorAll('[data-review-q]').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.reviewQ)===active)));
-   }
-   async function clipUrl(n){
-    if(clips.has(n))return clips.get(n);
-    if(!pending.has(n))pending.set(n,(async()=>{const b64=await call('bw_lis_clip',{p_number:n});if(closed)throw Error('Đã đóng bài.');const u=makeUrl([Uint8Array.from(atob(b64),c=>c.charCodeAt(0))],'audio/mpeg');clips.set(n,u);return u})().finally(()=>pending.delete(n)));
-    return pending.get(n);
    }
    async function select(n,autoplay=false){
     const m=marks.get(n),e=by.get(n);if(closed||get('lis-evidence-content')!==pane||!m)return;
@@ -995,7 +1086,7 @@ window.BWListening=(()=>{
      try{
       player.pause();player.onloadedmetadata=null;player.ontimeupdate=null;player.onplay=null;
       const exact=!expanded&&e.clip.byte_start!=null&&m.status!=='correct';
-      const url=exact?await clipUrl(n):await loadAudio();
+      const url=exact?await media.clip(a.id,x.submitted_at,n,e.clip):await loadAudio();
       if(closed||generation!==seq||get('lis-evidence-content')!==pane)return;
       const start=Math.max(0,e.clip.start-(expanded?15:0)),end=e.clip.end+(expanded?15:0);
       if(!exact){
@@ -1016,25 +1107,30 @@ window.BWListening=(()=>{
    }
    const bindReview=()=>{app.querySelectorAll('[data-review-q]').forEach(b=>b.onclick=()=>select(Number(b.dataset.reviewQ),true));selection()};
    bindReview();if(r.marks.length)select((bad[0]||r.marks[0]).number);
-   const paperEl=get('lis-review-paper');
-   try{
-    if(!material)material=await call('bw_lis_material');
-    const paper=material.questions[0]?.inlinePaper||material.questions[0]?.paper;if(typeof paper!=='string'||!paper.trim()){paperEl.innerHTML=listeningPaper(material,material.questions.map(q=>marks.get(q.number)?.answer||''),true);await Promise.all([...paperEl.querySelectorAll('[data-img]')].map(async el=>{el.src=makeUrl([await fetchChunk('page',Number(el.dataset.img)+1,0)],'image/webp')}));return;}
-    const imageUrls={},figs=[...new Set([...paper.matchAll(/^@figure (\d+) /gm)].map(m=>Number(m[1])))];
-    await Promise.all(figs.map(async i=>{imageUrls[i]=makeUrl([await fetchChunk('page',i+1,0)],'image/jpeg')}));
-    if(closed||get('lis-review-paper')!==paperEl)return;
-    paperEl.innerHTML=textPaper(paper,material.questions,material.questions.map(q=>marks.get(q.number)?.answer||''),imageUrls,marks);
-    bindReview();
-   }catch(err){if(!closed&&get('lis-review-paper')===paperEl)paperEl.insertAdjacentHTML('beforeend','<p class="lis-review-note">Không tải được bố cục đề. Vẫn có thể nghe từng câu ở danh sách trên.</p>')}
    BWReports.bind(app);
+   const paperEl=get('lis-review-paper');
+   // Review controls stay usable while images are still loading.
+   async function renderPaper(){
+    try{
+     const material=await getMaterial();
+     if(closed||get('lis-review-paper')!==paperEl)return;
+     const paper=material.questions[0]?.inlinePaper||material.questions[0]?.paper;if(typeof paper!=='string'||!paper.trim()){paperEl.innerHTML=listeningPaper(material,material.questions.map(q=>marks.get(q.number)?.answer||''),true);await Promise.all([...paperEl.querySelectorAll('[data-img]')].map(async el=>{el.src=await pageUrl(Number(el.dataset.img))}));return;}
+     const imageUrls={},figs=[...new Set([...paper.matchAll(/^@figure (\d+) /gm)].map(m=>Number(m[1])))];
+     await Promise.all(figs.map(async i=>{imageUrls[i]=await pageUrl(i)}));
+     if(closed||get('lis-review-paper')!==paperEl)return;
+     paperEl.innerHTML=textPaper(paper,material.questions,material.questions.map(q=>marks.get(q.number)?.answer||''),imageUrls,marks);
+     bindReview();
+    }catch(err){if(!closed&&get('lis-review-paper')===paperEl)paperEl.insertAdjacentHTML('beforeend','<p class="lis-review-note">Không tải được bố cục đề. Vẫn có thể nghe từng câu ở danh sách trên.</p>')}
+   }
+   void renderPaper();
   }
 
   async function dictation(){
    if(reading||db.retake_started_at)return;
-   const x=await call('bw_lis_review');if(closed)return;
+   const x=review&&review.submitted_at===db.submitted_at?review:await call('bw_lis_review');if(closed)return;
    let state=x.dictation;db.dictation=state;
    if(!state?.required){await result();return}
-   const evidence=new Map(x.review.map(e=>[e.number,e])),nums=state.numbers,cache=new Map();
+   const evidence=new Map(x.review.map(e=>[e.number,e])),nums=state.numbers;
    let active=nums.find(n=>!state.items[n]?.done)??nums[0],serial=0,rate=1,busy=false;
    const key=n=>'bw-lis-dictation:'+profile.id+':'+a.id+':'+x.submitted_at+':'+n;
    const time=s=>Math.floor(Math.max(0,s||0)/60)+':'+String(Math.floor(Math.max(0,s||0))%60).padStart(2,'0');
@@ -1070,7 +1166,7 @@ window.BWListening=(()=>{
      busy=true;check.disabled=true;player.pause();
      try{
       const next=await call('bw_lis_dictation_check',{p_submitted_at:x.submitted_at,p_number:n,p_text:text,p_confirm:confirm});
-      if(!live())return;state=next;db.dictation=state;
+      if(!live())return;state=next;db.dictation=state;x.dictation=next;
       const saved=state.items[n];if(!saved)throw Error('Chưa lưu được bản chép.');
       if(saved.done){input.value=saved.text;save();input.readOnly=true;check.hidden=true;get('lis-dictation-next').hidden=false;get('lis-dictation-next').textContent=state.pending?'Câu tiếp theo →':'Hoàn thành →';get('lis-dictation-progress').textContent='Đã hoàn thành '+state.done+'/'+state.required+' câu sai hoặc bỏ trống';app.querySelector('.lis-dictation-header progress').value=state.done;const b=app.querySelector('[data-dictation-q="'+n+'"]');if(b){b.classList.add('complete');b.textContent='✓ '+n}}
       comparison(saved);
@@ -1083,17 +1179,17 @@ window.BWListening=(()=>{
     player.ontimeupdate=player.onpause=player.onended=update;player.onplay=()=>{if(player.currentTime<start||player.currentTime>=end-.05)player.currentTime=start;update()};
     async function listen(reset){if(!ready||!live())return;if(reset)player.currentTime=start;if(!reset&&!player.paused){player.pause();return}try{await player.play();if(live()){heard=true;check.disabled=!input.value.trim()||done;update()}}catch{if(live())status.textContent='Không phát được audio. Bấm phát để thử lại.'}}
     play.onclick=()=>listen(false);replay.onclick=()=>listen(true);seek.oninput=()=>{if(ready)player.currentTime=Math.min(end,start+Number(seek.value))};
-    function retry(){if(!live())return;status.innerHTML='Không tải được audio. <button type="button" id="lis-dictation-retry">Tải lại</button>';bind('lis-dictation-retry',()=>{cache.delete(n);prepare()})}
+    function retry(){if(!live())return;status.innerHTML='Không tải được audio. <button type="button" id="lis-dictation-retry">Tải lại</button>';bind('lis-dictation-retry',()=>{media.invalidate(a.id,'clip:'+x.submitted_at,n);media.invalidate(a.id,'audio',1);prepare()})}
     async function prepare(){
      if(!e?.clip||!e.evidence){status.textContent='Thiếu audio hoặc script dẫn chứng. Em báo giáo viên để kiểm tra.';return}
      play.disabled=true;replay.disabled=true;seek.disabled=true;status.textContent='Đang tải audio dẫn chứng…';
      try{
-      let asset=cache.get(n);
-      if(!asset){
-       if(e.clip.byte_start!=null&&e.clip.byte_end!=null){try{const b64=await call('bw_lis_clip',{p_number:n});asset={url:makeUrl([Uint8Array.from(atob(b64),c=>c.charCodeAt(0))],'audio/mpeg'),exact:true}}catch{}}
-       if(!asset)asset={url:await loadAudio(),exact:false};
-       cache.set(n,asset);
+      let asset;
+      if(e.clip.byte_start!=null&&e.clip.byte_end!=null){
+       try{asset={url:await media.clip(a.id,x.submitted_at,n,e.clip),exact:true}}catch{}
       }
+      if(!live())return;
+      if(!asset)asset={url:await loadAudio(),exact:false};
       if(!live())return;
       player.onloadedmetadata=()=>{if(!live())return;start=asset.exact?0:Math.max(0,e.clip.start);end=Math.min(player.duration,asset.exact?player.duration:e.clip.end);if(!Number.isFinite(end)||end<=start){status.textContent='Mốc dẫn chứng chưa hợp lệ. Báo giáo viên kiểm tra.';return}player.currentTime=start;player.playbackRate=rate;ready=true;seek.max=end-start;seek.disabled=false;play.disabled=false;replay.disabled=false;status.textContent=e.clip.approximate?'Mốc audio ước lượng · nghe phần dẫn chứng trọng tâm.':'';check.disabled=!heard||!input.value.trim()||done;update()};
       player.onerror=()=>{ready=false;retry()};player.src=asset.url;
@@ -1112,8 +1208,8 @@ window.BWListening=(()=>{
   else if(quizSize)study();
   else throw Error('Em mở lại bài để cập nhật danh sách từ.');
   document.addEventListener('keydown',studyKeys);
-  return ()=>{closeStudio?.();closed=true;document.removeEventListener('keydown',studyKeys);get('lis-player')?.pause();get('lis-review-player')?.pause();get('lis-dictation-player')?.pause();if('speechSynthesis' in window)speechSynthesis.cancel();urls.forEach(u=>URL.revokeObjectURL(u));urls=[]};
+  return ()=>{closeStudio?.();closed=true;document.removeEventListener('keydown',studyKeys);get('lis-player')?.pause();get('lis-review-player')?.pause();get('lis-dictation-player')?.pause();if('speechSynthesis' in window)speechSynthesis.cancel();if(!ctx.media)media.close()};
  }
- return {is,part,offset,displayReport,catalog,bindVolumes,teacherProgress,mount,fullTest};
+ return {is,part,offset,displayReport,catalog,teacherProgress,mount,fullTest};
 })();
 

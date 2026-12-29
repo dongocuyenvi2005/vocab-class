@@ -2,10 +2,19 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://cdn.jsdelivr.net">
+<link rel="preconnect" href="https://szjlglfofuqpapoqapmw.supabase.co" crossorigin>
 <title>Bandwing IELTS | Vocab Class</title>
 <link rel="preload" href="lexend.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="bungee.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="icon" type="image/webp" sizes="96x96" href="bandwing-icon.webp">
+<script defer src="sidebar.js?v=1"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script defer src="config.js"></script>
+<script defer src="classroom.js?v=foundation-ie13-1"></script>
+<script defer src="teacher-nav.js?v=foundation-ie13-1"></script>
+<script defer src="flashcard-photos.js?v=local-photo-3"></script>
+<script defer src="app.js?v=speed-29-1"></script>
 <style>
 *{box-sizing:border-box} :root{--ink:#111;--muted:#686868;--line:#141414;--soft:#f4f4f4}
 body{margin:0;background:#fff;color:var(--ink);font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
@@ -211,7 +220,7 @@ button.primary,.nav button.active,.w-nav-link.active{font-weight:700}
 
 <link rel="stylesheet" href="retro.css?v=6">
 <link rel="stylesheet" href="flashcard-photos.css?v=local-photo-2">
-<link rel="stylesheet" href="teacher.css?v=3">
+<link rel="stylesheet" href="teacher.css?v=4">
 <style>
 .study .quiz-head>div{flex:1 1 250px}
 .study .quiz-head>strong{margin:0}
@@ -237,16 +246,9 @@ button.primary,.nav button.active,.w-nav-link.active{font-weight:700}
 </nav>
 
 </dialog>
-<script src="sidebar.js?v=1"></script>
 <main><div class="retro-art" aria-hidden="true"></div>
 <div id="notice" class="error" role="alert" aria-live="polite"></div>
 <section id="app" aria-live="off"></section>
 </main>
 <dialog id="modal" aria-labelledby="modal-title"><form id="modal-form" class="stack"><div class="row between"><h2 id="modal-title"></h2><button type="button" id="modal-close" aria-label="Đóng" class="iconbtn">✕</button></div><div id="modal-body" class="stack"></div><div id="modal-error" class="error" role="alert"></div><div class="row" style="justify-content:flex-end"><button type="button" id="modal-cancel">Hủy</button><button class="primary" type="submit" id="modal-submit">Lưu</button></div></form></dialog>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="config.js"></script>
-<script src="classroom.js?v=foundation-ie13-1"></script>
-<script src="teacher-nav.js?v=foundation-ie13-1"></script>
-<script src="flashcard-photos.js?v=local-photo-3"></script>
-<script src="app.js?v=local-photo-2"></script>
 </body></html>

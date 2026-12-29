@@ -69,9 +69,13 @@ function loginStudent(){
 async function studentDashboard(){
  identity=B.get();
  if(!identity||!validCode(identity.code)){loginStudent();return;}
- try{classProfile=await B.profile(db,identity);}catch(e){if(/Không tìm thấy mã cá nhân|Mã cá nhân không hợp lệ/.test(errorText(e))){B.clear();identity=null;classProfile=null;loginStudent();note('Phiên đăng nhập đã hết hiệu lực. Chọn lớp và nhập lại họ tên.',true);return;}throw e;}
+ const [profileResult,homeResult]=await Promise.allSettled([
+  B.profile(db,identity),rpc('bw_writing_home',{p_code:identity.code})
+ ]);
+ try{if(profileResult.status==='rejected')throw profileResult.reason;classProfile=profileResult.value;}catch(e){if(/Không tìm thấy mã cá nhân|Mã cá nhân không hợp lệ/.test(errorText(e))){B.clear();identity=null;classProfile=null;loginStudent();note('Phiên đăng nhập đã hết hiệu lực. Chọn lớp và nhập lại họ tên.',true);return;}throw e;}
  identity={...classProfile,code:identity.code};B.save(identity);
- const p=await rpc('bw_writing_home',{p_code:identity.code});studentHome=p;indexSubmissions(p);
+ if(homeResult.status==='rejected')throw homeResult.reason;
+ const p=homeResult.value;studentHome=p;indexSubmissions(p);
  if(!classProfile.active&&!p.submissions?.length){loginStudent();return;}
  renderStudent();
 }
@@ -254,11 +258,11 @@ async function teacherDashboard(){
  const ids=links.map(x=>x.assignment_id);
  const items=fields=>ids.length?db.from('bw_writing_assignments').select(fields).in('id',ids).order('created_at',{ascending:false}):Promise.resolve({data:[]});
  const fields='id,title,task,published,created_at';
- let result=await items(fields+',deadline_at');
+ let [result,shared]=await Promise.all([items(fields+',deadline_at'),BWTeacher.shared(db,'writing',ids,teacherClass)]);
  const deadlineReady=!result.error;
  if(result.error&&['42703','PGRST204'].includes(result.error.code)&&/deadline_at/i.test(errorText(result.error)))result=await items(fields);
  const list=must(result);
- sharedWriting=await BWTeacher.shared(db,'writing',ids,teacherClass);
+ sharedWriting=shared;
  show(header('Writing',teacherClassName,button('new-assignment','+ Tạo đề Writing',true)+button('assign-classes','Giao đề có sẵn')+button('refresh-teacher','Làm mới'))+
  '<div class="w-list">'+(list.map(a=>'<div class="w-item"><div><h3>'+esc(a.title)+'</h3><p>'+taskLabel(a)+' · '+esc(date(a.created_at))+'</p>'+deadlineNote(a)+(sharedWriting.has(a.id)?'<p class="t-shared">Đề dùng chung · Hạn nộp và trạng thái mở áp dụng cho mọi lớp được giao.</p>':'')+'<span class="w-tag '+(a.published?'done':'')+'">'+(a.published?'Đang mở':'Bản nháp / đã ẩn')+'</span></div><div class="w-actions"><button type="button" data-deadline="'+a.id+'">Sửa hạn nộp</button><button type="button" data-toggle="'+a.id+'">'+(a.published?'Ẩn đề':'Mở đề')+'</button><button type="button" class="primary" data-assignment="'+a.id+'">Xem bài nộp</button>'+BWWritingRemove.button(a)+'</div></div>').join('')||'<div class="w-panel w-muted">Chưa có đề Writing. Bấm Tạo đề Writing để bắt đầu.</div>')+'</div>');
  bindWritingRemoval(list);

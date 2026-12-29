@@ -153,8 +153,12 @@ async function loadDecks(){
   const assigned=requireOK(await db.from('bw_class_vocab').select('deck_id').eq('class_id',teacherClass));
   assignedReportDecks=assigned.map(x=>x.deck_id);
   if(state.reportDeck&&!assignedReportDecks.includes(state.reportDeck))state.reportDeck='';
-  state.decks=assigned.length?requireOK(await q.in('id',assignedReportDecks)):[];
-  if(state.screen==='manage')sharedDecks=await BWTeacher.shared(db,'vocab',assignedReportDecks,teacherClass);
+  const [decks,shared]=await Promise.all([
+    assigned.length?q.in('id',assignedReportDecks).then(requireOK):[],
+    state.screen==='manage'?BWTeacher.shared(db,'vocab',assignedReportDecks,teacherClass):null
+  ]);
+  state.decks=decks;
+  if(shared)sharedDecks=shared;
 }
 async function loadWords(id){
   if(state.screen==='study'||['cards','quiz','score'].includes(state.screen)){if(!classProfile)throw Error('Chọn lớp và tên trước.');return B.rpc(db,'bw_class_words',{p_code:classProfile.code,p_deck:id});}

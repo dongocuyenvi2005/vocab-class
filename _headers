@@ -1,0 +1,53 @@
+# Only public static assets. HTML and configuration remain revalidated.
+/lexend.woff2
+  Cache-Control: public, max-age=86400
+/bungee.woff2
+  Cache-Control: public, max-age=86400
+/bandwing-icon.webp
+  Cache-Control: public, max-age=86400
+/bandwing-logo.webp
+  Cache-Control: public, max-age=86400
+/bandwing-winter.webp
+  Cache-Control: public, max-age=86400
+/retro-penguin.svg
+  Cache-Control: public, max-age=86400
+/retro-snow.svg
+  Cache-Control: public, max-age=86400
+/flashcard-photos/*
+  Cache-Control: public, max-age=86400
+/app.js
+  Cache-Control: public, max-age=3600
+/classes.js
+  Cache-Control: public, max-age=3600
+/classroom.js
+  Cache-Control: public, max-age=3600
+/flashcard-photos.css
+  Cache-Control: public, max-age=3600
+/flashcard-photos.js
+  Cache-Control: public, max-age=3600
+/listening-sheet.css
+  Cache-Control: public, max-age=3600
+/listening-vol3.css
+  Cache-Control: public, max-age=3600
+/listening-vol3.js
+  Cache-Control: public, max-age=3600
+/practice-reports.js
+  Cache-Control: public, max-age=3600
+/practice-workbench.css
+  Cache-Control: public, max-age=3600
+/practice-workbench.js
+  Cache-Control: public, max-age=3600
+/practice.js
+  Cache-Control: public, max-age=3600
+/retro.css
+  Cache-Control: public, max-age=3600
+/sidebar.js
+  Cache-Control: public, max-age=3600
+/teacher-nav.js
+  Cache-Control: public, max-age=3600
+/teacher.css
+  Cache-Control: public, max-age=3600
+/writing-remove.js
+  Cache-Control: public, max-age=3600
+/writing.js
+  Cache-Control: public, max-age=3600
