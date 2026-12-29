@@ -93,7 +93,7 @@ window.BWDictation=(()=>{
   const nums=state.numbers,pending=()=>nums.find(n=>!state.items[n]?.done);
   const drafts=new Map();
   const id=s=>get('lis-dictation-'+s);
-  const progress=()=>'Đã xong '+state.done+'/'+state.required+' câu sai hoặc bỏ trống';
+  const progress=()=>'Đã chép xong dẫn chứng cho '+state.done+'/'+state.required+' câu trong đề';
   const time=t=>'0:'+String(Math.floor(Math.max(t,0))).padStart(2,'0');
   function draft(n,lines){
    if(!drafts.has(n)){
@@ -134,8 +134,8 @@ window.BWDictation=(()=>{
    let solved=done||i<d.answers.length,heard=solved;
    set(head(4,'Dictation bắt buộc')+
     '<section class="w-panel lis-dictation"><div class="lis-dictation-header"><div><h2>Nghe chép từng câu</h2><p id="lis-dictation-progress">'+progress()+'</p></div><progress max="'+state.required+'" value="'+state.done+'" aria-label="Tiến độ Dictation"></progress></div>'+
-    '<nav class="lis-dictation-numbers" aria-label="Câu cần Dictation">'+nums.map(q=>'<button type="button" data-dictation-q="'+q+'" '+(q===n?'aria-current="step" ':'')+'class="'+(state.items[q]?.done?'complete':q===n?'current':'')+'" '+(!state.items[q]?.done&&q!==pending()?'disabled':'')+'>'+(state.items[q]?.done?'✓ ':'')+q+'</button>').join('')+'</nav>'+
-    '<div class="lis-dictation-body"><div class="lis-dictation-meta"><strong>Dẫn chứng câu '+n+'</strong><span id="lis-dictation-counter">Câu nghe '+(i+1)+'/'+lines.length+'</span></div>'+
+    '<div class="lis-dictation-body"><div class="lis-dictation-meta"><label>Dẫn chứng <select id="lis-dictation-question" aria-label="Câu trong đề Listening"></select></label><span id="lis-dictation-counter" aria-live="polite">Câu nghe '+(i+1)+'/'+lines.length+'</span></div>'+
+    '<nav class="lis-dictation-numbers" aria-label="Câu nghe trong dẫn chứng"></nav>'+
     '<audio id="lis-dictation-player" preload="metadata"></audio>'+
     '<div class="lis-dictation-audio">'+
     '<button class="primary" type="button" id="lis-dictation-play" disabled>▶ Phát</button><button type="button" id="lis-dictation-replay" aria-keyshortcuts="Space" title="Nghe lại câu này (Space)" disabled>↻ Nghe lại</button>'+
@@ -175,16 +175,46 @@ window.BWDictation=(()=>{
     d.text=input.value;save(n,d);
    };
    input.onpaste=input.ondrop=ev=>ev.preventDefault();
-   app.querySelectorAll('[data-dictation-q]:not([disabled])').forEach(b=>b.onclick=()=>render(+b.dataset.dictationQ));
+   // Question numbers refer to the original test. The numbered buttons and
+   // counter both refer to the individual audio cues in that question.
+   const question=id('question'),nav=app.querySelector('.lis-dictation-numbers');
+   function syncNavigation(){
+    const current=pending(),finished=!!state.items[n]?.done;
+    question.replaceChildren(...nums.map(q=>{
+     const complete=!!state.items[q]?.done;
+     const option=new Option('Câu '+q+' trong đề'+(complete?' ✓':''),String(q),false,q===n);
+     option.disabled=!complete&&q!==current;
+     return option;
+    }));
+    question.disabled=nums.length===1||!state.pending;
+    nav.replaceChildren(...lines.map((_,index)=>{
+     const b=document.createElement('button'),number=index+1;
+     const completed=finished||index<d.answers.length,active=index===i;
+     b.type='button';b.dataset.dictationLine=number;
+     b.className=active?'current':completed?'complete':'';
+     b.textContent=(completed?'✓ ':'')+number;
+     b.setAttribute('aria-label','Câu nghe '+number+(completed?', đã chép đúng':''));
+     if(active)b.setAttribute('aria-current','step');
+     b.disabled=!state.pending||(!finished&&index>d.answers.length);
+     b.onclick=()=>{if(here()&&!active&&!b.disabled)render(n,index)};
+     return b;
+    }));
+   }
+   question.onchange=()=>{
+    const q=Number(question.value);
+    if(!busy&&here()&&nums.includes(q)&&(q===pending()||state.items[q]?.done))render(q);
+    else question.value=String(n);
+   };
    bind('lis-dictation-prev',()=>render(n,i-1));
    next.onclick=()=>{if(solved&&here()){if(last)render();else render(n,i+1)}};
    function correct(){
     solved=true;input.readOnly=true;help.hidden=submit.hidden=true;next.hidden=false;
-    next.textContent=last?(state.pending?'Dẫn chứng tiếp theo →':'Hoàn thành →'):'Câu tiếp theo →';
+    syncNavigation();
+    next.textContent=last?(state.pending?(done?'Tiếp tục chép →':'Dẫn chứng tiếp theo →'):'Hoàn thành →'):'Câu tiếp theo →';
     feedback.innerHTML='<p class="bw-match"><strong>✓ '+(done?'Đã hoàn thành':'Chính xác!')+'</strong> <span lang="en">'+esc(line)+'</span></p>';
     if(!done)next.focus({preventScroll:true});
    }
-   if(solved)correct();
+   if(solved)correct();else syncNavigation();
    async function verify(){
     if(!here()||busy||solved||!heard)return;
     stop();
@@ -216,10 +246,6 @@ window.BWDictation=(()=>{
      if(!updated?.items?.[n]?.done)throw Error('Bản chép chưa được xác nhận. Em thử lại nhé.');
      state=updated;save(n,null);
      id('progress').textContent=progress();app.querySelector('.lis-dictation-header progress').value=state.done;
-     const b=app.querySelector('[data-dictation-q="'+n+'"]');
-     b.classList.add('complete');b.textContent='✓ '+n;
-     const upcoming=app.querySelector('[data-dictation-q="'+pending()+'"]');
-     if(upcoming){upcoming.disabled=false;upcoming.onclick=()=>render()}
      correct();
     }catch(err){
      if(here()){
