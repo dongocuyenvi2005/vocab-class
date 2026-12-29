@@ -1,0 +1,108 @@
+/* Học từ – video lesson, using the same paper, ink and type as the deck picker. */
+#app .vv-modes{display:flex;min-width:0;border:var(--paper);background:white;box-shadow:3px 3px var(--ink)}
+#app .vv-modes button{flex:1 0 auto;min-height:44px;padding:9px clamp(8px,1.6vw,26px);font-size:clamp(14px,1.24vw,21px);box-shadow:none;border:0;border-radius:0;background:white}
+#app .vv-modes button+button{border-left:var(--paper)}
+#app .vv-modes [aria-pressed=true]{background:var(--yellow);cursor:default}
+#app .vv-modes [aria-pressed=false]:hover{background:#ffeda0}
+#app .vv-modes button:focus-visible{outline-offset:-5px}
+main:has(.vv-shell) .retro-art{display:none}
+#app:has(.vv-shell){max-width:1280px}
+.vv-shell{--gap:clamp(16px,1.65vw,26px);--pad:clamp(16px,1.6vw,26px);--lift:5px 5px var(--ink);margin-right:5px}
+.vv-shell :is(h1,h3,p,fieldset,legend){padding:0;margin:0;border:none;text-shadow:none;color:var(--ink);letter-spacing:normal;font-family:var(--bandwing-hand)}
+.vv-shell h1,.vv-shell h3{font-size:clamp(18px,1.55vw,24px);line-height:1.3;font-weight:bold}
+.vv-top,.vv-profile,.vv-bar,.vv-count,.vv-result-actions,.vv-error>div,.vv-replay{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.vv-top{flex-wrap:wrap;margin-bottom:var(--gap)}
+.vv-profile{background:var(--cream);padding:4px 5px 4px 14px;border:var(--paper);box-shadow:3px 3px var(--ink);font-size:14px}
+.vv-profile span{overflow-wrap:anywhere}
+.vv-shell #change-class-profile,.vv-bar button,.vv-row button{font-size:14px;padding:8px 10px;border:2px solid var(--ink);box-shadow:none;white-space:nowrap}
+.vv-watch{display:grid;grid-template-columns:minmax(0,2.12fr) minmax(288px,1fr);align-items:start;gap:var(--gap)}
+.vv-stage,.vv-term,.vv-notes,.vv-test{min-width:0;background:var(--cream);border:var(--paper);box-shadow:var(--lift)}
+.vv-bar{padding:12px var(--pad)}
+.vv-player{display:block;position:relative;min-height:200px;aspect-ratio:16/9;background:#000}
+.vv-player>*{position:absolute;inset:0;display:block;border:0;width:100%;height:100%}
+.vv-caption{display:flex;flex-direction:column;justify-content:center;text-align:center;gap:9px;background:var(--ink);color:#fff;padding:16px 20px;min-height:clamp(144px,12vw,176px)}
+.vv-en{font-size:clamp(22px,2.03vw,32px);line-height:1.4;font-weight:600}
+.vv-vi{font-size:clamp(16px,1.32vw,20px);color:#d8e7fa;line-height:1.45}
+#app .vv-focus,#app .vv-focus:hover{display:inline;white-space:normal;vertical-align:baseline;cursor:pointer;padding:0;margin:0;border:none;background:none;color:var(--yellow);font:inherit;box-shadow:none;text-decoration:underline;text-underline-offset:.16em;text-decoration-thickness:.085em}
+#app .vv-focus:focus-visible{outline-color:#fff}
+.vv-error{padding:var(--pad)}
+.vv-error>div,.vv-result-actions{justify-content:flex-start;flex-wrap:wrap;margin-top:12px}
+.vv-error a{color:var(--accent);text-decoration:underline}
+.vv-aside{display:grid;gap:var(--gap);min-width:0;grid-template-columns:minmax(0,1fr)}
+.vv-term,.vv-notes{padding:var(--pad)}
+.vv-definition{display:grid;gap:6px;line-height:1.36}
+.vv-definition strong{font-size:clamp(23px,2.1vw,32px);overflow-wrap:anywhere;line-height:1.15}
+.vv-ipa{font:400 18px/1.42 Arial,sans-serif;color:#345275}
+.vv-definition b{font-size:19px;margin-top:4px}
+.vv-definition p,.vv-notes p{font-size:15px;line-height:1.5;color:var(--muted)}
+.vv-replay{margin:18px 0 12px;gap:10px}
+.vv-replay button{flex:1;padding:10px 4px;font-size:14px}
+.vv-term .primary,.vv-send button{width:100%;min-height:46px;font-size:17px}
+.vv-shell [data-voice]:not(:empty){display:block;margin:12px 0;color:#94310f}
+.vv-count strong,.vv-test .vv-bar strong{white-space:nowrap;color:#1b5377}
+.vv-shell progress{display:block;appearance:none;width:100%;height:12px;border:2px solid var(--ink);margin:12px 0 14px;background:white;accent-color:var(--yellow)}
+.vv-shell progress::-webkit-progress-bar{background:white}
+.vv-shell progress::-webkit-progress-value{background:var(--yellow)}
+.vv-shell progress::-moz-progress-bar{background:var(--yellow)}
+.vv-records{max-height:min(49vh,460px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.vv-term:not([hidden])+.vv-notes .vv-records{max-height:168px}
+#app .vv-records button{display:flex;align-items:center;gap:8px;justify-content:space-between;text-align:left;width:100%;border:none;border-bottom:1px solid #b6a98e;box-shadow:none;background:transparent;padding:11px 4px;font-size:16px}
+#app .vv-records button:hover{background:#ffe59d}
+#app .vv-records button:focus-visible{outline-offset:-3px}
+.vv-records small{font-variant-numeric:tabular-nums;color:var(--muted)}
+.vv-test{max-width:850px;margin:0 auto;padding:clamp(18px,2.6vw,38px)}
+.vv-test .vv-bar{padding:0 0 8px;flex-wrap:wrap}
+.vv-test fieldset{min-inline-size:0;width:100%}
+.vv-test legend{width:100%;padding:14px 0 24px;line-height:1.3;text-align:center;overflow-wrap:anywhere}
+.vv-test legend small{display:block;font-size:16px;color:var(--muted);margin-bottom:9px}
+.vv-test legend span{font-size:clamp(22px,2.5vw,34px);font-weight:bold}
+.vv-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.vv-options label{position:relative;display:flex;align-items:center;gap:12px;cursor:pointer;padding:14px;min-height:84px;background:white;border:2px solid var(--ink);box-shadow:3px 3px var(--ink);font-size:17px;line-height:1.35}
+.vv-options label:hover{background:#fff7c7}
+.vv-options label:has(input:checked){background:var(--yellow)}
+.vv-options label:has(input:focus-visible){outline:3px solid #15629b;outline-offset:3px}
+.vv-options input{position:absolute;width:1px;height:1px;clip-path:inset(50%);padding:0;overflow:hidden}
+.vv-options label b,.vv-mark{display:grid;place-items:center;flex:none;width:32px;height:32px;background:var(--ink);color:white;border-radius:50%}
+.vv-send{margin:24px 0 0 auto;max-width:240px}
+.vv-list{margin-top:24px}
+.vv-row{display:flex;align-items:center;gap:15px;padding:14px 0;border-top:1px solid #b6a98e;line-height:1.4;overflow-wrap:anywhere}
+.vv-row>div{flex:1}
+.vv-row strong{font-size:18px}
+.vv-row .vv-ipa{display:inline-block;font-size:16px}
+.vv-mark{background:#086646}
+.is-wrong .vv-mark{background:#b1221b}
+.is-wrong small{color:#9d1816}
+@media(max-width:880px){
+ .vv-watch{grid-template-columns:minmax(0,1fr)}
+ .vv-shell{max-width:680px;margin-inline:auto}
+ .vv-caption{min-height:128px}
+ .vv-definition strong{font-size:23px}
+ .vv-replay{margin:12px 0}
+}
+@media(max-width:780px){
+ main:has(.vv-shell){padding-top:14px}
+ .vv-top{gap:14px}
+ .vv-top .vv-modes{margin-left:58px;flex:1 1 calc(100% - 58px)}
+ .vv-top .vv-profile{width:100%;font-size:13px}
+ .vv-shell #change-class-profile,.vv-bar button{padding:6px 8px;font-size:13px}
+ .vv-shell{margin-right:4px;--lift:4px 4px var(--ink);--pad:14px}
+ .vv-bar{padding:9px var(--pad)}
+ .vv-shell h1{font-size:16px}
+ .vv-options{grid-template-columns:minmax(0,1fr);gap:12px}
+ .vv-options label{min-height:58px;padding:11px;font-size:16px}
+ .vv-send{max-width:none}
+ .vv-row{gap:9px}
+ .vv-mark{width:24px;height:24px}
+ .vv-caption{padding:12px 10px;gap:7px;min-height:123px}
+ .vv-en{font-size:21px}
+ .vv-vi{font-size:15px}
+ .vv-definition{gap:4px}
+ .vv-definition b{font-size:17px}
+ .vv-definition p{font-size:14px}
+}
+@media(max-width:375px){
+ #app .vv-modes button{font-size:13px;padding-inline:5px}
+ .vv-shell{--pad:10px}
+ .vv-en{font-size:19px}
+ .vv-vi{font-size:14px}
+}

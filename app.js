@@ -103,7 +103,57 @@ function navMark(name){
   $('nav-manage').hidden=!state.admin;$('nav-results').hidden=!state.admin;$('nav-classes').hidden=!state.admin;
   $('teacher-label').textContent=state.admin?'Đăng xuất giáo viên':'Đăng nhập giáo viên';
 }
-function html(s){$('app').innerHTML=s;}
+let closeVocabVideo=null;
+function leaveVocabVideo(){
+  const close=closeVocabVideo;closeVocabVideo=null;close?.();
+}
+function html(s){leaveVocabVideo();$('app').innerHTML=s;}
+function canWatchVocabVideo(p){
+  return !state.admin && !!p?.active && !!p.roster_id &&
+    ['0f7daece-d205-4a16-b669-e1c232a6e2c0','30244fd8-bba1-49f5-9893-d9a4ce79e7a7'].includes(p.class_id);
+}
+function vocabModes(video=false){
+  if(!canWatchVocabVideo(classProfile))return '';
+  return '<div class="vv-modes" role="group" aria-label="Cách học từ">'+
+    '<button type="button" id="vv-cards" aria-pressed="'+!video+'">Flashcard</button>'+
+    '<button type="button" id="vv-video" aria-pressed="'+video+'">Học qua video</button></div>';
+}
+function switchVocabStudent(){
+  if(!confirm('Đổi học sinh?'))return;
+  ++generation;leaveVocabVideo();B.clear();classProfile=null;state.deck=null;state.learner='';state.decks=[];renderHome();
+}
+async function openVocabVideo(){
+  if(state.screen!=='study'||!canWatchVocabVideo(classProfile))return;
+  const profile=classProfile, token=++generation;
+  const btn=$('vv-video');
+  if(btn){btn.disabled=true;btn.textContent='Đang mở video…'}
+  let data;
+  try{
+    data=await B.rpc(db,'bw_vocab_video',{p_code:profile.code});
+    if(!data?.lesson||data.roster_id!==profile.roster_id||data.class_id!==profile.class_id||B.get()?.code!==profile.code)
+      throw Error('Hồ sơ đã thay đổi. Vui lòng mở lại mục Học từ.');
+    if(!window.BWVocabVideo)throw Error('Không tải được phần học qua video. Hãy tải lại trang.');
+  }finally{if(btn?.isConnected){btn.disabled=false;btn.textContent='Học qua video'}}
+  if(token!==generation||classProfile!==profile||!canWatchVocabVideo(profile))return;
+  state.screen='video';navMark('study');
+  html('<div class="vv-shell"><div class="vv-top">'+vocabModes(true)+
+    '<div class="vv-profile"><span>'+esc(profile.name)+' · '+esc(profile.class_name)+'</span>'+
+    button('change-class-profile','Đổi học sinh')+'</div></div><div id="vv-lesson"></div></div>');
+  bind('vv-cards',()=>run(()=>navigate('study',false)));
+  bind('change-class-profile',switchVocabStudent);
+  closeVocabVideo=window.BWVocabVideo.mount($('vv-lesson'),data.lesson,profile.roster_id);
+  window.scrollTo(0,0);
+}
+window.addEventListener('storage',e=>{
+  if(e.key!==null&&e.key!=='bandwing-writing-identity-v1')return;
+  if(!state.admin&&classProfile&&(state.screen==='study'||state.screen==='video')&&B.get()?.code!==classProfile.code){
+    ++generation;leaveVocabVideo();location.reload();
+  }
+});
+window.addEventListener('pagehide',leaveVocabVideo);
+window.addEventListener('pageshow',e=>{
+  if(e.persisted&&!state.admin&&(state.screen==='video'||(state.screen==='study'&&classProfile)))location.reload();
+});
 function button(id,text,primary=false,extra=''){return `<button type="button" id="${id}" ${primary?'class="primary"':''} ${extra}>${text}</button>`;}
 function bind(id,fn){const e=$(id);if(e)e.addEventListener('click',fn);}
 function modal(title,body,action,submit='Lưu',cancel='Hủy'){
@@ -169,6 +219,7 @@ async function navigate(name,confirmLeave=true){
   if(confirmLeave&&['cards','quiz'].includes(state.screen)&&!confirm('Tạm rời lượt học? Tiến độ được lưu trên trình duyệt này.'))return;
   if(['cards','quiz'].includes(state.screen)){tick();saveProgress();void syncTimes();wasCounting=false;}
   if((name==='manage'||name==='results')&&!state.admin)return;
+  leaveVocabVideo();
   state.screen=name;navMark(name);const token=++generation;
   await loadDecks();if(token!==generation)return;
   if(name==='study'){renderHome();}
@@ -223,6 +274,7 @@ function renderHome(){
   html(`<div class="head"><h1>Học từ!</h1><small>${esc(classProfile.name)}, ${esc(classProfile.class_name)}</small>${button("change-class-profile","Đổi học sinh")}</div>
   <section class="polar-single" aria-labelledby="polar-vocab-title">
     <div class="polar-single-intro"><h2 id="polar-vocab-title">Vocabulary</h2><p>Học từ vựng theo chủ đề, kiểm tra và củng cố kiến thức.</p></div>
+    ${vocabModes()}
     ${saved?`<div class="polar-saved"><strong>Lượt học đã lưu</strong><p>${esc(saved.learner)} · ${esc(deckOf(saved.deck)?.name||"Bộ từ")} · ${saved.screen==="cards"?`Đã xem ${saved.seen.length}/${saved.studyWords.length} thẻ`:saved.screen==="quiz"?`Đã trả lời ${saved.answers.filter(x=>x!==null).length}/15 câu`:"Chưa đạt"}</p><div class="row">${button("resume-study","Tiếp tục học",true)}${button("discard-study","Bỏ lượt đã lưu")}</div></div>`:""}
     ${published.length?`<form id="start-form" class="stack polar-study-form"><input type="hidden" name="name" value="${esc(classProfile.name)}">
       <label><span class="label">Bộ từ</span><select name="deck" id="study-deck" required><option value="" disabled ${deckOf(state.deck)?.published?'':'selected'}>Chọn bộ từ</option>${published.map(d=>`<option value="${esc(d.id)}" ${d.id===state.deck?'selected':''}>${esc(d.name)}</option>`).join('')}</select></label>
@@ -233,7 +285,8 @@ function renderHome(){
     <div title="Số ngày liên tiếp học thẻ hoặc nộp bài trên trình duyệt này"><strong>${activity.streak}</strong>ngày liên tiếp</div>
     <div title="Số từ khác nhau đã trả lời đúng trên trình duyệt này"><strong>${activity.count}</strong>từ đã thuộc</div>
   </div>`:''}`);
-  bind('change-class-profile',()=>{if(confirm('Đổi học sinh?')){B.clear();classProfile=null;state.deck=null;state.learner='';state.decks=[];renderHome();}});
+  bind('change-class-profile',switchVocabStudent);
+  bind('vv-video',()=>run(openVocabVideo));
   bind('resume-study',()=>{const p=readProgress();if(p)resumeProgress(p);else renderHome();});
   bind('discard-study',()=>{if(confirm('Bỏ tiến độ đã lưu trên thiết bị này? Điểm đã nộp vẫn được giữ.')){clearProgress();renderHome();}});
   if($('start-form'))$('start-form').onsubmit=e=>{
@@ -658,3 +711,4 @@ function exportReport(){
   }
   catch(e){notice('Không thể kết nối: '+err(e));html('<button type="button" onclick="location.reload()">Tải lại</button>');}
 })();
+
