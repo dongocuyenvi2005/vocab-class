@@ -62,19 +62,20 @@ begin
  prior:=st->'items'->p_number::text;
  if prior->>'done'='true' then return st;end if;
  if p_text is null or char_length(p_text)>8000 then raise exception 'Bản chép không hợp lệ.';end if;
- if p_confirm then
-  if prior is null or prior->>'text' is distinct from p_text then raise exception 'Hãy kiểm tra bản chép trước khi xác nhận.';end if;
-  item:=prior||jsonb_build_object('done',true);
- else
-  rep:=public.bw_practice_get_report(p_code,p_assignment);
-  local_n:=p_number-(u.part_no-1)*10;
-  ref:=u.review->(public.bw_lis_evidence_index(rep,local_n)-1)->>'evidence';
-  target:=public.bw_lis_dictation_words(ref);typed:=public.bw_lis_dictation_words(p_text);
-  if target='' then raise exception 'Chưa có script dẫn chứng. Báo giáo viên kiểm tra.';end if;
-  min_words:=least(5,cardinality(string_to_array(target,' ')));
-  if typed='' or cardinality(string_to_array(typed,' '))<min_words then raise exception 'Em cần nghe và gõ lại đoạn dẫn chứng trước khi kiểm tra.';end if;
-  item:=jsonb_build_object('text',p_text,'exact',typed=target,'done',typed=target);
- end if;
+ -- Retain the original RPC signature, but never let confirmation bypass a mismatch.
+ if p_confirm then raise exception 'Em cần sửa đúng bản chép trước khi sang câu tiếp theo.';end if;
+ rep:=public.bw_practice_get_report(p_code,p_assignment);
+ local_n:=p_number-(u.part_no-1)*10;
+ -- Each review entry keeps its original evidence and its own ordered
+ -- dictation_lines array of [start_seconds, end_seconds, spoken_text].
+ select string_agg(cue->>2,' ' order by idx) into ref
+ from jsonb_array_elements(u.review->(public.bw_lis_evidence_index(rep,local_n)-1)->'dictation_lines')
+ with ordinality as cues(cue,idx);
+ target:=public.bw_lis_dictation_words(ref);typed:=public.bw_lis_dictation_words(p_text);
+ if target='' then raise exception 'Chưa có câu nghe đã đối chiếu. Báo giáo viên kiểm tra.';end if;
+ min_words:=least(5,cardinality(string_to_array(target,' ')));
+ if typed='' or cardinality(string_to_array(typed,' '))<min_words then raise exception 'Em cần nghe và gõ lại đoạn dẫn chứng trước khi kiểm tra.';end if;
+ item:=jsonb_build_object('text',p_text,'exact',typed=target,'done',typed=target);
  update public.bw_lis_progress set dictation_items=jsonb_set(dictation_items,array[p_number::text],item,true),updated_at=now() where assignment_id=p_assignment and roster_id=ctx.rid;
  return public.bw_lis_dictation_state(p_assignment,ctx.rid,true);
 end $$;

@@ -878,7 +878,7 @@ window.BWListening=(()=>{
   const media=ctx.media||lessonMedia(ctx);
   const args={p_code:profile.code,p_assignment:a.id},call=(n,x={})=>rpc(n,{...args,...x});
   const get=id=>app.querySelector('#'+id),bind=(id,fn)=>{const e=get(id);if(e)e.onclick=fn};
-  const db=await call('bw_lis_start');let closeStudio=null;
+  const db=await call('bw_lis_start');let closeStudio=null,closeDictation=null;
   const quizSize=Math.min(10,db.vocab.length);
   const required=Math.ceil(quizSize*4/5)+'/'+quizSize;
   let seen=new Set(db.seen||[]),index=db.vocab.findIndex((_,i)=>!seen.has(i)),flipped=false,quiz=db.quiz,chosen=Array(quizSize).fill(null),material=null;
@@ -928,7 +928,7 @@ window.BWListening=(()=>{
    const steps=['Học từ vựng','Khảo '+quizSize+' câu',skillName,'Chữa bài'];if(!reading)steps.push('Dictation');const open=unlocked(),done=completed();currentStage=stage;
    return '<div class="w-head"><div><h1>'+esc('Vol '+volume(a)+' · '+testLabel(a)+' · '+sectionName+' '+db.part)+'</h1><p>'+esc(db.topic+' · '+sub)+'</p></div><div class="w-actions">'+action+btn('lis-back','← Danh sách')+'</div></div><nav class="lis-steps" aria-label="Quy trình làm bài">'+steps.map((label,i)=>!quizSize&&i<2?'':'<button type="button" data-lis-stage="'+i+'" class="'+(i===stage?'current':done[i]?'complete':'')+'" '+(i===stage?'aria-current="step" disabled':!open[i]?'disabled title="Hoàn thành bước trước để mở"':'')+'><b>'+(done[i]&&i!==stage?'✓':i+(quizSize?1:-1))+'</b>'+esc(label)+(!open[i]&&!done[i]?' <small aria-label="Chưa mở">🔒</small>':'')+'</button>').join('')+'</nav>';
   }
-  const set=(html)=>{if(closed)return;get('lis-player')?.pause();get('lis-review-player')?.pause();get('lis-dictation-player')?.pause();if('speechSynthesis' in window)speechSynthesis.cancel();app.innerHTML=html;bind('lis-back',back);bind('lis-retake',()=>run(beginRetake));bind('lis-view-result',()=>run(()=>go(3)));app.querySelectorAll('[data-lis-stage]:not([disabled])').forEach(b=>b.onclick=()=>run(()=>go(Number(b.dataset.lisStage))))};
+  const set=(html)=>{if(closed)return;get('lis-player')?.pause();get('lis-review-player')?.pause();if(currentStage!==4&&closeDictation){closeDictation();closeDictation=null}if('speechSynthesis' in window)speechSynthesis.cancel();app.innerHTML=html;bind('lis-back',back);bind('lis-retake',()=>run(beginRetake));bind('lis-view-result',()=>run(()=>go(3)));app.querySelectorAll('[data-lis-stage]:not([disabled])').forEach(b=>b.onclick=()=>run(()=>go(Number(b.dataset.lisStage))))};
   const safe=fn=>()=>run(async()=>{if(!closed)await fn()});
   function moveCard(delta,focus=false){
    const next=index+delta;if(closed||!get('lis-flip')||next<0||next>=db.vocab.length)return;
@@ -1131,18 +1131,13 @@ window.BWListening=(()=>{
    const state=x.dictation;db.dictation=state;
    if(!state?.required){await result();return}
    if(!window.BWDictation)throw Error('Chưa tải được Dictation. Em tải lại trang nhé.');
-   window.BWDictation({
+   closeDictation=window.BWDictation({
     app,get,bind,set,head,btn,esc,run,back,review:x,part:db.part,
     live:()=>!closed,
     showReview:()=>go(3),
-    draftKey:'bw-lis-lines:1:'+profile.id+':'+a.id+':'+x.submitted_at+':',
-    async source(n,clip){
-     if(clip.byte_start!=null&&clip.byte_end!=null){
-      try{return {url:await media.clip(a.id,x.submitted_at,n,clip),sliced:true}}catch{}
-     }
-     return {url:await loadAudio(),sliced:false};
-    },
-    invalidate(n){media.invalidate(a.id,'clip:'+x.submitted_at,n);media.invalidate(a.id,'audio',1)},
+    draftKey:'bw-lis-lines:2:'+profile.id+':'+a.id+':'+x.submitted_at+':',
+    source:loadAudio,
+    invalidate(){media.invalidate(a.id,'audio',1)},
     async check(n,text){
      const next=await call('bw_lis_dictation_check',{p_submitted_at:x.submitted_at,p_number:n,p_text:text,p_confirm:false});
      if(!closed&&db.submitted_at===x.submitted_at){x.dictation=next;db.dictation=next}
@@ -1158,7 +1153,7 @@ window.BWListening=(()=>{
   else if(quizSize)study();
   else throw Error('Em mở lại bài để cập nhật danh sách từ.');
   document.addEventListener('keydown',studyKeys);
-  return ()=>{closeStudio?.();closed=true;document.removeEventListener('keydown',studyKeys);get('lis-player')?.pause();get('lis-review-player')?.pause();get('lis-dictation-player')?.pause();if('speechSynthesis' in window)speechSynthesis.cancel();if(!ctx.media)media.close()};
+  return ()=>{closeStudio?.();closed=true;document.removeEventListener('keydown',studyKeys);get('lis-player')?.pause();get('lis-review-player')?.pause();closeDictation?.();if('speechSynthesis' in window)speechSynthesis.cancel();if(!ctx.media)media.close()};
  }
  return {is,part,offset,displayReport,catalog,teacherProgress,mount,fullTest};
 })();
