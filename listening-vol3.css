@@ -365,6 +365,33 @@ body.bk-mode #menu-toggle{display:none!important}
 .lis-dictation-body{border:1px solid #b9cfdd;background:#fff;padding:clamp(14px,3vw,26px);border-radius:10px;min-width:0}.lis-dictation-meta{display:flex;justify-content:space-between;gap:10px;font-size:1.15rem;margin-bottom:14px}.lis-dictation-meta span{color:#526779;font-size:.9rem}
 .lis-dictation-audio{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.lis-dictation-audio input[type=range]{flex:1;min-width:90px;padding:0;accent-color:var(--accent,#207c9a)}.lis-dictation-audio output{font-variant-numeric:tabular-nums;white-space:nowrap;font-size:.87rem}.lis-dictation-audio label{display:flex;align-items:center;gap:5px;white-space:nowrap}.lis-dictation-audio select{width:auto}
 #lis-dictation-player{display:none}#lis-dictation-status{min-height:1.2em;color:#526779;font-size:.88rem;margin:12px 0}
-#lis-dictation-form label{display:block;font-weight:700;margin-bottom:8px}#lis-dictation-input{width:100%;box-sizing:border-box;resize:vertical;min-height:200px;background:#fff;color:var(--ink,#173652);font-size:clamp(1rem,2vw,1.3rem);line-height:1.65;padding:16px;border:2px solid #9db8c9;border-radius:8px}#lis-dictation-input:focus{outline:3px solid #a6d5eb;outline-offset:1px}.lis-dictation-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}.lis-dictation-actions [hidden]{display:none!important}
-.lis-dictation-comparison{margin-top:24px;border-top:1px solid #cbd9e2;padding-top:16px}.lis-dictation-comparison h3{margin:0 0 10px}.lis-dictation-label{font-size:.86rem;font-weight:700;color:#526779;margin:12px 0 4px}.lis-dictation-transcript,.lis-dictation-comparison blockquote{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.75}.lis-dictation-comparison .w-actions{flex-wrap:wrap}.lis-dictation-finish{text-align:center;padding:40px 20px}.lis-dictation-finish .w-actions{justify-content:center}.lis-dictation-complete{color:#205d42;font-weight:700}.bw-unit.dictation-pending .bw-state{color:#9a5a0b}
+#lis-dictation-form label{display:block;font-weight:700;margin-bottom:8px}#lis-dictation-input{width:100%;box-sizing:border-box;resize:vertical;min-height:118px;background:#fff;color:var(--ink,#173652);font-size:clamp(1rem,2vw,1.3rem);line-height:1.45;padding:13px;border:2px solid #9db8c9;border-radius:8px}#lis-dictation-input:focus{outline:3px solid #a6d5eb;outline-offset:1px}.lis-dictation-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}.lis-dictation-actions [hidden]{display:none!important}
+.lis-dictation-finish{text-align:center;padding:40px 20px}.lis-dictation-finish .w-actions{justify-content:center}.lis-dictation-complete{color:#205d42;font-weight:700}.bw-unit.dictation-pending .bw-state{color:#9a5a0b}
 @media(max-width:600px){.lis-dictation-audio input[type=range]{order:5;flex-basis:100%}.lis-dictation-header progress{width:100%}.lis-dictation-actions button{flex:1}.lis-dictation-callout button{width:100%}}
+
+/* One short listening turn at a time. */
+#practice-app .lis-dictation-body{max-width:780px;margin:auto}
+#practice-app .lis-dictation-meta{align-items:center;flex-wrap:wrap}
+#practice-app #lis-dictation-counter{border-radius:20px;background:#e5f3fa;color:#185378;font-weight:700;padding:6px 12px}
+#practice-app .lis-dictation-audio select{width:auto;max-width:100%;min-width:0}
+#practice-app .lis-dictation-audio .primary{min-width:110px}
+#practice-app .bw-clip{margin-top:15px}
+#practice-app .bw-clip button,#practice-app #lis-dictation-hint{font-size:.9rem;padding:7px 10px}
+#practice-app #lis-dictation-feedback p{line-height:1.55;margin:10px 0;overflow-wrap:anywhere}
+#practice-app .bw-hints{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 12px}
+#practice-app .bw-hints span{padding:5px 8px;border-radius:6px;font-size:1.05rem;overflow-wrap:anywhere;max-width:100%}
+#practice-app .bw-match{color:#135a3f;background:#dff6e9}
+#practice-app p.bw-match{padding:10px 14px;border-radius:7px}
+#practice-app .bw-extra{color:#962b3b;background:#ffeaed}
+#practice-app .bw-fix{background:#fff1c6;color:#7b4104}
+#practice-app .bw-hints small{color:inherit}
+#practice-app .bw-hints del{color:#a43235}
+#practice-app .bw-keys{font-size:.82rem;color:#526779;margin:15px 0 0}
+@media(max-width:600px){
+ #practice-app .lis-dictation{padding:12px}
+ #practice-app .lis-dictation-numbers{margin:14px 0}
+ #practice-app .lis-dictation-audio button{flex:1;padding:10px 7px;white-space:nowrap}
+ #practice-app .lis-dictation-audio #lis-dictation-mode{flex:1 0 100%}
+ #practice-app .lis-dictation-meta{font-size:1rem}
+ #practice-app .bw-keys{display:none}
+}

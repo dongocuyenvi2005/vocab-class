@@ -25,6 +25,8 @@
   Cache-Control: public, max-age=3600
 /flashcard-photos.js
   Cache-Control: public, max-age=3600
+/listening-dictation.js
+  Cache-Control: public, max-age=3600
 /listening-sheet.css
   Cache-Control: public, max-age=3600
 /listening-vol3.css
