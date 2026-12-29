@@ -15,53 +15,23 @@ window.BWDictation=(()=>{
    row[2].trim().length<=500&&normalized(row[2]));
  }
 
- // The next character depends only on the correct prefix, never on the
- // number of attempts. Re-checking unchanged input cannot reveal more.
- function hint(line,typed){
-  const expected=normalized(line).split(' '),actual=normalized(typed).split(' ');
-  let word=0;
-  while(word<expected.length&&expected[word]===actual[word])word++;
-  if(word===expected.length)return actual.length>word?'Em đang thừa từ ở cuối câu.':'Em bấm Kiểm tra nhé.';
-  const want=expected[word],got=actual[word]||'';
-  let at=0;
-  while(at<want.length&&want[at]===got[at])at++;
-  const label='Từ thứ '+(word+1);
-  if(at===want.length){
-   return expected[word+1]&&got.slice(at).startsWith(expected[word+1])?
-    label+' cần một khoảng trắng sau chữ thứ '+at+'.':label+' thừa chữ sau vị trí '+at+'.';
-  }
-  // normalized() limits the displayed character to a single ASCII letter or digit.
-  return label+' · '+(/\d/.test(want[at])?'Chữ số':'Chữ')+' thứ '+(at+1)+' <b lang="en" class="bw-hint-letter">'+want[at]+'</b>';
- }
-
- // Align entire words so one missed word doesn't make the rest look wrong.
- // The original line is kept intact above this comparison.
- function compareWords(line,typed,esc){
+ // Both Hint and Check stop at the first mismatch. Repeating either
+ // action without correcting the prefix never reveals a later word.
+ function wordHint(line,typed,esc){
   const tokens=s=>(s.match(/[a-z0-9'’‘]+/gi)||[]).filter(normalized);
-  const expected=tokens(line),actual=tokens(typed);
-  const a=expected.map(normalized),b=actual.map(normalized),m=a.length,n=b.length;
-  const cost=Array.from({length:m+1},()=>new Uint16Array(n+1));
-  for(let i=m;i>=0;i--)for(let j=n;j>=0;j--){
-   if(i===m)cost[i][j]=n-j;
-   else if(j===n)cost[i][j]=m-i;
-   else if(a[i]===b[j])cost[i][j]=cost[i+1][j+1];
-   else cost[i][j]=1+Math.min(cost[i+1][j+1],cost[i+1][j],cost[i][j+1]);
+  const target=tokens(line),copy=tokens(typed);
+  function aligned(a,b){
+   let count=0;
+   while(a<target.length&&b<copy.length&&normalized(target[a++])===normalized(copy[b++]))count++;
+   return count;
   }
-  if(!cost[0][0])return '<p class="bw-match">Đã khớp. Em nhấn Enter hoặc Kiểm tra để xác nhận.</p>';
-  const parts=[];
-  let i=0,j=0;
-  while(i<m||j<n){
-   if(i<m&&j<n&&a[i]===b[j]){
-    parts.push('<span lang="en">'+esc(actual[j++])+'</span>');i++;
-   }else if(i<m&&cost[i][j]===1+cost[i+1][j]){
-    parts.push('<span class="bw-missing"><small>Thiếu</small> <b lang="en">'+esc(expected[i++])+'</b></span>');
-   }else if(j<n&&cost[i][j]===1+cost[i][j+1]){
-    parts.push('<span class="bw-extra"><small>Thừa</small> <del lang="en">'+esc(actual[j++])+'</del></span>');
-   }else{
-    parts.push('<span class="bw-wrong"><small>Sai</small> <del lang="en">'+esc(actual[j++])+'</del> → <b lang="en">'+esc(expected[i++])+'</b></span>');
-   }
-  }
-  return '<div class="bw-word-diff">'+parts.join(' ')+'</div><p>Em sửa trong ô trên rồi nhấn Enter hoặc Kiểm tra lại.</p>';
+  const i=aligned(0,0);
+  if(i===target.length&&i===copy.length)return 'Em bấm Kiểm tra để xác nhận nhé.';
+  // Flag an extra word only when removing it realigns the following words
+  // more reliably than inserting or correcting one word at this position.
+  const extra=i===target.length||aligned(i,i+1)>Math.max(aligned(i+1,i),aligned(i+1,i+1));
+  const label=extra?'Thừa từ thứ ':'Từ thứ ';
+  return label+(i+1)+' <b lang="en" class="bw-hint-word">'+esc(extra?copy[i]:target[i])+'</b>';
  }
 
  // Only handle Space in an active dictation. Between words the first Space
@@ -161,7 +131,7 @@ window.BWDictation=(()=>{
    const d=draft(n,lines),done=!!state.items[n]?.done;
    const i=position??(done?0:d.answers.length),line=lines[i],last=i===lines.length-1;
    const [from,to]=cues[i];
-   let solved=done||i<d.answers.length,heard=solved,revealed=false;
+   let solved=done||i<d.answers.length,heard=solved;
    set(head(4,'Dictation bắt buộc')+
     '<section class="w-panel lis-dictation"><div class="lis-dictation-header"><div><h2>Nghe chép từng câu</h2><p id="lis-dictation-progress">'+progress()+'</p></div><progress max="'+state.required+'" value="'+state.done+'" aria-label="Tiến độ Dictation"></progress></div>'+
     '<nav class="lis-dictation-numbers" aria-label="Câu cần Dictation">'+nums.map(q=>'<button type="button" data-dictation-q="'+q+'" '+(q===n?'aria-current="step" ':'')+'class="'+(state.items[q]?.done?'complete':q===n?'current':'')+'" '+(!state.items[q]?.done&&q!==pending()?'disabled':'')+'>'+(state.items[q]?.done?'✓ ':'')+q+'</button>').join('')+'</nav>'+
@@ -172,40 +142,37 @@ window.BWDictation=(()=>{
     '<label>Tốc độ <select id="lis-dictation-rate"><option value="0.6">0.6×</option><option value="0.75">0.75×</option><option value="1">1×</option><option value="1.25">1.25×</option></select></label></div>'+
     '<div class="lis-dictation-audio bw-clip" id="lis-dictation-clip" hidden><output id="lis-dictation-time">0:00 / 0:00</output><input type="range" id="lis-dictation-seek" min="0" max="1" step=".05" value="0" aria-label="Vị trí trong câu" disabled></div>'+
     '<p id="lis-dictation-status" role="status"></p>'+
-    '<form id="lis-dictation-form"><label for="lis-dictation-input">Bản chép của em <small>· '+normalized(line).split(' ').length+' từ</small></label>'+
+    '<form id="lis-dictation-form"><label for="lis-dictation-input">Bản chép của em</label>'+
     '<textarea id="lis-dictation-input" rows="3" maxlength="500" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" lang="en" placeholder="Type what you hear…"></textarea>'+
     '<div id="lis-dictation-feedback" aria-live="polite"></div><div class="lis-dictation-actions">'+
     (i?btn('lis-dictation-prev','← Câu trước'):'')+
-    '<button type="button" id="lis-dictation-hint" disabled>Gợi ý 1 chữ</button>'+
+    '<button type="button" id="lis-dictation-hint" disabled>Gợi ý 1 từ</button>'+
     '<button class="primary" type="submit" id="lis-dictation-check" disabled>Kiểm tra</button><button type="button" class="primary" id="lis-dictation-next" hidden>Câu tiếp theo →</button></div></form>'+
-    '<p class="bw-keys"><kbd>Space</kbd> nghe lại · Khi đang gõ, nhấn hai lần để cách từ rồi nghe lại. <kbd>Enter</kbd> xem đáp án và kiểm tra. Đúng rồi, nhấn tiếp để sang câu sau.</p></div></section>');
+    '<p class="bw-keys"><kbd>Space</kbd> nghe lại · Khi đang gõ, nhấn hai lần để cách từ rồi nghe lại. <kbd>Enter</kbd> kiểm tra. Nếu chưa đúng, em sẽ thấy gợi ý cho một từ. Gõ tiếp để ẩn gợi ý.</p></div></section>');
    const input=id('input'),feedback=id('feedback'),submit=id('check'),next=id('next'),player=id('player');
    const play=id('play'),replay=id('replay'),help=id('hint'),seek=id('seek'),status=id('status');
    let disposed=false;
    const here=()=>!disposed&&live()&&id('player')===player;
    const enable=()=>{
     submit.disabled=busy||solved||!heard;
-    help.disabled=submit.disabled||revealed;
+    help.disabled=submit.disabled;
    };
    function showHint(){
-    if(!here()||busy||solved||!heard||revealed)return;
-    feedback.innerHTML='<p class="bw-letter-hint">'+hint(line,input.value)+'</p>';
+    if(!here()||busy||solved||!heard)return;
+    feedback.innerHTML='<p class="bw-word-hint">'+wordHint(line,input.value,esc)+'</p>';
     input.focus({preventScroll:true});
    }
    help.onclick=showHint;
    input.value=done?line:solved?d.answers[i]:d.text;
-   function compare(){
-    if(!revealed){
-     revealed=true;help.hidden=true;submit.textContent='Kiểm tra lại';
-     feedback.innerHTML='<div class="bw-dict-answer"><strong>Đáp án</strong><div lang="en">'+esc(line)+'</div></div><div id="lis-dictation-diff" aria-live="off"></div>';
-    }
-    id('diff').innerHTML=compareWords(line,input.value,esc);
+   function clearHint(){
+    if(!solved&&!busy&&feedback.firstChild)feedback.replaceChildren();
    }
+   input.onbeforeinput=clearHint;
+   input.oncompositionstart=clearHint;
    input.oninput=()=>{
     if(solved||busy)return;
+    clearHint();
     d.text=input.value;save(n,d);
-    if(revealed)compare();else feedback.replaceChildren();
-    enable();
    };
    input.onpaste=input.ondrop=ev=>ev.preventDefault();
    app.querySelectorAll('[data-dictation-q]:not([disabled])').forEach(b=>b.onclick=()=>render(+b.dataset.dictationQ));
@@ -222,9 +189,7 @@ window.BWDictation=(()=>{
     if(!here()||busy||solved||!heard)return;
     stop();
     const typed=input.value.trim();
-    if(!matches(typed,line)){
-     compare();enable();input.focus({preventScroll:true});return;
-    }
+    if(!matches(typed,line)){showHint();return}
     if(!last){
      d.answers.push(typed);d.text='';save(n,d);correct();return;
     }
@@ -244,8 +209,7 @@ window.BWDictation=(()=>{
      }).join(' ');
     }
     busy=true;enable();input.readOnly=true;
-    const notice=revealed?id('diff'):feedback;
-    notice.textContent='Đang lưu…';
+    feedback.textContent='Đang lưu…';
     try{
      const updated=await check(n,text);
      if(!here())return;
@@ -259,15 +223,17 @@ window.BWDictation=(()=>{
      correct();
     }catch(err){
      if(here()){
-      input.readOnly=false;notice.textContent='Chưa lưu được. '+(err?.message||'Em bấm Kiểm tra để thử lại.');
+      input.readOnly=false;feedback.textContent='Chưa lưu được. '+(err?.message||'Em bấm Kiểm tra để thử lại.');
       input.focus({preventScroll:true});
      }
     }finally{busy=false;if(here())enable()}
    }
    id('form').onsubmit=ev=>{ev.preventDefault();run(verify)};
    input.onkeydown=ev=>{
-    if(ev.isComposing||ev.repeat)return;
-    if(ev.key==='Enter'&&!ev.shiftKey){ev.preventDefault();if(solved)next.click();else if(!submit.disabled)submit.click()}
+    if(ev.isComposing||ev.key!=='Enter'||ev.shiftKey)return;
+    ev.preventDefault();
+    if(ev.repeat)return;
+    if(solved)next.click();else if(!submit.disabled)submit.click();
    };
 
    // Use only the original recording, with a hard stop at the line boundary.
