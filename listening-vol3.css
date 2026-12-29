@@ -378,20 +378,16 @@ body.bk-mode #menu-toggle{display:none!important}
 #practice-app .bw-clip{margin-top:15px}
 #practice-app .bw-clip button,#practice-app #lis-dictation-hint{font-size:.9rem;padding:7px 10px}
 #practice-app #lis-dictation-feedback p{line-height:1.55;margin:10px 0;overflow-wrap:anywhere}
-#practice-app .bw-hints{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 12px}
-#practice-app .bw-hints span{padding:5px 8px;border-radius:6px;font-size:1.05rem;overflow-wrap:anywhere;max-width:100%}
+#practice-app .bw-letter-hint{display:flex;align-items:center;gap:10px;padding:8px 12px;background:#fff1c6;border-radius:7px;color:#704209;font-weight:600}
+#practice-app .bw-hint-letter{display:inline-grid;place-items:center;min-width:1.65em;min-height:1.65em;font-size:1.35rem;line-height:1.1;border-radius:6px;background:#ffcc39;color:#142649}
 #practice-app .bw-match{color:#135a3f;background:#dff6e9}
 #practice-app p.bw-match{padding:10px 14px;border-radius:7px}
-#practice-app .bw-extra{color:#962b3b;background:#ffeaed}
-#practice-app .bw-fix{background:#fff1c6;color:#7b4104}
-#practice-app .bw-hints small{color:inherit}
-#practice-app .bw-hints del{color:#a43235}
+#practice-app .bw-keys kbd{font:inherit;font-weight:700;color:#193857}
 #practice-app .bw-keys{font-size:.82rem;color:#526779;margin:15px 0 0}
 @media(max-width:600px){
  #practice-app .lis-dictation{padding:12px}
  #practice-app .lis-dictation-numbers{margin:14px 0}
  #practice-app .lis-dictation-audio button{flex:1;padding:10px 7px;white-space:nowrap}
- #practice-app .lis-dictation-audio #lis-dictation-mode{flex:1 0 100%}
  #practice-app .lis-dictation-meta{font-size:1rem}
  #practice-app .bw-keys{display:none}
 }

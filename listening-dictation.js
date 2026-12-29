@@ -40,50 +40,43 @@ window.BWDictation=(()=>{
   return lines;
  }
 
- // Align words instead of marking every word after one omission as wrong.
- function compare(line,typed){
-  const a=words(line).filter(plain),b=words(typed).filter(plain);
-  const cost=Array.from({length:a.length+1},(_,i)=>Array.from({length:b.length+1},(_,j)=>i+j));
-  for(let i=1;i<=a.length;i++)for(let j=1;j<=b.length;j++){
-   cost[i][j]=plain(a[i-1])===plain(b[j-1])?cost[i-1][j-1]:
-    1+Math.min(cost[i-1][j-1],cost[i-1][j],cost[i][j-1]);
+ // The next character depends only on the correct prefix, never on the
+ // number of attempts. Re-checking unchanged input cannot reveal more.
+ function hint(line,typed){
+  const expected=normalized(line).split(' '),actual=normalized(typed).split(' ');
+  let word=0;
+  while(word<expected.length&&expected[word]===actual[word])word++;
+  if(word===expected.length)return actual.length>word?'Em đang thừa từ ở cuối câu.':'Em bấm Kiểm tra nhé.';
+  const want=expected[word],got=actual[word]||'';
+  let at=0;
+  while(at<want.length&&want[at]===got[at])at++;
+  const label='Từ thứ '+(word+1);
+  if(at===want.length){
+   return expected[word+1]&&got.slice(at).startsWith(expected[word+1])?
+    label+' cần một khoảng trắng sau chữ thứ '+at+'.':label+' thừa chữ sau vị trí '+at+'.';
   }
-  const diff=[];
-  let i=a.length,j=b.length;
-  while(i||j){
-   if(i&&j&&plain(a[i-1])===plain(b[j-1])){
-    diff.push({kind:'ok',value:b[--j]});i--;
-   }else if(i&&j&&cost[i][j]===1+cost[i-1][j-1]){
-    diff.push({kind:'wrong',value:b[--j],target:a[--i]});
-   }else if(i&&cost[i][j]===1+cost[i-1][j]){
-    diff.push({kind:'missing',target:a[--i]});
-   }else diff.push({kind:'extra',value:b[--j]});
-  }
-  return diff.reverse();
+  // normalized() limits the displayed character to a single ASCII letter or digit.
+  return label+' · '+(/\d/.test(want[at])?'Chữ số':'Chữ')+' thứ '+(at+1)+' <b lang="en" class="bw-hint-letter">'+want[at]+'</b>';
  }
- function hints(box,line,typed,tries,esc){
-  const diff=compare(line,typed);
-  const count=k=>diff.filter(d=>d.kind===k).length;
-  const summary=[['missing','thiếu'],['wrong','chưa đúng'],['extra','thừa']]
-   .filter(([k])=>count(k)).map(([k,s])=>s+' '+count(k)+' từ').join(', ');
-  let revealed=0;
-  function show(){
-   let index=0;
-   const tokens=diff.map(d=>{
-    if(d.kind==='ok')return '<span class="bw-match">'+esc(d.value)+'</span>';
-    if(d.kind==='extra')return '<span class="bw-extra"><del>'+esc(d.value)+'</del> <small>thừa</small></span>';
-    const w=d.target,letters=Math.min(tries,Math.max(0,w.length-1),3);
-    const mask=index++<revealed?w:w.slice(0,letters)+'•'.repeat(w.length-letters);
-    return '<span class="bw-fix">'+(d.kind==='missing'?'<small>thiếu</small>':'<del>'+esc(d.value)+'</del> →')+' <b>'+esc(mask)+'</b></span>';
-   });
-   box.innerHTML='<p><strong>Gợi ý</strong> · '+summary+'. Nghe lại rồi sửa phần được đánh dấu nhé.</p>'+
-    '<div class="bw-hints" lang="en">'+tokens.join(' ')+'</div>'+
-    (tries>=2&&revealed<index?'<button type="button" id="lis-dictation-hint">Gợi ý thêm một từ</button>':'');
-   const button=box.querySelector('button');
-   if(button)button.onclick=()=>{revealed++;show()};
+
+ // Only handle Space in an active dictation. Between words the first Space
+ // types a separator, another Space replays without changing the answer.
+ document.addEventListener('keydown',ev=>{
+  if((ev.code!=='Space'&&ev.key!==' ')||ev.defaultPrevented||ev.isComposing||ev.altKey||ev.shiftKey)return;
+  const replay=document.getElementById('lis-dictation-replay');
+  if(!replay||replay.disabled)return;
+  const t=ev.target;
+  if(t.id==='lis-dictation-input'){
+   if(!t.readOnly&&!ev.ctrlKey&&!ev.metaKey){
+    const pos=t.selectionStart;
+    if(pos!==t.selectionEnd||(t.value&&(!pos||!/\s/.test(t.value[pos-1]))))return;
+   }
+  }else if(t!==document.body&&t!==document.documentElement){
+   if(!t.closest?.('.lis-dictation')||t.closest('select,input,textarea,[contenteditable="true"]'))return;
   }
-  show();
- }
+  ev.preventDefault();
+  if(!ev.repeat)replay.click();
+ });
 
  // Estimated cuts only: gaps in speech help with timing, but cannot align a transcript exactly.
  async function originalWindows(url,start,end,lines,decode){
@@ -168,13 +161,8 @@ window.BWDictation=(()=>{
   const audio=await new Offline(1,1,8000).decodeAudioData(bytes);
   return {samples:audio.getChannelData(0),sampleRate:audio.sampleRate,duration:audio.duration};
  }
- function englishVoice(){
-  if(!window.speechSynthesis||!window.SpeechSynthesisUtterance)return null;
-  const voices=window.speechSynthesis.getVoices().filter(v=>v.localService&&/^en([-_]|$)/i.test(v.lang));
-  return voices.find(v=>v.lang==='en-GB')||voices[0]||null;
- }
  function mount({app,get,bind,set,head,btn,esc,run,back,live,showReview,draftKey,source,invalidate,check,review,part}){
-  let state=review.dictation,rate=1,preference='',busy=false;
+  let state=review.dictation,rate=1,busy=false;
   let decoded;
   const decode=url=>{
    if(decoded?.url!==url)decoded={url,task:decodeBlob(url)};
@@ -215,17 +203,14 @@ window.BWDictation=(()=>{
    if(!lines.length||normalized(lines.join(' '))!==normalized(e.evidence))throw Error('Thiếu lời dẫn chứng câu '+n+'. Em báo giáo viên kiểm tra nhé.');
    const d=draft(n,lines),done=!!state.items[n]?.done;
    const i=position??(done?0:d.answers.length),line=lines[i],last=i===lines.length-1;
-   let solved=done||i<d.answers.length,heard=solved,tries=0;
-   let voice=englishVoice();
-   const preferOriginal=preference==='recording'||(!preference&&lines.length===1&&!e.clip?.approximate&&e.clip?.end-e.clip?.start<=7);
+   let solved=done||i<d.answers.length,heard=solved;
    set(head(4,'Dictation bắt buộc')+
     '<section class="w-panel lis-dictation"><div class="lis-dictation-header"><div><h2>Nghe chép từng câu</h2><p id="lis-dictation-progress">'+progress()+'</p></div><progress max="'+state.required+'" value="'+state.done+'" aria-label="Tiến độ Dictation"></progress></div>'+
     '<nav class="lis-dictation-numbers" aria-label="Câu cần Dictation">'+nums.map(q=>'<button type="button" data-dictation-q="'+q+'" '+(q===n?'aria-current="step" ':'')+'class="'+(state.items[q]?.done?'complete':q===n?'current':'')+'" '+(!state.items[q]?.done&&q!==pending()?'disabled':'')+'>'+(state.items[q]?.done?'✓ ':'')+q+'</button>').join('')+'</nav>'+
     '<div class="lis-dictation-body"><div class="lis-dictation-meta"><strong>Dẫn chứng câu '+n+'</strong><span id="lis-dictation-counter">Câu nghe '+(i+1)+'/'+lines.length+'</span></div>'+
     '<audio id="lis-dictation-player" preload="metadata"></audio>'+
     '<div class="lis-dictation-audio">'+
-    '<button class="primary" type="button" id="lis-dictation-play" disabled>▶ Phát</button><button type="button" id="lis-dictation-replay" disabled>↻ Nghe lại</button>'+
-    '<select id="lis-dictation-mode" aria-label="Nguồn âm thanh"><option value="voice">Giọng máy · từng câu</option><option value="recording">Bản gốc · cắt ước lượng</option></select>'+
+    '<button class="primary" type="button" id="lis-dictation-play" disabled>▶ Phát</button><button type="button" id="lis-dictation-replay" aria-keyshortcuts="Space" title="Nghe lại câu này (Space)" disabled>↻ Nghe lại</button>'+
     '<label>Tốc độ <select id="lis-dictation-rate"><option value="0.6">0.6×</option><option value="0.75">0.75×</option><option value="1">1×</option><option value="1.25">1.25×</option></select></label></div>'+
     '<div class="lis-dictation-audio bw-clip" id="lis-dictation-clip" hidden><output id="lis-dictation-time">0:00 / 0:00</output><input type="range" id="lis-dictation-seek" min="0" max="1" step=".05" value="0" aria-label="Vị trí trong câu" disabled>'+
     '<button type="button" id="lis-dictation-earlier" title="Dịch đoạn nghe sớm hơn một giây">−1 giây</button><button type="button" id="lis-dictation-later" title="Dịch đoạn nghe muộn hơn một giây">+1 giây</button></div>'+
@@ -234,20 +219,30 @@ window.BWDictation=(()=>{
     '<textarea id="lis-dictation-input" rows="3" maxlength="500" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" lang="en" placeholder="Type what you hear…"></textarea>'+
     '<div id="lis-dictation-feedback" aria-live="polite"></div><div class="lis-dictation-actions">'+
     (i?btn('lis-dictation-prev','← Câu trước'):'')+
+    '<button type="button" id="lis-dictation-hint" disabled>Gợi ý 1 chữ</button>'+
     '<button class="primary" type="submit" id="lis-dictation-check" disabled>Kiểm tra</button><button type="button" class="primary" id="lis-dictation-next" hidden>Câu tiếp theo →</button></div></form>'+
-    '<p class="bw-keys">Enter để kiểm tra hoặc sang câu tiếp theo · Ctrl + Space để nghe lại</p></div></section>');
+    '<p class="bw-keys"><kbd>Space</kbd> nghe lại · Khi đang gõ, nhấn hai lần để cách từ rồi nghe lại. <kbd>Enter</kbd> kiểm tra hoặc sang câu tiếp theo.</p></div></section>');
    const input=id('input'),feedback=id('feedback'),submit=id('check'),next=id('next'),player=id('player');
-   const play=id('play'),replay=id('replay'),mode=id('mode'),seek=id('seek'),status=id('status');
+   const play=id('play'),replay=id('replay'),help=id('hint'),seek=id('seek'),status=id('status');
    const here=()=>live()&&id('player')===player;
-   const enable=()=>{submit.disabled=busy||solved||!heard||!input.value.trim()};
+   const enable=()=>{
+    help.disabled=busy||solved||!heard;
+    submit.disabled=help.disabled||!input.value.trim();
+   };
+   function showHint(){
+    if(!here()||busy||solved||!heard)return;
+    feedback.innerHTML='<p class="bw-letter-hint">'+hint(line,input.value)+'</p>';
+    input.focus({preventScroll:true});
+   }
+   help.onclick=showHint;
    input.value=done?line:solved?d.answers[i]:d.text;
-   input.oninput=()=>{if(!solved&&!busy){d.text=input.value;save(n,d);enable()}};
+   input.oninput=()=>{if(!solved&&!busy){d.text=input.value;save(n,d);feedback.replaceChildren();enable()}};
    input.onpaste=input.ondrop=ev=>ev.preventDefault();
    app.querySelectorAll('[data-dictation-q]:not([disabled])').forEach(b=>b.onclick=()=>render(+b.dataset.dictationQ));
    bind('lis-dictation-prev',()=>render(n,i-1));
    next.onclick=()=>{if(solved&&here()){if(last)render();else render(n,i+1)}};
    function correct(){
-    solved=true;input.readOnly=true;submit.hidden=true;next.hidden=false;
+    solved=true;input.readOnly=true;help.hidden=submit.hidden=true;next.hidden=false;
     next.textContent=last?(state.pending?'Dẫn chứng tiếp theo →':'Hoàn thành →'):'Câu tiếp theo →';
     feedback.innerHTML='<p class="bw-match"><strong>✓ '+(done?'Đã hoàn thành':'Chính xác!')+'</strong> <span lang="en">'+esc(line)+'</span></p>';
     if(!done)next.focus({preventScroll:true});
@@ -258,7 +253,7 @@ window.BWDictation=(()=>{
     stop();
     const typed=input.value.trim();
     if(!matches(typed,line)){
-     hints(feedback,line,typed,++tries,esc);input.focus({preventScroll:true});return;
+     showHint();return;
     }
     if(!last){
      d.answers.push(typed);d.text='';save(n,d);correct();return;
@@ -298,16 +293,12 @@ window.BWDictation=(()=>{
    input.onkeydown=ev=>{
     if(ev.isComposing||ev.repeat)return;
     if(ev.key==='Enter'&&!ev.shiftKey){ev.preventDefault();if(solved)next.click();else if(!submit.disabled)submit.click()}
-    if(ev.code==='Space'&&(ev.ctrlKey||ev.metaKey)){ev.preventDefault();replay.click()}
    };
 
-   // A voice reads only the requested line. Recording mode uses the original
-   // audio with a hard stop and manual fine adjustment for imprecise clips.
-   let utter=null,timer,waiting,start=0,end=0,low=0,high=0,epoch=0;
-   const original=()=>mode.value==='recording';
+   // Use only the original recording, with a hard stop at the line boundary.
+   let timer,start=0,end=0,low=0,high=0,epoch=0;
    function stop(){
-    clearTimeout(timer);clearTimeout(waiting);
-    if(utter){utter=null;window.speechSynthesis.cancel()}
+    clearTimeout(timer);
     player.pause();play.textContent='▶ Phát';
    }
    function listened(){
@@ -315,7 +306,7 @@ window.BWDictation=(()=>{
     if(!solved&&matchMedia('(pointer:fine)').matches)input.focus({preventScroll:true});
    }
    function update(){
-    if(!here()||!original()||end<=start)return;
+    if(!here()||end<=start)return;
     const pos=Math.max(0,Math.min(end-start,player.currentTime-start));
     seek.value=pos;id('time').textContent=time(pos)+' / '+time(Math.ceil(end-start));
     if(player.currentTime>=end-.015&&!player.paused)stop();
@@ -323,7 +314,7 @@ window.BWDictation=(()=>{
    }
    function guard(){
     clearTimeout(timer);
-    if(!here()||player.paused||!original())return;
+    if(!here()||player.paused)return;
     if(player.currentTime>=end-.015){stop();update();return}
     timer=setTimeout(guard,Math.max(10,(end-player.currentTime)*1000/player.playbackRate-12));
    }
@@ -340,7 +331,7 @@ window.BWDictation=(()=>{
    id('earlier').onclick=()=>shift(-1);id('later').onclick=()=>shift(1);
    seek.oninput=()=>{player.currentTime=Math.min(end,start+Number(seek.value));guard()};
    function retry(){
-    if(!here()||!original())return;
+    if(!here())return;
     stop();play.disabled=replay.disabled=seek.disabled=true;
     id('clip').hidden=true;
     status.innerHTML='Chưa tải được đoạn nghe. <button type="button" id="lis-dictation-retry">Tải lại</button>';
@@ -349,11 +340,7 @@ window.BWDictation=(()=>{
    async function prepare(){
     const seq=++epoch;
     stop();id('clip').hidden=true;
-    if(!original()){
-     status.textContent='Nghe một câu rồi gõ lại. Em có thể nghe lại nhiều lần.';
-     play.disabled=replay.disabled=false;return;
-    }
-    const valid=()=>here()&&seq===epoch&&original();
+    const valid=()=>here()&&seq===epoch;
     play.disabled=replay.disabled=seek.disabled=true;status.textContent='Đang tải bản gốc…';
     try{
      if(!e.clip)throw Error('Thiếu audio');
@@ -375,56 +362,28 @@ window.BWDictation=(()=>{
       if(!ranges[i]){retry();return}
       ({start,end}=ranges[i]);player.playbackRate=rate;
       id('clip').hidden=false;shift(0);play.disabled=replay.disabled=seek.disabled=false;
-      status.textContent=high-low>end-start+.01?'Đoạn cắt ước lượng. Nếu lệch, em dịch mốc ±1 giây'+(voice?' hoặc chọn giọng máy.':'.'):'Nghe một câu rồi gõ lại. Em có thể nghe lại nhiều lần.';
+      status.textContent=high-low>end-start+.01?'Bản gốc · Nếu câu nghe bị lệch, em dịch mốc ±1 giây.':'Bản gốc · Em có thể nghe lại từng câu nhiều lần.';
      };
      player.src=asset.url;
     }catch{if(valid())retry()}
    }
-   function speak(){
-    const u=utter=new SpeechSynthesisUtterance(line);
-    u.voice=voice;u.lang=voice.lang;u.rate=rate;
-    const current=()=>here()&&utter===u;
-    u.onstart=()=>{if(current()){clearTimeout(waiting);listened();play.textContent='■ Dừng'}};
-    u.onend=()=>{if(current()){utter=null;clearTimeout(waiting);play.textContent='▶ Phát'}};
-    u.onerror=()=>{
-     if(!current())return;
-     stop();mode.value='recording';preference='recording';prepare();
-    };
-    waiting=setTimeout(u.onerror,4000);
-    try{window.speechSynthesis.speak(u)}catch{u.onerror()}
-   }
    async function listen(reset){
     if(!here()||play.disabled)return;
-    if(!reset&&(utter||!player.paused)){stop();return}
+    if(!reset&&!player.paused){stop();return}
     stop();
-    if(!original()){speak();return}
     if(reset||player.currentTime<start||player.currentTime>=end-.08)player.currentTime=start;
     try{
      await player.play();
-     if(!here()||!original()){player.pause();return}
+     if(!here()){player.pause();return}
      listened();guard();update();
-    }catch(err){if(here()&&original()&&err.name!=='AbortError')status.textContent='Không phát được audio. Em bấm phát để thử lại.'}
+    }catch(err){if(here()&&err.name!=='AbortError')status.textContent='Không phát được audio. Em bấm phát để thử lại.'}
    }
    play.onclick=()=>listen(false);replay.onclick=()=>listen(true);
-   mode.value=voice&&!preferOriginal?'voice':'recording';
-   mode.options[0].disabled=!voice;mode.hidden=!voice;
-   mode.onchange=()=>{preference=mode.value;prepare()};
-   if(!voice&&window.speechSynthesis){
-    // Some browsers publish their installed voices asynchronously.
-    const refresh=()=>{
-     if(!here()||voice||!(voice=englishVoice()))return;
-     mode.options[0].disabled=false;mode.hidden=false;
-     if(!preferOriginal&&!heard&&player.paused){mode.value='voice';prepare()}
-    };
-    window.speechSynthesis.addEventListener?.('voiceschanged',refresh,{once:true});
-    setTimeout(()=>window.speechSynthesis?.removeEventListener?.('voiceschanged',refresh),4000);
-   }
    id('rate').value=String(rate);
-   id('rate').onchange=ev=>{rate=+ev.target.value;if(utter)stop();player.playbackRate=rate};
+   id('rate').onchange=ev=>{rate=+ev.target.value;player.playbackRate=rate};
    prepare();
   }
   render();
  }
- if(window.speechSynthesis)window.speechSynthesis.getVoices();
  return mount;
 })();
