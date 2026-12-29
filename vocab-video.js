@@ -34,10 +34,23 @@ window.BWVocabVideo=(()=>{
     return apiWait;
   }
   function mount(host,lesson,roster){
-    const {id,title,words,cues}=lesson;
+    const {id,title,words}=lesson;
     const indices=words.map((_,i)=>i);
-    const stops=cues.filter(c=>c.stop!==undefined);
+    // Only enable captions and word stops after the source audio has been checked.
+    // wordStart/wordEnd refer to the spoken expression, not the subtitle cue.
+    const proposed=Array.isArray(lesson.cues)?lesson.cues:[];
+    const measured=proposed.filter(c=>Number.isInteger(c.word)&&Number.isFinite(c.wordEnd));
+    const verified=lesson.transcriptVerified===true&&lesson.timingVerified===true&&proposed.length>0&&
+      proposed.every((c,i)=>Number.isFinite(c.start)&&Number.isFinite(c.end)&&c.start>=0&&c.end>c.start&&
+        (!i||proposed[i-1].end<=c.start)&&typeof c.en==='string'&&!!c.en.trim()&&typeof c.vi==='string'&&!!c.vi.trim()&&
+        (c.word==null||(indices.includes(c.word)&&c.en.toLowerCase().includes(words[c.word].en.toLowerCase())))&&
+        (c.wordEnd==null||(indices.includes(c.word)&&Number.isFinite(c.wordStart)&&c.wordStart>=c.start&&c.wordEnd>c.wordStart&&c.wordEnd<=c.end)))&&
+      measured.length===words.length&&new Set(measured.map(c=>c.word)).size===words.length&&
+      measured.every((c,i)=>!i||measured[i-1].wordEnd<c.wordEnd);
+    const cues=verified?proposed:[];
+    const stops=verified?measured.map(c=>({...c,stop:c.wordEnd})):[];
     const byWord=i=>stops.find(c=>c.word===i);
+    const manualWords=verified?stops.map(c=>c.word):indices;
     const cache='bw-video:'+roster+':'+id+':'+lesson.version;
     const empty=()=>({seen:[],at:0,focus:null,phase:'watch',questions:[],answers:[],attempt:0});
     let saved=empty();
@@ -55,12 +68,36 @@ window.BWVocabVideo=(()=>{
           raw.answers.every((n,i)=>raw.questions[i].opts.includes(n))&&
           (raw.phase!=='score'||raw.answers.length===words.length))))saved=raw;
     }catch{}
+    if(!verified&&saved.phase==='watch')saved.focus=null;
     const get=s=>host.querySelector(s);
     const alive=()=>!closed&&host.isConnected;
     let closed=false,player,ready=false,playing=false,serial=0,clock,deadline,bufferWatch,speechSeq=0;
-    let current=null,last=0,stamp=-1,focus=null,manual=false,manualIndex=0,loadedAt=0,replayEnd=null,seekDeadline=0;
+    let current=null,last=0,stamp=-1,focus=null,manual=false,manualIndex=0,loadedAt=0,replayEnd=null,seekDeadline=0,pendingSpeech=null,pauseTimer,lastTick=0;
     function save(){try{localStorage.setItem(cache,JSON.stringify(saved))}catch{}}
-    function quiet(){speechSeq++;window.speechSynthesis?.cancel()}
+    function quiet(){pendingSpeech=null;clearTimeout(pauseTimer);speechSeq++;window.speechSynthesis?.cancel()}
+    function unlockPauseControls(){
+      host.querySelectorAll('[data-vv=speak],[data-vv=repeat],[data-vv=continue]').forEach(b=>b.disabled=false);
+    }
+    function finishPause(){
+      if(!alive()||focus===null||manual)return;
+      const term=pendingSpeech;
+      pendingSpeech=null;clearTimeout(pauseTimer);
+      unlockPauseControls();
+      if(term===focus&&!document.hidden)say(term);
+    }
+    function requestPauseSpeech(i){
+      if(!ready)return;
+      quiet();pendingSpeech=i;
+      if(player.getPlayerState?.()===2){finishPause();return}
+      host.querySelectorAll('[data-vv=speak],[data-vv=repeat],[data-vv=continue]').forEach(b=>b.disabled=true);
+      pauseTimer=setTimeout(()=>{
+        if(!alive()||focus===null)return;
+        if(player.getPlayerState?.()===2){finishPause();return}
+        pendingSpeech=null;unlockPauseControls();
+        const info=get('[data-voice]');if(info)info.textContent='Trình phát chưa xác nhận đã dừng. Hãy tạm dừng video trước khi nghe từ.';
+      },2500);
+      player.pauseVideo();
+    }
     function say(i){
       quiet();
       const n=speechSeq,info=get('[data-voice]');
@@ -92,7 +129,7 @@ window.BWVocabVideo=(()=>{
       return esc(c.en.slice(0,at))+'<button type="button" class="vv-focus" data-term="'+c.word+'">'+esc(c.en.slice(at,at+text.length))+'</button>'+esc(c.en.slice(at+text.length));
     }
     function caption(c){
-      if(current===c)return;
+      if(!verified||current===c)return;
       current=c;
       const box=get('.vv-caption');if(!box)return;
       box.innerHTML=c?'<div class="vv-en" lang="en">'+highlight(c)+'</div><div class="vv-vi">'+esc(c.vi)+'</div>':'';
@@ -100,10 +137,11 @@ window.BWVocabVideo=(()=>{
     function notebook(){
       const panel=get('.vv-notes');if(!panel)return;
       const done=saved.seen.length;
-      panel.innerHTML='<div class="vv-count"><h3>Từ đã gặp</h3><strong>'+done+' / '+words.length+'</strong></div>'+
-        '<progress max="'+words.length+'" value="'+done+'" aria-label="Số từ đã gặp"></progress>'+
-        (done?'<div class="vv-records">'+saved.seen.slice().sort((a,b)=>b-a).map(i=>'<button type="button" data-review="'+i+'"><span lang="en">'+esc(words[i].en)+'</span><small>'+time(byWord(i).start)+'</small></button>').join('')+'</div>':
-        '<p>Video sẽ dừng ở từ gạch chân. Nghe phát âm rồi bấm <b>Xem tiếp</b>.</p>');
+      panel.innerHTML='<div class="vv-count"><h3>'+(verified?'Từ đã gặp':'Từ đã ôn')+'</h3><strong>'+done+' / '+words.length+'</strong></div>'+
+        '<progress max="'+words.length+'" value="'+done+'" aria-label="Số từ đã ôn"></progress>'+
+        (done?'<div class="vv-records">'+saved.seen.slice().sort((a,b)=>b-a).map(i=>'<button type="button" data-review="'+i+'"><span lang="en">'+esc(words[i].en)+'</span>'+(verified?'<small>'+time(byWord(i).wordStart)+'</small>':'')+'</button>').join('')+'</div>':
+        (verified?'<p>Video sẽ dừng ở cuối từ hoặc cụm từ gạch chân. Nghe phát âm rồi bấm <b>Xem tiếp</b>.</p>':'<p>Ôn từ vựng trong bài và làm quiz khi xem xong.</p>'))+
+        (!verified&&!manual?'<div class="vv-replay">'+control('manual','Ôn từ & làm quiz',true)+'</div>':'');
     }
     function resetFocus(){
       quiet();focus=null;saved.focus=null;
@@ -111,9 +149,8 @@ window.BWVocabVideo=(()=>{
     }
     function reveal(i,context=byWord(i),speakNow=true){
       if(!alive()||saved.phase!=='watch')return;
-      clearTimeout(bufferWatch);
-      if(!manual&&ready)player.pauseVideo();
-      playing=false;replayEnd=null;
+      clearTimeout(bufferWatch);quiet();
+      playing=false;replayEnd=null;seekDeadline=0;
       focus=i;saved.focus=i;
       if(!saved.seen.includes(i))saved.seen.push(i);
       save();caption(context);notebook();
@@ -121,31 +158,33 @@ window.BWVocabVideo=(()=>{
       box.hidden=false;
       box.innerHTML='<div class="vv-definition"><strong lang="en">'+esc(w.en)+'</strong>'+
         '<span class="vv-ipa" lang="en">'+esc(w.ipa)+'</span><b>'+esc(w.vi)+'</b><p>'+esc(w.note)+'</p></div>'+
-        '<div class="vv-replay">'+control('speak','Nghe lại')+(!manual?control('repeat','Nghe lại câu'):'')+'</div>'+
+        '<div class="vv-replay">'+control('speak','Nghe lại')+(!manual&&verified?control('repeat','Nghe lại câu'):'')+'</div>'+
         '<small data-voice role="status"></small>'+
-        control(manual?'step':'continue',manual?(manualIndex===stops.length-1?'Làm quiz →':'Từ tiếp theo →'):'Xem tiếp →',true);
+        control(manual?'step':'continue',manual?(manualIndex===manualWords.length-1?'Làm quiz →':'Từ tiếp theo →'):'Xem tiếp →',true);
       if(!ready&&!manual)box.querySelectorAll('[data-vv=repeat],[data-vv=continue]').forEach(b=>b.disabled=true);
-      if(speakNow){
-        say(i);
-        if(window.innerWidth<=880)box.scrollIntoView({block:'nearest',behavior:'instant'});
-      }
+      if(!manual&&ready){
+        if(speakNow)requestPauseSpeech(i);else player.pauseVideo();
+      }else if(speakNow)say(i);
+      if(speakNow&&window.innerWidth<=880)box.scrollIntoView({block:'nearest',behavior:'instant'});
     }
     function tick(){
       if(!alive()||manual||!ready||!playing||focus!==null||saved.phase!=='watch')return;
       const t=player.getCurrentTime();if(!Number.isFinite(t)||t<0)return;
       // A PLAYING event can precede YouTube's seek. Ignore the old playhead.
       if(replayEnd&&seekDeadline){
-        if(t>=replayEnd.start-.8&&t<replayEnd.stop-.035)seekDeadline=0;
+        if(t>=replayEnd.start-.8&&t<replayEnd.stop){seekDeadline=0;last=t;lastTick=performance.now();}
         else if(performance.now()<seekDeadline)return;
-        else{const item=replayEnd;reveal(item.word,item,false);return}
+        else{const item=replayEnd;reveal(item.word,item,false);showFailure('Chưa tua về đúng câu. Hãy thử lại.');return}
       }
-      const before=last;last=t;saved.at=t;
+      const now=performance.now(),before=last;
+      const rate=player.getPlaybackRate?.()||1;
+      const continuous=t>=before&&t-before<=Math.max(.42,(now-lastTick)*rate/1000+.24);
+      last=t;lastTick=now;saved.at=t;
       if(Math.floor(t)!==stamp){stamp=Math.floor(t);save()}
-      if(replayEnd!==null&&t>=replayEnd.stop-.035){const item=replayEnd;reveal(item.word,item);return}
+      if(replayEnd!==null&&continuous&&before<replayEnd.stop&&t>=replayEnd.stop){const item=replayEnd;reveal(item.word,item);return}
       const currentCue=cues.find(c=>t>=c.start&&t<c.end);
-      if(replayEnd===null){
-        const pause=stops.find(c=>!saved.seen.includes(c.word)&&t>=c.stop&&
-          ((before<c.stop&&t-before<1.8)||t<c.end));
+      if(replayEnd===null&&continuous){
+        const pause=stops.find(c=>!saved.seen.includes(c.word)&&before<c.stop&&t>=c.stop);
         if(pause){reveal(pause.word,pause);return}
       }
       caption(currentCue||null);
@@ -154,7 +193,7 @@ window.BWVocabVideo=(()=>{
       if(!ready||manual)return;
       resetFocus();replayEnd=until;seekDeadline=until?performance.now()+4000:0;
       if(t!=null){
-        last=saved.at=Math.max(0,t);stamp=-1;playing=false;
+        last=saved.at=Math.max(0,t);lastTick=performance.now();stamp=-1;playing=false;
         player.seekTo(last,true);
       }
       save();player.playVideo();
@@ -167,7 +206,7 @@ window.BWVocabVideo=(()=>{
       el.hidden=false;
       el.innerHTML='<p>'+esc(msg)+'</p><div>'+control('retry','Thử lại')+
         '<a href="https://www.youtube.com/watch?v='+encodeURIComponent(id)+'" rel="noopener noreferrer" target="_blank">Mở trên YouTube ↗</a>'+
-        control('manual','Ôn từ theo từng cảnh')+'</div>';
+        control('manual','Ôn từ & làm quiz')+'</div>';
     }
     function bufferTimer(){
       clearTimeout(bufferWatch);
@@ -176,15 +215,15 @@ window.BWVocabVideo=(()=>{
     async function watch(){
       destroyPlayer();manual=false;replayEnd=null;current=undefined;stamp=-1;
       const token=serial;const valid=()=>token===serial&&alive()&&saved.phase==='watch';
-      focus=null;loadedAt=Math.max(0,saved.at-0.3);last=loadedAt;
+      focus=null;loadedAt=Math.max(0,saved.at-0.3);last=loadedAt;lastTick=performance.now();
       host.innerHTML='<section class="vv-watch"><div class="vv-stage"><div class="vv-bar"><h1>'+esc(title)+'</h1>'+
         control('restart','Xem từ đầu')+'</div>'+
         '<div class="vv-player"><div id="vv-youtube"></div></div><div class="vv-error" role="status" hidden></div>'+
         '<div class="vv-caption"><div class="vv-en">'+(saved.at>2?'Tiếp tục từ '+time(saved.at):'Bấm phát để bắt đầu')+'</div>'+
-        '<div class="vv-vi">Phụ đề học tập Anh – Việt · '+words.length+' từ và cụm từ</div></div></div>'+
+        '<div class="vv-vi">'+(verified?'Phụ đề học tập Anh – Việt · '+words.length+' từ và cụm từ':'Đang đối chiếu phụ đề với âm thanh gốc. Tạm ẩn phụ đề và điểm tự dừng.')+'</div></div></div>'+
         '<aside class="vv-aside"><div class="vv-term" aria-live="polite" hidden></div><div class="vv-notes"></div></aside></section>';
       notebook();
-      if(saved.focus!==null)reveal(saved.focus,byWord(saved.focus),false);
+      if(verified&&saved.focus!==null)reveal(saved.focus,byWord(saved.focus),false);
       try{
         const yt=await youtube();if(!valid())return;
         deadline=setTimeout(()=>showFailure('Chưa mở được trình phát YouTube.'),20000);
@@ -197,15 +236,17 @@ window.BWVocabVideo=(()=>{
               const frame=e.target.getIframe();frame.title=title;
               get('.vv-error').hidden=true;
               host.querySelectorAll('[data-vv=repeat],[data-vv=continue]').forEach(b=>b.disabled=false);
-              clock=setInterval(tick,90);
+              clock=setInterval(tick,40);
             },
             onStateChange:e=>{
               if(!valid())return;
               clearTimeout(bufferWatch);
               if(e.data===0){startQuiz();return}
               playing=e.data===1;
+              if(e.data===2){finishPause();return}
               if(playing){
                 if(focus!==null)resetFocus();
+                last=player.getCurrentTime();lastTick=performance.now();
                 get('.vv-error').hidden=true;tick();
               }else if(e.data===3){
                 if(seekDeadline)seekDeadline=performance.now()+4000;
@@ -214,7 +255,7 @@ window.BWVocabVideo=(()=>{
             },
             onAutoplayBlocked:()=>{if(valid())showFailure('Trình duyệt đang chặn tự phát. Bấm nút phát trong video để tiếp tục.')},
             onError:e=>{
-              if(!valid())return;clearTimeout(deadline);clearTimeout(bufferWatch);
+              if(!valid())return;clearTimeout(deadline);clearTimeout(bufferWatch);quiet();unlockPauseControls();
               showFailure([101,150].includes(e.data)?'YouTube đã tắt phát nhúng cho clip này.':'YouTube chưa phát được clip trên thiết bị này.');
             }
           }
@@ -223,9 +264,9 @@ window.BWVocabVideo=(()=>{
     }
     function fallback(){
       destroyPlayer();manual=true;current=null;manualIndex=0;
-      host.innerHTML='<section class="vv-watch"><div class="vv-stage"><div class="vv-bar"><h1>Ôn theo từng cảnh</h1>'+control('retry','Quay lại video')+'</div>'+
-        '<div class="vv-caption"></div></div><aside class="vv-aside"><div class="vv-term" aria-live="polite"></div><div class="vv-notes"></div></aside></section>';
-      reveal(stops[0].word);
+      host.innerHTML='<section class="vv-watch"><div class="vv-stage"><div class="vv-bar"><h1>Ôn từ vựng</h1>'+control('retry','Quay lại video')+'</div>'+
+        '<div class="vv-caption">'+(verified?'':'<div class="vv-en">Ôn '+words.length+' từ và cụm từ</div><div class="vv-vi">Phụ đề đang được đối chiếu với âm thanh gốc.</div>')+'</div></div><aside class="vv-aside"><div class="vv-term" aria-live="polite"></div><div class="vv-notes"></div></aside></section>';
+      reveal(manualWords[0]);
     }
     function startQuiz(){
       destroyPlayer();saved.phase='quiz';saved.focus=null;
@@ -275,23 +316,23 @@ window.BWVocabVideo=(()=>{
       if(d.pronounce!=null){say(+d.pronounce);return}
       if(d.term!=null||d.review!=null){
         const i=Number(d.term??d.review);
-        if(manual)manualIndex=stops.findIndex(c=>c.word===i);
+        if(manual)manualIndex=manualWords.indexOf(i);
         reveal(i,d.term!=null&&current?.word===i?current:byWord(i));return;
       }
       switch(d.vv){
         case 'retry':watch();break;
         case 'manual':fallback();break;
-        case 'step':if(++manualIndex===stops.length)startQuiz();else reveal(stops[manualIndex].word);break;
+        case 'step':if(++manualIndex===manualWords.length)startQuiz();else reveal(manualWords[manualIndex]);break;
         case 'restart':saved=empty();save();watch();break;
-        case 'speak':if(focus!==null)say(focus);break;
-        case 'repeat':if(focus!==null){const c=byWord(focus);playFrom(c.start,c)}break;
+        case 'speak':if(focus!==null){if(manual)say(focus);else requestPauseSpeech(focus)}break;
+        case 'repeat':if(verified&&focus!==null){const c=byWord(focus);playFrom(c.start,c)}break;
         case 'continue':playFrom();break;
         case 'again':startQuiz();break;
       }
     }
     function visibility(){
       if(document.hidden&&alive()&&saved.phase==='watch'){
-        if(playing&&ready)player.pauseVideo();quiet();save();
+        quiet();if(playing&&ready)player.pauseVideo();save();
       }
     }
     host.addEventListener('click',click);document.addEventListener('visibilitychange',visibility);
