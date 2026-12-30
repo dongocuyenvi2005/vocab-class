@@ -297,7 +297,7 @@ window.BWVocabVideo=(()=>{
         if(!alive()||focus===null)return;
         if(player.getPlayerState?.()===2){finishPause();return}
         pendingSpeech=null;unlockPauseControls();
-        const info=get('[data-voice]');if(info)info.textContent='Trình phát chưa xác nhận đã dừng. Hãy tạm dừng video trước khi nghe từ.';
+        const info=get('[data-voice]');if(info)info.textContent='Trình phát chưa xác nhận đã dừng. Bấm Nghe lại để thử dừng video và nghe từ.';
       },2500);
       player.pauseVideo();
     }
@@ -349,6 +349,7 @@ window.BWVocabVideo=(()=>{
     function resetFocus(){
       quiet();focus=null;saved.focus=null;
       const box=get('.vv-term');if(box){box.hidden=true;box.innerHTML=''}
+      const layer=get('.vv-term-layer');if(layer)layer.hidden=true;
     }
     function reveal(i,context=byWord(i),speakNow=true){
       if(!alive()||saved.phase!=='watch')return;
@@ -359,17 +360,18 @@ window.BWVocabVideo=(()=>{
       if(speakNow)track.legacyWatch=false;
       save(true);caption(context);notebook();
       const w=words[i],box=get('.vv-term');
+      const layer=get('.vv-term-layer');if(layer)layer.hidden=false;
       box.hidden=false;
       box.innerHTML='<div class="vv-definition"><strong lang="en">'+esc(w.en)+'</strong>'+
         '<span class="vv-ipa" lang="en">'+esc(w.ipa)+'</span><b>'+esc(w.vi)+'</b><p>'+esc(w.note)+'</p></div>'+
-        '<div class="vv-replay">'+control('speak','Nghe lại')+(!manual&&verified?control('repeat','Nghe lại câu'):'')+'</div>'+
+        '<div class="vv-term-actions"><div class="vv-replay">'+control('speak','Nghe lại')+(!manual&&verified?control('repeat','Nghe lại câu'):'')+'</div>'+
         '<small data-voice role="status"></small>'+
-        control(manual?'step':'continue',manual?(manualIndex===manualWords.length-1?'Làm quiz →':'Từ tiếp theo →'):'Xem tiếp →',true);
+        control(manual?'step':'continue',manual?(manualIndex===manualWords.length-1?'Làm quiz →':'Từ tiếp theo →'):'Xem tiếp →',true)+'</div>';
       if(!ready&&!manual)box.querySelectorAll('[data-vv=repeat],[data-vv=continue]').forEach(b=>b.disabled=true);
       if(!manual&&ready){
         if(speakNow)requestPauseSpeech(i);else player.pauseVideo();
       }else if(speakNow)say(i);
-      if(speakNow&&window.innerWidth<=880)box.scrollIntoView({block:'nearest',behavior:'instant'});
+      if(speakNow&&window.innerWidth<=880)(get('.vv-player')||box).scrollIntoView({block:'nearest',behavior:'instant'});
     }
     function tick(){
       if(!alive()||manual||!ready||!playing||focus!==null||saved.phase!=='watch')return;
@@ -423,10 +425,10 @@ window.BWVocabVideo=(()=>{
       focus=null;loadedAt=Math.max(0,saved.at-0.3);last=loadedAt;lastTick=performance.now();
       host.innerHTML='<section class="vv-watch"><div class="vv-stage"><div class="vv-bar"><h1>'+esc(title)+'</h1>'+
         '<div>'+control('restart','Xem từ đầu')+(completed&&lastResult()?control('last-result','Kết quả gần nhất'):'')+'</div></div>'+
-        '<div class="vv-player"><div id="vv-youtube"></div></div><div class="vv-error" role="status" hidden></div>'+
+        '<div class="vv-player"><div id="vv-youtube"></div><div class="vv-term-layer" hidden><div class="vv-term" aria-live="polite" hidden></div></div></div><div class="vv-error" role="status" hidden></div>'+
         '<div class="vv-caption"><div class="vv-en">'+(saved.at>2?'Tiếp tục từ '+time(saved.at):'Bấm phát để bắt đầu')+'</div>'+
         '<div class="vv-vi">'+(verified?'Phụ đề học tập Anh – Việt · '+words.length+' từ và cụm từ':'Đang đối chiếu phụ đề với âm thanh gốc. Tạm ẩn phụ đề và điểm tự dừng.')+'</div></div></div>'+
-        '<aside class="vv-aside"><div class="vv-term" aria-live="polite" hidden></div><div class="vv-notes"></div></aside></section>';
+        '<aside class="vv-aside"><div class="vv-notes"></div></aside></section>';
       notebook();
       if(verified&&saved.focus!==null)reveal(saved.focus,byWord(saved.focus),false);
       try{

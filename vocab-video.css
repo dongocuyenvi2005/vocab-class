@@ -18,8 +18,8 @@ main:has(.vv-shell) .retro-art{display:none}
 .vv-watch{display:grid;grid-template-columns:minmax(0,2.12fr) minmax(288px,1fr);align-items:start;gap:var(--gap)}
 .vv-stage,.vv-term,.vv-notes,.vv-test{min-width:0;background:var(--cream);border:var(--paper);box-shadow:var(--lift)}
 .vv-bar{padding:12px var(--pad)}
-.vv-player{display:block;position:relative;min-height:200px;aspect-ratio:16/9;background:#000}
-.vv-player>*{position:absolute;inset:0;display:block;border:0;width:100%;height:100%}
+.vv-player{display:block;position:relative;isolation:isolate;overflow:hidden;min-height:292px;aspect-ratio:16/9;background:#000}
+.vv-player>#vv-youtube{position:absolute;inset:0;display:block;border:0;width:100%;height:100%}
 .vv-caption{display:flex;flex-direction:column;justify-content:center;text-align:center;gap:9px;background:var(--ink);color:#fff;padding:16px 20px;min-height:clamp(144px,12vw,176px)}
 .vv-en{font-size:clamp(22px,2.03vw,32px);line-height:1.4;font-weight:600}
 .vv-vi{font-size:clamp(16px,1.32vw,20px);color:#d8e7fa;line-height:1.45}
@@ -108,6 +108,33 @@ main:has(.vv-shell) .retro-art{display:none}
 }
 
 
+/* The vocabulary card is a sibling of the iframe, never content inside it.
+   Only the card catches pointer input; leave YouTube's controls available if a pause fails. */
+.vv-player>.vv-term-layer{position:absolute;inset:0;z-index:2;display:flex;align-items:center;justify-content:center;padding:clamp(8px,1.25vw,16px);padding-bottom:36px;background:rgba(12,24,42,.64);box-sizing:border-box;pointer-events:none}
+.vv-player>.vv-term-layer[hidden],.vv-term-layer .vv-term[hidden]{display:none!important}
+.vv-term-layer .vv-term{display:flex;flex-direction:column;min-height:0;max-height:100%;width:min(100%,580px);box-sizing:border-box;overflow:hidden;pointer-events:auto;padding:clamp(12px,1.7vw,23px);box-shadow:4px 4px var(--ink)}
+.vv-term-layer .vv-definition{flex:0 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding-right:3px}
+.vv-term-layer .vv-definition strong{font-size:clamp(22px,2.3vw,32px)}
+.vv-term-layer .vv-definition b{font-size:clamp(17px,1.5vw,21px)}
+.vv-term-layer .vv-definition p{font-size:clamp(14px,1.2vw,16px)}
+.vv-term-layer .vv-term-actions{flex:none;min-width:0}
+.vv-term-layer .vv-replay{margin:12px 0 8px;gap:8px}
+#app .vv-term-layer .vv-replay button{min-height:38px;padding:7px 5px;white-space:normal;line-height:1.25;font-size:clamp(14px,1.15vw,16px)}
+#app .vv-term-layer .vv-term-actions .primary{min-height:42px;font-size:clamp(15px,1.35vw,18px);padding:7px 8px}
+.vv-term-layer [data-voice]:not(:empty){max-height:3.1em;overflow-y:auto;margin:5px 0!important;line-height:1.35}
+@media(max-width:780px){
+ .vv-player>.vv-term-layer{padding:9px 9px 32px}
+ .vv-term-layer .vv-term{padding:10px;box-shadow:3px 3px var(--ink)}
+ .vv-term-layer .vv-definition{gap:3px}
+ .vv-term-layer .vv-definition strong{font-size:22px}
+ .vv-term-layer .vv-ipa{font-size:16px}
+ .vv-term-layer .vv-definition b{font-size:17px;margin-top:2px}
+ .vv-term-layer .vv-definition p{font-size:14px;line-height:1.4}
+ .vv-term-layer .vv-replay{margin:8px 0 6px}
+ #app .vv-term-layer .vv-replay button{min-height:36px;font-size:13px;padding:5px 4px}
+ #app .vv-term-layer .vv-term-actions .primary{min-height:40px;font-size:15px;padding:5px 8px}
+}
+
 /* Học từ: mode picker and chronological catalogs.  Scoped to this screen. */
 main:has(.vc-catalog) .retro-art{display:none}
 #app:has(.vc-catalog){max-width:1320px}
@@ -192,3 +219,7 @@ main:has(.vc-catalog) .retro-art{display:none}
 }
 @media(prefers-reduced-motion:reduce){#app .vc-mode,#app .vc-item{transition:none}#app .vc-mode:hover,#app .vc-item:hover{transform:none}}
 
+
+/* Passed flashcard sets use the same visible completion status as videos. */
+#app .vc-deck-item.is-completed{background:#e6f4e7;border-color:#276749}
+#app .vc-deck-item.is-completed .vc-number{background:#fff}

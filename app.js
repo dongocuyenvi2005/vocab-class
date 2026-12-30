@@ -18,7 +18,25 @@ const reportClass=teacherClass;
 let classProfile=null,reportClasses=[],reportRoster=[],assignedReportDecks=[],sharedDecks=new Set();
 let progressKey='vocab-class-learner-v2';
 const B=window.BWClass;
-async function loadClassProfile(){try{classProfile=await B.profile(db);if(classProfile?.active){B.save(classProfile);progressKey='vocab-class-learner-v3:'+classProfile.id;}else classProfile=null;}catch(e){classProfile=null;}}
+async function loadClassProfile(freshPassProfile=null){
+  const requested=B.get();
+  try{
+    const profile=await B.profile(db);
+    // An identity changed during the request must never inherit another student's badges.
+    if(B.get()?.code!==requested?.code){classProfile=null;return;}
+    classProfile=profile?.active?profile:null;
+    if(classProfile){B.save(classProfile);progressKey='vocab-class-learner-v3:'+classProfile.id;}
+  }catch(e){
+    const current=B.get();
+    // Only a just-confirmed submission may supply a fallback after a refresh failure.
+    // It belongs to the same active profile and is not written as a local score cache.
+    const same=freshPassProfile?.active&&current?.code===freshPassProfile.code&&
+      current?.roster_id===freshPassProfile.roster_id&&current?.class_id===freshPassProfile.class_id;
+    const denied=['P0001','42501','28000','PGRST301','PGRST302'].includes(e?.code)||[401,403].includes(e?.status);
+    classProfile=same&&!denied?freshPassProfile:null;
+    if(classProfile)notice('Điểm đã lưu. Chưa tải được danh sách mới nhất.');
+  }
+}
 function studentClassLogin(){B.login(db,$('app'),async p=>{classProfile=p.active?p:null;if(!classProfile){notice('Lớp hoặc học sinh đã bị ẩn.');return;}progressKey='vocab-class-learner-v3:'+p.id;state.deck=null;state.learner=p.name;await navigate('study',false);},notice);}
 let timeState={study:0,quiz:0,created:0}, tickAt=performance.now(), wasCounting=false, syncing=false, timeAvailable=true, reportTimeAvailable=true;
 function tick(){
@@ -248,9 +266,9 @@ async function detectAdmin(){
     if(!state.admin)await db.auth.signOut();
   }
 }
-async function loadDecks(){
+async function loadDecks(freshPassProfile=null){
   let q=db.from('ev_decks').select('id,name,published,created_at').order('created_at',{ascending:true}).order('id');
-  if(state.screen==='study'){await loadClassProfile();state.decks=classProfile?.decks||[];return;}
+  if(state.screen==='study'){await loadClassProfile(freshPassProfile);state.decks=classProfile?.decks||[];return;}
   if(!state.admin||!teacherClass)throw Error('Chọn lớp trước khi xem bộ từ.');
   const assigned=requireOK(await db.from('bw_class_vocab').select('deck_id').eq('class_id',teacherClass));
   assignedReportDecks=assigned.map(x=>x.deck_id);
@@ -267,14 +285,14 @@ async function loadWords(id){
   return allRows(()=>db.from('ev_words').select('*').eq('deck_id',id).order('created_at').order('id'));
 }
 function deckOf(id){return state.decks.find(d=>d.id===id);}
-async function navigate(name,confirmLeave=true){
+async function navigate(name,confirmLeave=true,view="hub",freshPassProfile=null){
   if(confirmLeave&&['cards','quiz'].includes(state.screen)&&!confirm('Tạm rời lượt học? Tiến độ được lưu trên trình duyệt này.'))return;
   if(['cards','quiz'].includes(state.screen)){tick();saveProgress();void syncTimes();wasCounting=false;}
   if((name==='manage'||name==='results')&&!state.admin)return;
   leaveVocabVideo();
   state.screen=name;navMark(name);const token=++generation;
-  await loadDecks();if(token!==generation)return;
-  if(name==='study'){renderHome();}
+  await loadDecks(freshPassProfile);if(token!==generation)return;
+  if(name==='study'){renderHome(view);}
   if(name==='manage'){
     if(!deckOf(state.deck))state.deck=state.decks[0]?.id||null;
     state.words=state.deck?await loadWords(state.deck):[];
@@ -327,11 +345,15 @@ function renderHome(view='hub'){
   const savedMarkup=saved?`<div class="polar-saved"><strong>Lượt học đã lưu</strong><p>${esc(saved.learner)} · ${esc(deckOf(saved.deck)?.name||"Bộ từ")} · ${saved.screen==="cards"?`Đã xem ${saved.seen.length}/${saved.studyWords.length} thẻ`:saved.screen==="quiz"?`Đã trả lời ${saved.answers.filter(x=>x!==null).length}/15 câu`:'Chưa đạt'}</p><div class="row">${button('resume-study','Tiếp tục học',true)}${button('discard-study','Bỏ lượt đã lưu')}</div></div>`:'';
   const stats=activity?`<div class="retro-stats vc-stats" aria-label="Thống kê trên trình duyệt này"><div title="Số ngày liên tiếp học thẻ hoặc nộp bài trên trình duyệt này"><strong>${activity.streak}</strong>ngày liên tiếp</div><div title="Số từ khác nhau đã trả lời đúng trên trình duyệt này"><strong>${activity.count}</strong>từ đã thuộc</div></div>`:'';
   if(view==='cards'){
+    // Keep each set's original chronological number, and put passed sets after the others.
+    const cards=published.map((d,i)=>({d,i,done:d.passed===true}));
+    const incomplete=cards.filter(c=>!c.done),completed=cards.filter(c=>c.done);
+    const ordered=[...incomplete,...completed];
     html(vocabHead()+`<section class="vc-catalog" aria-label="Danh sách Flashcard">
-      ${vocabCatalogTitle('Flashcard',`${published.length} bộ từ vựng`)}
+      ${vocabCatalogTitle('Flashcard',`${published.length} bộ từ vựng · ${completed.length} đã đạt`)}
       ${savedMarkup}
-      ${published.length?`<div class="vc-item-grid">${published.map((d,i)=>`<article class="vc-item vc-deck-item">
-        <div class="vc-item-top"><span class="vc-number">${vocabNumber(i)}</span>${vocabGlyph()}</div>
+      ${published.length?`<div class="vc-item-grid">${ordered.map(({d,i,done})=>`<article class="vc-item vc-deck-item${done?' is-completed':''}">
+        <div class="vc-item-top"><span class="vc-number">${vocabNumber(i)}</span>${done?'<span class="vc-complete-badge">✓ Đã đạt</span>':vocabGlyph()}</div>
         <h3 class="vc-item-name">${esc(d.name)}</h3>
         <div class="vc-item-actions"><button type="button" class="primary" data-study-deck="${esc(d.id)}" data-study-mode="cards">Học Flashcard</button><button type="button" data-study-deck="${esc(d.id)}" data-study-mode="quiz">Kiểm tra ngay</button></div>
       </article>`).join('')}</div>`:'<p class="vc-empty">Chưa có bộ từ nào được mở.</p>'}
@@ -527,14 +549,23 @@ function renderQuiz(){
   bind('prev-q',()=>{if(i>0){state.question--;renderQuiz();}});
   bind('next-q',()=>{if(state.answers[i]!==null&&i<14){state.question++;renderQuiz();}});
   bind('submit-q',()=>{if(state.answers.every(a=>a!==null))run(async()=>{
+    const profile=classProfile,session=state.session,deckId=state.deck,answers=state.answers;
+    const current=()=>!!profile?.active&&classProfile===profile&&B.get()?.code===profile.code&&state.session===session&&state.deck===deckId;
+    if(!current())throw Error('Hồ sơ đã thay đổi. Vui lòng mở lại mục Học từ.');
     tick();saveProgress();await syncTimes(true);
-    state.result=requireOK(await db.rpc('ev_submit',{p_session:state.session,p_answers:state.answers}));
-    if(typeof state.result?.score!=='number')throw new Error('Không nhận được điểm.');
+    if(!current())throw Error('Hồ sơ đã thay đổi. Vui lòng mở lại mục Học từ.');
+    const result=requireOK(await db.rpc('ev_submit',{p_session:session,p_answers:answers}));
+    if(!current())throw Error('Hồ sơ đã thay đổi. Vui lòng mở lại mục Học từ.');
+    if(typeof result?.score!=='number')throw new Error('Không nhận được điểm.');
+    state.result=result;
+    const deck=deckOf(deckId);
+    // Only a saved, passing result updates the active profile; a retake below 10 never undoes a pass.
+    if(result.score>=10&&deck)deck.passed=true;
     vocabActivity('submit');
-    renderScore();
+    renderScore(result.score>=10&&deck?profile:null);
   });});
 }
-function renderScore(){
+function renderScore(freshPassProfile=null){
   tick();state.screen='score';tick();navMark('study');saveProgress();
   const r=state.result,pass=r.score>=10;
   const review=r.review||[];
@@ -544,7 +575,7 @@ function renderScore(){
   <small>Điểm đã lưu. · Học: ${duration(Math.floor(timeState.study))} · Kiểm tra: ${duration(Math.floor(timeState.quiz))}</small>
   <div class="row">${pass?button('done','Về bộ từ',true):button('relearn','Học lại')+button('retry','Kiểm tra lại',true)}</div></div>
   ${review.length?`<details style="margin-top:24px"><summary style="cursor:pointer;font-weight:700">Xem câu sai (${15-r.score})</summary>${review.map((x,i)=>x.correct===x.chosen?'':`<div class="reviewrow"><strong>${i+1}. ${esc(state.quiz[i].prompt)}</strong><div>Đã chọn: ${esc(state.quiz[i].options[x.chosen])}</div><div><strong>Đáp án:</strong> ${esc(state.quiz[i].options[x.correct])}</div></div>`).join('')}</details>`:''}</div>`);
-  bind('done',()=>{clearProgress(state.session);run(()=>navigate('study',false));});
+  bind('done',()=>{clearProgress(state.session);run(()=>navigate('study',false,'cards',freshPassProfile));});
   bind('relearn',()=>run(()=>startStudy(state.deck,state.learner,true)));
   bind('retry',()=>run(()=>startStudy(state.deck,state.learner,false)));
 }
