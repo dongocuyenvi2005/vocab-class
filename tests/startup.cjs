@@ -51,7 +51,7 @@ async function study(browser,mobile){
   }
   if(path==='/config.js')return route.fulfill({contentType:'text/javascript',body:"window.VOCAB_CONFIG={url:location.origin,key:'local'}"});
   files.push(path);
-  const page=path==='/'||path.includes('/flashcard/')?'index.html':path.match(/\/(reading|listening)\//)?'practice.html':path.includes('/writing/')?'writing.html':null;
+  const page=path==='/'?'index.html':path==='/hoc'||path.includes('/flashcard/')||path.includes('/video/')?'hoc.html':path.match(/\/(reading|listening)\//)?'practice.html':path.includes('/writing/')?'writing.html':null;
   return route.fulfill({path:join(__dirname,'..',page||path)});
  });
  const wait=selector=>p.waitForSelector(selector);
@@ -59,7 +59,13 @@ async function study(browser,mobile){
  const count=xs=>xs.filter(x=>x==='bw_class_profile').length;
  try{
   await goto('/');
+  await wait('#night');
+  assert.equal(calls.length,0);
+  assert.equal(await p.locator('.skill').count(),4);
+  await p.click('[data-dialog="login"]');
+  await p.click('#inside a[href="/hoc"]');
   await wait('#bw-claim-form');
+  assert.equal(p.url(),origin+'/hoc');
   assert.equal(await p.isDisabled('#bw-claim-form button'),true);
   await p.fill('[name=name]',learner.name);
   resume();

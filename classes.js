@@ -206,8 +206,8 @@ async function openClass(id){
      // A copied URL for an existing video opens the student lesson, not teacher sign-in.
      const video=params.get('video'),slug=params.get('videoSlug');
      if(view==='video-editor'&&slug&&slug.length<=210)location.replace('/video/'+encodeURIComponent(slug));
-     else if(view==='video-editor'&&video&&video.length<=140)location.replace('/?video='+encodeURIComponent(video));
-     else location.replace('/?login=teacher');
+     else if(view==='video-editor'&&video&&video.length<=140)location.replace('/hoc?video='+encodeURIComponent(video));
+     else location.replace('/hoc?login=teacher');
      return;
    }
    if(view==='video-editor'){

@@ -1,254 +1,145 @@
 <!doctype html>
 <html lang="vi">
 <head>
-<base href="/">
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="preconnect" href="https://szjlglfofuqpapoqapmw.supabase.co" crossorigin>
-<title>Bandwing IELTS | Vocab Class</title>
-<link rel="preload" href="lexend.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="bungee.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="icon" type="image/webp" sizes="96x96" href="bandwing-icon.webp">
-<script defer src="sidebar.js?v=1"></script>
-<script defer src="vendor/supabase-2.121.0.js"></script>
-<script defer src="config.js"></script>
-<script defer src="short-links.js?v=short-links-1"></script>
-<script defer src="classroom.js?v=74713e2e4d1f"></script>
-<script defer src="teacher-nav.js?v=speaking-trial-1"></script>
-<template data-bw-assets="bw-cards"><script defer src="flashcard-photos.js?v=local-photo-3"></script></template>
-<template data-bw-assets="bw-video"><script defer src="vocab-video.js?v=lesson-window-1"></script></template>
-<script defer src="app.js?v=44866e3da1ae"></script>
-<style>
-*{box-sizing:border-box} :root{--ink:#111;--muted:#686868;--line:#141414;--soft:#f4f4f4}
-body{margin:0;background:#fff;color:var(--ink);font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
-button,input,textarea,select{font:inherit;color:inherit;border:1px solid var(--line);border-radius:0;background:#fff;padding:10px 13px}
-button{cursor:pointer;font-weight:650;transition:background .15s,color .15s}
-button:hover:not(:disabled){background:#ededed} button:disabled{opacity:.35;cursor:not-allowed}
-button.primary{background:#111;color:#fff}button.primary:hover:not(:disabled){background:#333}
-button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:2px solid #111;outline-offset:3px}
-input,textarea,select{width:100%;min-width:0}textarea{resize:vertical;min-height:145px}
-a{color:inherit}h1,h2,h3,p{margin:0} h1{font-size:34px;line-height:1.2;letter-spacing:-1.2px}h2{font-size:22px;line-height:1.3;letter-spacing:-.5px}h3{font-size:16px}
-small,.muted{color:var(--muted)} .label{display:block;font-weight:600;margin-bottom:7px} .hidden,[hidden]{display:none!important}
-.sidebar{position:fixed;inset:0 auto 0 0;width:228px;border-right:1px solid #111;background:#fff;padding:27px 18px;display:flex;flex-direction:column;z-index:5}
-.brand{display:flex;align-items:center;gap:12px;margin:0 0 34px;font-size:19px;font-weight:700;letter-spacing:-.6px}
-.mark{width:34px;height:34px;border:1px solid #111;display:grid;place-items:center;font-family:Georgia,serif;font-size:24px;font-weight:normal}
-.nav{display:grid;gap:4px}.nav button,.sidebottom button{text-align:left;border:0;display:flex;align-items:center;gap:12px;padding:12px 9px;width:100%}.nav button.active{background:#eee;font-weight:700}
-.sidebottom{margin-top:auto}.icon{width:19px;height:19px;flex:none;vertical-align:middle;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-main{margin-left:228px;padding:42px clamp(24px,5vw,72px) 64px;max-width:1480px}
-.head{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:26px}
-.row{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.row.between{justify-content:space-between}.stack{display:grid;gap:12px}.panel{border:1px solid #111;padding:20px}
-.narrow{max-width:560px}.layout{display:grid;grid-template-columns:minmax(170px,220px) minmax(0,1fr);gap:24px;align-items:start}
-.deckbtn{text-align:left;min-height:59px;overflow-wrap:anywhere}.deckbtn.active{background:#eee;box-shadow:inset 3px 0 #111}
-.deckbtn small{display:block;font-weight:400;margin-top:4px}.deckgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px}
-.wordlist{border:1px solid #111;margin-top:15px}.wordlist:empty{border:0}.word{padding:14px 15px;border-bottom:1px solid #111;display:flex;align-items:center;gap:14px;justify-content:space-between;min-height:62px}.word:last-child{border-bottom:0}
-.wordtext{min-width:0;overflow-wrap:anywhere}.wordtext strong{font-size:18px;display:block}.wordtext small{font-weight:400;font-size:13px}.word-actions{display:flex;gap:3px;flex:none}.iconbtn{padding:7px;border:0;display:grid;place-items:center}
-.study{max-width:850px;margin:auto}.progress{height:5px;background:#e8e8e8;margin:12px 0 22px}.progress>div{height:100%;background:#111;transition:width .2s}
-.cardflip{width:100%;min-height:300px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:12px;padding:34px 20px;box-shadow:4px 4px 0 #eee;white-space:normal;overflow-wrap:anywhere}
-.cardflip .term{font-size:clamp(26px,5vw,48px);font-weight:700;line-height:1.2;max-width:100%}.cardflip .ipa{font-size:18px;font-weight:400;color:#666}.cardflip .hint{font-size:12px;font-weight:400;color:#777;margin-top:14px}
-.study-actions{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:22px;flex-wrap:wrap}
-.options{display:grid;gap:10px;margin:24px 0}.option{text-align:left;padding:16px;display:flex;gap:14px;align-items:center;font-weight:500}.option .letter{width:29px;height:29px;border:1px solid currentColor;display:grid;place-items:center;flex:none}.option.selected{background:#111;color:#fff}
-.score{font-size:clamp(62px,12vw,100px);line-height:1;letter-spacing:-5px;font-weight:700;margin:10px 0}.resultbox{text-align:center;padding:36px 20px}.resultbox .row{justify-content:center;margin-top:20px}
-.metrics{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid #111;margin:18px 0}.metric{padding:18px;border-right:1px solid #111}.metric:last-child{border:0}.metric strong{display:block;font-size:30px}
-.tablewrap{overflow-x:auto;border:1px solid #111}table{border-collapse:collapse;width:100%;font-size:14px;text-align:left;white-space:nowrap}th,td{padding:12px;border-bottom:1px solid #ddd}th{background:#f5f5f5;font-size:12px;letter-spacing:.2px}tr:last-child td{border-bottom:0}.pill{display:inline-block;border:1px solid #111;padding:3px 7px;font-size:12px;font-weight:700}.pill.pass{background:#111;color:white}.pill.pending{border-color:#999;color:#666}
-.filters{display:flex;gap:12px;align-items:end;flex-wrap:wrap}.filters>label{flex:1;min-width:160px}.filters>button{flex:none}
-.error{border:1px solid #111;padding:12px 15px;margin:0 0 16px;white-space:pre-wrap;overflow-wrap:anywhere}.error:empty{display:none}
-dialog{border:1px solid #111;border-radius:0;padding:24px;width:min(92vw,540px);max-height:90vh;overflow:auto}dialog::backdrop{background:#0006}
-.loading{opacity:.55;pointer-events:none} .reviewrow{border-bottom:1px solid #ddd;padding:12px 0;overflow-wrap:anywhere}
-@media(max-width:780px){.sidebar{position:sticky;top:0;inset:auto;width:100%;padding:12px 14px;border-right:0;border-bottom:1px solid #111;display:flex;flex-direction:row;align-items:center;gap:8px;flex-wrap:wrap}.brand{margin:0 auto 0 0;font-size:17px}.mark{width:28px;height:28px;font-size:20px}.nav{display:flex;gap:1px;order:3;width:100%;overflow:auto}.nav button,.sidebottom button{font-size:13px;padding:8px;white-space:nowrap;gap:5px}.sidebottom{margin:0}.sidebottom .icon{display:none}main{margin:0;padding:24px 16px 50px}h1{font-size:29px}.layout{grid-template-columns:1fr;gap:18px}#deck-list{display:flex;overflow:auto}#deck-list .deckbtn{min-width:140px}.cardflip{min-height:250px}.metric{padding:12px}.metric strong{font-size:24px}.word{padding:12px 10px;gap:5px}.wordtext strong{font-size:17px}.word-actions{gap:0}.iconbtn{padding:6px}}
-@media(prefers-reduced-motion:reduce){*{transition:none!important}}
-
-/* Vocab Class — modern visual layer, no changes to application logic */
-:root{
- --ink:#1d2541;--muted:#68738a;--line:#dbe2ed;--soft:#edf1ff;
- --accent:#5547d9;--accent-dark:#4334c2;--accent-soft:#eeebff;
- --teal:#087e70;--red:#b83f57;--shadow:0 12px 34px #303d6b0b;
-}
-html{color-scheme:light}
-body{background:radial-gradient(ellipse at 88% 0%,#eaeaff 0%,transparent 37%),#f6f8fc;font-size:15px;line-height:1.6;min-height:100vh}
-button,input,textarea,select{border:1px solid var(--line);border-radius:12px;background:white;padding:11px 15px}
-button{transition:transform .18s cubic-bezier(.2,.75,.3,1.4),background .18s,border-color .18s,box-shadow .18s,color .18s}
-button:hover:not(:disabled){background:#f1f2ff;border-color:#bfb8f8;color:#4234b9;box-shadow:0 5px 12px #4436a710}
-button:active:not(:disabled){transform:scale(.96)}
-button.primary{background:linear-gradient(112deg,#6256e9,#4b3ac8);color:#fff;border-color:transparent;box-shadow:0 5px 12px #5547d930}
-button.primary:hover:not(:disabled){background:linear-gradient(112deg,#5143dc,#4030b4);color:#fff;transform:translateY(-2px);box-shadow:0 8px 18px #5547d943}
-button:disabled{opacity:.45;box-shadow:none}
-button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:2px solid #7565ee;outline-offset:3px}
-input,textarea,select{transition:border-color .18s,box-shadow .18s}
-input:focus,textarea:focus,select:focus{border-color:#8b7deb;box-shadow:0 0 0 4px #6757e813;outline:none}
-input::placeholder,textarea::placeholder{color:#8690a4}
-h1{font-size:clamp(30px,3vw,40px);letter-spacing:-1.5px;font-weight:700}h2{letter-spacing:-.55px}small,.muted{color:var(--muted)}.label{font-size:13px;color:#3e4962}
-.sidebar{width:244px;border-right:1px solid #e3e8f1;padding:30px 18px;background:#ffffffed;backdrop-filter:blur(14px)}
-.brand{gap:11px;font-size:21px;letter-spacing:-.9px;margin-bottom:35px}
-.mark{background:linear-gradient(145deg,#8475fa,#4d3bd1);color:white;border:0;border-radius:13px;width:42px;height:42px;font-family:inherit;font-weight:700;font-size:21px;box-shadow:0 7px 15px #6351db38}
-.nav{gap:7px}.nav button,.sidebottom button{border-radius:12px;padding:12px 13px;color:#5c6780}
-.nav button.active{background:#eeebff;color:#4c3ac7;font-weight:700}
-.nav button.active .icon{stroke-width:2.2}
-.nav button:hover:not(:disabled),.sidebottom button:hover:not(:disabled){transform:translateX(3px)}
-.sidebottom{padding-top:15px;border-top:1px solid #e9edf4}
-main{margin-left:244px;padding:48px clamp(24px,5vw,72px) 64px}
-.head{margin-bottom:28px}.head small{display:block;margin-top:5px}
-.panel{background:white;border:1px solid #e0e5f0;border-radius:22px;padding:26px;box-shadow:var(--shadow)}
-.narrow{max-width:600px}.narrow .panel{padding:30px;gap:22px;border-top:4px solid #7160ed}
-.narrow .primary{min-height:48px}
-.layout{gap:25px;grid-template-columns:minmax(180px,235px) minmax(0,1fr)}
-.deckbtn{background:#fff;border:1px solid #e1e5ef;border-radius:15px;padding:15px 16px;box-shadow:0 3px 8px #25325105}
-.deckbtn:hover:not(:disabled){transform:translateY(-2px)}
-.deckbtn.active{background:#efedff;color:#4c3bc6;border-color:#d2cbff;box-shadow:inset 3px 0 #6754e6}
-.deckbtn small{color:inherit;opacity:.72}
-.wordlist{border:1px solid #e0e5ef;border-radius:17px;overflow:hidden;background:white;box-shadow:var(--shadow)}
-.word{border-bottom:1px solid #e9edf4;padding:15px 18px;transition:background .15s}
-.word:hover{background:#fafaff}.wordtext strong{color:#242b4b;font-weight:700}
-.iconbtn{border-radius:9px;color:#667189}.iconbtn:hover:not(:disabled){transform:scale(1.1);color:#5547d9}
-.iconbtn[data-delete]:hover:not(:disabled){color:#b83f57;background:#fff0f2;border-color:transparent}
-.study{max-width:860px}
-.progress{height:8px;background:#e4e8f4;border-radius:20px;overflow:hidden;margin:14px 0 26px}
-.progress>div{background:linear-gradient(90deg,#8c75fa,#5d4ae0,#21a7a0);border-radius:20px;transition:width .35s cubic-bezier(.2,.7,.2,1)}
-.cardflip{position:relative;isolation:isolate;overflow:hidden;min-height:335px;perspective:800px}
-.cardflip:active:not(:disabled){transform:scale(.985)}
-.cardflip .term{letter-spacing:-1.1px;animation:card-reveal .32s cubic-bezier(.18,.8,.25,1) both;transform-origin:center}
-.cardflip .ipa{color:#77749a;animation:soft-in .3s ease both}
-.cardflip .hint{color:#746d9e;background:#ffffffa0;border:1px solid #e3dfff;padding:5px 12px;border-radius:99px;margin-top:18px}
-.study-actions{margin-top:25px}.study-actions .row button{min-width:42px}
-.study>.panel:not(.resultbox){border-left:4px solid #7462ec;background:linear-gradient(120deg,#fff,#f7f5ff)}
-.options{gap:13px}
-.option{background:#fff;border:1px solid #dfe4ef;border-radius:15px;padding:15px 17px;box-shadow:0 3px 9px #25325105}
-.option .letter{border:0;border-radius:9px;background:#eff1fa;color:#6259b5;font-size:14px;font-weight:700;width:34px;height:34px}
-.option:hover:not(:disabled){transform:translateX(4px);background:#f9f8ff}
-.option.selected{background:#eeebff;border:1px solid #7868eb;color:#4234bb;box-shadow:0 0 0 2px #7868eb15}
-.option.selected .letter{background:#6250dc;color:#fff}
-.resultbox{padding:42px 22px;background:linear-gradient(150deg,#fff,#f2f0ff)}
-.resultbox:has(.pill.pass){background:linear-gradient(150deg,#fff,#e9faf4);border-color:#ccece2}
-.score{color:#b83f57;font-variant-numeric:tabular-nums;animation:score-in .45s cubic-bezier(.2,.8,.3,1.25) both}
-.resultbox:has(.pill.pass) .score{color:#087e70}
-.pill{border:0;border-radius:99px;background:#ffedf0;color:#b83f57;padding:5px 10px;white-space:nowrap}
-.pill.pass{background:#dcf6ec;color:#087e70}.pill.pending{background:#eef1f7;color:#68738a}
-.metrics{border:0;gap:13px;margin:22px 0}
-.metric,.metric:last-child{border:1px solid #e2e7ef;border-radius:17px;background:#fff;padding:20px;box-shadow:0 5px 16px #25325106}
-.metric strong{font-size:36px;line-height:1.2;margin-bottom:7px;letter-spacing:-1px;color:#667189;font-variant-numeric:tabular-nums}
-.metric:first-child{background:#eafaf3;border-color:#cceee0}.metric:first-child strong{color:#087e70}
-.metric:nth-child(2){background:#fff1f3;border-color:#f8dbe1}.metric:nth-child(2) strong{color:#b83f57}
-.tablewrap{border:1px solid #e0e5ef;border-radius:17px;background:#fff;box-shadow:var(--shadow)}
-th{background:#f1f3fa;color:#536078;font-size:12px}th,td{border-bottom:1px solid #e9edf4;padding:14px 13px}
-tbody tr:hover{background:#fafaff}td:nth-child(3),td:nth-child(4){font-variant-numeric:tabular-nums}
-.error{border-color:#f1cbd3;background:#fff4f6;color:#a8354e;border-radius:13px}
-dialog{border:1px solid #e3e7f1;border-radius:23px;padding:28px;box-shadow:0 24px 75px #20264240}
-dialog[open]{animation:modal-in .23s cubic-bezier(.2,.8,.2,1)}
-dialog::backdrop{background:#222b4659;backdrop-filter:blur(4px)}
-.reviewrow{border-color:#e2e6ef}
-details{background:#fff;border:1px solid #e0e5ef;border-radius:15px;padding:16px 20px}
-@keyframes card-reveal{from{opacity:0;transform:rotateY(-66deg) scale(.92)}to{opacity:1;transform:rotateY(0) scale(1)}}
-@keyframes soft-in{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
-@keyframes modal-in{from{opacity:0;transform:translateY(10px) scale(.96)}to{opacity:1;transform:translateY(0) scale(1)}}
-@keyframes score-in{from{opacity:0;transform:scale(.7)}to{opacity:1;transform:scale(1)}}
-@media(max-width:780px){
- .sidebar{width:100%;padding:11px 14px;gap:7px;border-bottom:1px solid #e1e6ef;border-right:0}
- .brand{margin:0 auto 0 0;font-size:18px;gap:8px}.mark{width:32px;height:32px;font-size:17px;border-radius:10px}
- .nav{gap:5px}.nav button,.sidebottom button{padding:8px 11px;font-size:13px}.sidebottom{border:0;padding:0}
- main{margin:0;padding:25px 16px 44px}.head{margin-bottom:20px}
- .layout{grid-template-columns:1fr;gap:16px}.panel,.narrow .panel{padding:20px;border-radius:18px}
- .cardflip{min-height:270px;border-radius:21px}.cardflip .term{letter-spacing:-.5px}
- .metrics{gap:7px}.metric,.metric:last-child{padding:12px 10px;border-radius:12px}.metric strong{font-size:26px}.metric small{font-size:11px}
- .word{padding:12px 10px}.option{padding:12px 13px}.study-actions{gap:8px}.study-actions button{padding:10px 12px}
-}
-@media(hover:none){button:hover:not(:disabled),button.primary:hover:not(:disabled),.cardflip:hover:not(:disabled),.option:hover:not(:disabled),.deckbtn:hover:not(:disabled),.nav button:hover:not(:disabled),.sidebottom button:hover:not(:disabled),.iconbtn:hover:not(:disabled){transform:none}}
-@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
-
-
-/* Typography and brand refresh */
-body{font-family:"Quicksand",-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;line-height:1.65}
-.brand{font-weight:700;font-size:20px;letter-spacing:-.85px}
-.mark{display:grid;place-items:center;flex:none;background:linear-gradient(145deg,#7565ed,#5141d3);border-radius:12px;box-shadow:0 4px 12px #6351db29}
-.mark svg{width:28px;height:28px;display:block}
-h1{font-weight:700;letter-spacing:-1.35px}
-h2,.wordtext strong,.cardflip .term{font-weight:700}
-.cardflip .term{letter-spacing:-1.3px}
-.cardflip .ipa{font-family:"Segoe UI",Arial,sans-serif}
-@media(max-width:780px){.brand{font-size:17px;letter-spacing:-.6px}.mark{border-radius:9px}.mark svg{width:23px;height:23px}.cardflip .term{letter-spacing:-.65px}}
-
-
-/* Optional lexical links on reverse flashcard */
-.lexical-links{width:min(100%,620px);display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:10px;margin-top:8px;text-align:left;font-size:15px;line-height:1.5;font-weight:500}
-.lexical-item{display:flex;flex-direction:column;gap:5px;background:#e6f8ef;border:1px solid #cae8d9;border-radius:12px;padding:12px 15px;color:#16634e;overflow-wrap:anywhere}
-.lexical-item.opposite{background:#fff0f2;border-color:#f4d5dc;color:#a43b55}
-.lexical-item b{font-size:12px;font-weight:700}.wordtext .word-lex{display:block;margin-top:3px}.word-lex.syn{color:#14765d}.word-lex.ant{color:#b43f59}
-
-.cardflip{touch-action:pan-y pinch-zoom;-webkit-tap-highlight-color:transparent}
-
-/* Directional flashcard motion: whole-card turnover and slide, not just text. */
-.cardflip .term,.cardflip .ipa{animation:none}
-.cardflip.motion-next{animation:card-enter-next 250ms cubic-bezier(.18,.75,.25,1) both}
-.cardflip.motion-prev{animation:card-enter-prev 250ms cubic-bezier(.18,.75,.25,1) both}
-.cardflip.motion-flip-front{animation:card-turn-front 250ms cubic-bezier(.14,.72,.28,1) both}
-.cardflip.motion-flip-back{animation:card-turn-back 250ms cubic-bezier(.14,.72,.28,1) both}
-@keyframes card-enter-next{from{transform:translateX(105px) rotate(4deg) scale(.94);opacity:0}70%{transform:translateX(-5px) rotate(-.4deg) scale(1);opacity:1}to{transform:translateX(0) rotate(0) scale(1);opacity:1}}
-@keyframes card-enter-prev{from{transform:translateX(-105px) rotate(-4deg) scale(.94);opacity:0}70%{transform:translateX(5px) rotate(.4deg) scale(1);opacity:1}to{transform:translateX(0) rotate(0) scale(1);opacity:1}}
-@keyframes card-turn-front{from{transform:perspective(1000px) rotateY(-88deg) scale(.98);opacity:.78}to{transform:perspective(1000px) rotateY(0) scale(1);opacity:1}}
-@keyframes card-turn-back{from{transform:perspective(1000px) rotateY(88deg) scale(.98);opacity:.78}to{transform:perspective(1000px) rotateY(0) scale(1);opacity:1}}
-/* Clip slide motion at the main area, not at the card's own edges. */
-.study{overflow:visible}
-main{overflow-x:clip}
-.cardflip{appearance:none;-webkit-appearance:none}
-.cardflip:focus{outline:none}
-.cardflip:focus-visible{outline:2px solid #7565ee;outline-offset:-5px}
-.cardflip.card-back:focus-visible{outline-color:#348e78}
-.cardflip:hover:not(:disabled){transform:translateY(-2px)}
-@media(hover:none){.cardflip:hover:not(:disabled){transform:none}}
-@media(prefers-reduced-motion:reduce){.cardflip{animation:none!important;transition:none!important}}
-</style>
-<style>
-a.bandwing-brand{color:inherit;text-decoration:none;cursor:pointer;border-radius:10px;transition:opacity .18s ease}
-a.bandwing-brand:hover{opacity:.8}
-a.bandwing-brand:focus-visible{outline:2px solid #7565ee;outline-offset:4px}
-@media(prefers-reduced-motion:reduce){a.bandwing-brand{transition:none}}
-</style>
-<style>
-/* Bandwing handwritten typography — local Sweet Orange where available; Itim otherwise. */
-@font-face{font-family:"Bandwing Sweet Orange";src:local("MV Sweet Orange"),local("HV Sweet Orange"),local("HV Sweet Orange Regular"),local("Sweet Orange");font-style:normal;font-weight:400;font-display:swap}
-:root{--bandwing-hand:"Bandwing Sweet Orange","Itim","Quicksand",Arial,sans-serif}
-body{font-family:var(--bandwing-hand);font-weight:400;line-height:1.65}
-button,input,textarea,select{font-family:inherit;font-weight:400}
-h1,h2,h3,h4,h5,h6,b,strong,.wordtext strong,.cardflip .term,.score,.w-prompt-title,.w-grade-box strong,.w-scoreboard strong{font-weight:700}
-h1,h2,h3{letter-spacing:-.25px}
-.label,.w-form label,.w-grade-grid label,.lexical-links,.option,.w-nav-link,.w-tag,.pill{font-weight:400}
-button.primary,.nav button.active,.w-nav-link.active{font-weight:700}
-.cardflip .ipa{font-family:var(--bandwing-hand);font-weight:400}
-</style>
-
-
-<link rel="stylesheet" href="retro.css?v=0ecaca2aaefd">
-<template data-bw-assets="bw-cards"><link rel="stylesheet" href="flashcard-photos.css?v=local-photo-2"></template>
-<link rel="stylesheet" href="teacher.css?v=4">
-<link rel="stylesheet" href="vocab-video.css?v=vocab-penguins-1">
-<style>
-.study .quiz-head>div{flex:1 1 250px}
-.study .quiz-head>strong{margin:0}
-@media(max-width:780px){
- .study .quiz-head{padding-right:0}
- .study .quiz-head>div{flex-basis:100%;padding-right:100px}
- #back-to-cards{min-height:44px}
-}
-</style>
+<meta charset="utf-8">
+<script>
+(() => {
+  // Before the homepage launched, class links and sign-in callbacks used the root.
+  const query = new URLSearchParams(location.search);
+  const legacy = ['studentClass','class','mode','view','login','create','set','setSlug','video','videoSlug','study','code','error','token_hash'];
+  if ((location.pathname === '/' || location.pathname === '/index.html') &&
+      (legacy.some(key => query.has(key)) || /^#(?:access_token|error|refresh_token|type|code)=/.test(location.hash))) {
+    location.replace('/hoc' + location.search + location.hash);
+  }
+})();
+</script>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#031724">
+<title>Bandwing IELTS • Học IELTS cùng Bandwing</title>
+<link rel="icon" href="/bandwing-icon.webp">
+<link rel="stylesheet" href="/home/home.css?v=40e5210fabda">
 </head>
-<body data-page="study">
-<button type="button" id="menu-toggle" aria-label="Mở menu" title="Mở menu" aria-haspopup="dialog" aria-controls="site-menu" aria-expanded="false"></button>
-<dialog class="sidebar" id="site-menu" aria-label="Menu Bandwing">
-<button type="button" class="menu-close" aria-label="Đóng menu" title="Đóng menu"></button>
-<a href="./" class="brand bandwing-brand" aria-label="Về trang chủ Bandwing IELTS" title="Về trang chủ"><img class="bandwing-logo" loading="lazy" decoding="async" src="bandwing-logo.webp" width="832" height="344" alt="Bandwing IELTS"><span class="bandwing-slogan">Give your band wings.</span></a>
-<div class="sidebottom"><button id="teacher-btn"><svg class="icon" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg><span id="teacher-label">Đăng nhập giáo viên</span></button></div>
-<nav class="nav" aria-label="Điều hướng">
-<button id="nav-study" data-nav="study"><svg class="icon" viewBox="0 0 24 24"><path d="m3 7 9-4 9 4-9 4-9-4zm0 5 9 4 9-4M3 17l9 4 9-4"/></svg> Học từ</button>
-<button id="nav-writing" type="button" onclick="location.href='writing.html'"><svg class="icon" viewBox="0 0 24 24"><path d="M12 20h9M16 3l5 5M4 16l-1 5 5-1L21 7l-5-5Z"/></svg> Writing</button><button type="button" onclick="location.href='practice.html?skill=reading'" id="practice-reading"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14"/></svg> Reading</button><button type="button" onclick="location.href='practice.html?skill=listening'" id="practice-listening"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14v-3a9 9 0 0 1 18 0v3M3 14h4v6H5a2 2 0 0 1-2-2zm18 0h-4v6h2a2 2 0 0 0 2-2z"/></svg> Listening</button><button type="button" id="nav-foundation" hidden style="display:none" onclick="location.href='foundation.html'">Foundation</button>
-<button id="nav-manage" data-nav="manage" hidden><svg class="icon" viewBox="0 0 24 24"><path d="M4 4h16v16H4zM4 10h16M10 4v16"/></svg> Bộ từ</button>
-<button id="nav-classes" type="button" hidden onclick="location.href='classes.html'"><svg class="icon" viewBox="0 0 24 24"><path d="M3 20v-2a5 5 0 0 1 5-5h2a5 5 0 0 1 5 5v2M11 7a3 3 0 1 1-6 0 3 3 0 0 1 6 0m7 6a4 4 0 0 1 3 4v3m-6-16a3 3 0 0 1 0 6"/></svg> Lớp học</button>
-<button id="nav-results" data-nav="results" hidden><svg class="icon" viewBox="0 0 24 24"><path d="M4 20V4m0 16h16M9 16v-5m5 5V7m5 9v-7"/></svg> Kết quả</button>
-</nav>
-
-</dialog>
-<main><div class="retro-art" aria-hidden="true"></div>
-<div id="notice" class="error" role="alert" aria-live="polite"></div>
-<section id="app" aria-live="off"></section>
+<body id="home">
+<svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+<symbol id="star" viewBox="0 0 24 24"><path d="M12 0C13.5 9 15 10.5 24 12C15 13.5 13.5 15 12 24C10.5 15 9 13.5 0 12C9 10.5 10.5 9 12 0Z" stroke="none" fill="currentColor"/></symbol>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="M3.5 12H20M13 5l7 7-7 7"/></symbol>
+<symbol id="chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+<symbol id="academy" viewBox="0 0 24 24"><path d="m2 9 10-5 10 5-10 5L2 9Zm4 3v5q6 5 12 0v-5M22 9v7"/></symbol>
+<symbol id="book" viewBox="0 0 24 24"><path d="M12 6C9.5 4.4 5.6 3.8 2 4.7V19c3.5-.8 7.5-.5 10 1.2 2.5-1.7 6.5-2 10-1.2V4.7c-3.6-.9-7.5-.3-10 1.3ZM12 6v14"/></symbol>
+<symbol id="person" viewBox="0 0 24 24"><circle cx="12" cy="7.5" r="4"/><path d="M4.5 21v-1.4a7.7 5.4 0 0 1 15 0V21"/></symbol>
+<symbol id="snow" viewBox="0 0 24 24"><path d="M12 1v22M9 3l3 3 3-3M9 21l3-3 3 3M2.47 6.5l19.06 11M2.7 10l4-1.1-1.1-4M18.4 19.1l-1.1-4 4-1.1M2.47 17.5l19.06-11M5.6 19.1l1.1-4-4-1.1M21.3 10l-4-1.1 1.1-4"/></symbol>
+<symbol id="sound" viewBox="0 0 24 24"><path d="M11 4 5.9 8.5H2.5v7h3.4L11 20ZM15 8q4 4 0 8M18 4.5q7 7.5 0 15"/></symbol>
+<symbol id="listen" viewBox="0 0 24 24"><path d="M3 15v-3a9 9 0 0 1 18 0v3M3 13h4v8H5a2 2 0 0 1-2-2v-6Zm18 0h-4v8h2a2 2 0 0 0 2-2v-6Z"/></symbol>
+<symbol id="mic" viewBox="0 0 24 24"><rect x="8.5" y="2" width="7" height="13" rx="3.5"/><path d="M5 10v1.5a7 7 0 0 0 14 0V10M12 19v3M9 22h6"/></symbol>
+<symbol id="pen" viewBox="0 0 24 24"><path d="m3 20 2-6L16 3a3.2 3.2 0 0 1 4.5 4.5L9.5 18.6 3 20Zm11-15 4.5 4.5M5 14l4.5 4.6M13 21h8"/></symbol>
+<symbol id="close" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></symbol>
+<symbol id="steps" viewBox="0 0 24 24"><path d="M2 20h7v-6h6V8h7M3 11l5-6m-5 0h5v5"/></symbol>
+</svg>
+<a class="skip" href="#skills">Đến phần chọn kỹ năng</a>
+<header id="bar">
+ <div class="shell row">
+  <a href="#home" class="brand" aria-label="Bandwing IELTS, về đầu trang"><img src="/bandwing-icon.webp" width="48" height="48" alt="">Bandwing <span>IELTS</span></a>
+  <nav aria-label="Điều hướng chính" id="nav">
+   <a href="#home" aria-current="page">Trang chủ</a>
+   <div class="select"><button id="selector" aria-expanded="false" aria-controls="submenu">Kỹ năng <svg class="ico" aria-hidden="true"><use href="#chev"/></svg></button>
+    <div id="submenu" hidden><a href="/practice?skill=listening"><svg class="ico" aria-hidden="true"><use href="#listen"/></svg> Listening</a><a href="/practice?skill=reading"><svg class="ico" aria-hidden="true"><use href="#book"/></svg> Reading</a><a href="/speaking/free-time"><svg class="ico" aria-hidden="true"><use href="#mic"/></svg> Speaking</a><a href="/writing"><svg class="ico" aria-hidden="true"><use href="#pen"/></svg> Writing</a></div>
+   </div>
+   <a href="#vocab">Từ vựng</a>
+   <button data-dialog="help">Hướng dẫn</button>
+  </nav>
+  <div class="tools">
+   <button id="weather" class="round" aria-label="Tắt hiệu ứng tuyết" aria-pressed="true" title="Tắt hiệu ứng tuyết"><svg class="ico" aria-hidden="true"><use href="#snow"/></svg></button>
+   <button class="login" data-dialog="login"><svg class="ico" aria-hidden="true"><use href="#person"/></svg>Vào lớp</button>
+   <button id="menu" aria-label="Mở menu" aria-controls="nav" aria-expanded="false"><svg class="ico" viewBox="0 0 24 24"><path d="M2 6h20M2 12h20M2 18h20"/></svg></button>
+  </div>
+ </div>
+</header>
+<main>
+ <section id="night" aria-label="Chào mừng đến Bandwing">
+   <div class="panorama" id="view">
+    <div class="land" id="land">
+     <img class="scenery" alt="Chim cánh cụt khăn đỏ và cáo tuyết cùng đọc sách dưới cực quang." width="1882" height="836" src="/home/assets/hero-ba0c217a7733.webp" fetchpriority="high">
+     <img id="texture" hidden src="/home/assets/scarf-dc594bc27ed5.webp" alt="">
+     <canvas id="cloth" aria-hidden="true" width="441" height="410"></canvas>
+     <div class="lantern"></div><div class="aura"></div>
+     <canvas id="dust" width="760" height="582" aria-hidden="true"></canvas>
+     <div id="flight"><canvas id="airplane" width="134" height="74" aria-hidden="true"></canvas></div>
+     <button id="magic" class="hot" title="Đánh thức những vì sao" aria-label="Làm các vì sao bay lên từ sách"></button>
+     <button id="light" class="hot" title="Thắp sáng đèn" aria-label="Thắp sáng đèn"></button>
+    </div>
+   </div>
+   <div class="shell intro">
+    <div class="lead">
+     <div class="flourish" aria-hidden="true"><i></i><svg class="ico" aria-hidden="true"><use href="#star"/></svg><i></i></div>
+     <h1>Học IELTS<br><em>cùng Bandwing</em></h1>
+     <p>Luyện bốn kỹ năng, học từ vựng theo chủ đề và nhận góp ý cho từng bài viết.</p>
+     <div class="call">
+      <a class="sun" href="#skills">Bắt đầu học <svg class="ico" aria-hidden="true"><use href="#arrow"/></svg></a>
+      <a class="quiet" href="#vocab"><svg class="ico" aria-hidden="true"><use href="#book"/></svg> Học từ vựng</a>
+     </div>
+    </div>
+   </div>
+ </section>
+ <section id="skills" class="shell">
+  <h2><span class="trim" aria-hidden="true"><svg class="ico" aria-hidden="true"><use href="#star"/></svg></span>Luyện 4 kỹ năng<span class="trim back" aria-hidden="true"><svg class="ico" aria-hidden="true"><use href="#star"/></svg></span></h2>
+  <div id="selection"><a href="/practice?skill=listening" class="skill listen" aria-label="Listening – Nghe và chép chính tả">
+<div class="picture"><div class="paint"></div><div class="lights"></div></div>
+<div class="caption"><div class="skillName"><h3>Listening</h3><svg class="ico" aria-hidden="true"><use href="#arrow"/></svg></div><p>Nghe và chép chính tả</p></div></a><a href="/practice?skill=reading" class="skill book" aria-label="Reading – Đọc và tìm dẫn chứng">
+<div class="picture"><div class="paint"></div><div class="lights"></div></div>
+<div class="caption"><div class="skillName"><h3>Reading</h3><svg class="ico" aria-hidden="true"><use href="#arrow"/></svg></div><p>Đọc và tìm dẫn chứng</p></div></a><a href="/speaking/free-time" class="skill mic" aria-label="Speaking – Phản xạ · Free Time">
+<div class="picture"><div class="paint"></div><div class="lights"></div></div>
+<div class="caption"><div class="skillName"><h3>Speaking</h3><svg class="ico" aria-hidden="true"><use href="#arrow"/></svg></div><p>Phản xạ · Free Time</p></div></a><a href="/writing" class="skill pen" aria-label="Writing – Viết và nhận góp ý">
+<div class="picture"><div class="paint"></div><div class="lights"></div></div>
+<div class="caption"><div class="skillName"><h3>Writing</h3><svg class="ico" aria-hidden="true"><use href="#arrow"/></svg></div><p>Viết và nhận góp ý</p></div></a></div>
+ </section>
+ <section id="vocab" class="shell">
+   <div class="fabric">
+    <img src="/home/assets/silk-308819967710.webp" alt="Chim cánh cụt cầm kén tằm bên khung dệt lụa vàng." width="1672" height="941">
+    <div class="ray"></div>
+    <div class="deck">
+     <h2><svg class="ico" aria-hidden="true"><use href="#book"/></svg> Từ vựng <span>·</span> Nghề dệt lụa</h2>
+     <div id="word" aria-live="polite" aria-atomic="true"></div>
+     <div class="controls">
+      <button type="button" class="round prev" aria-label="Từ trước"><svg class="ico" aria-hidden="true"><use href="#arrow"/></svg></button>
+      <span id="number" aria-label="Vị trí thẻ"></span>
+      <button type="button" class="round next" aria-label="Từ tiếp"><svg class="ico" aria-hidden="true"><use href="#arrow"/></svg></button>
+      <button id="reveal">Xem nghĩa</button>
+     </div>
+    </div>
+   </div>
+ </section>
 </main>
-<dialog id="modal" aria-labelledby="modal-title"><form id="modal-form" class="stack"><div class="row between"><h2 id="modal-title"></h2><button type="button" id="modal-close" aria-label="Đóng" class="iconbtn">✕</button></div><div id="modal-body" class="stack"></div><div id="modal-error" class="error" role="alert"></div><div class="row" style="justify-content:flex-end"><button type="button" id="modal-cancel">Hủy</button><button class="primary" type="submit" id="modal-submit">Lưu</button></div></form></dialog>
-</body></html>
-
-
-
+<footer class="shell">
+ <a href="#home" class="brand"><img src="/bandwing-icon.webp" width="40" height="40" alt="">Bandwing <span>IELTS</span></a>
+ <div><a href="/hoc">Học từ theo lớp</a><button data-dialog="base">Foundation</button><a href="/hoc?login=teacher">Dành cho giáo viên</a></div>
+ <a class="round top" href="#home" title="Về đầu trang" aria-label="Về đầu trang"><svg class="ico" aria-hidden="true"><use href="#arrow"/></svg></a>
+</footer>
+<canvas id="flakes" aria-hidden="true"></canvas>
+<dialog id="sheet" aria-labelledby="dialogtitle">
+ <button class="round close" aria-label="Đóng"><svg class="ico" aria-hidden="true"><use href="#close"/></svg></button>
+ <h2 id="dialogtitle"></h2>
+ <div id="inside"></div>
+</dialog>
+<template id="login">
+ <h2>Vào lớp</h2>
+ <a class="entry" href="/hoc"><svg class="ico" aria-hidden="true"><use href="#person"/></svg><span><b>Học sinh</b>Chọn lớp và nhập họ tên đã đăng ký.</span><svg class="ico" aria-hidden="true"><use href="#arrow"/></svg></a>
+ <a class="entry" href="/hoc?login=teacher"><svg class="ico" aria-hidden="true"><use href="#academy"/></svg><span><b>Giáo viên</b>Đăng nhập để giao bài và xem kết quả.</span><svg class="ico" aria-hidden="true"><use href="#arrow"/></svg></a>
+</template>
+<template id="help">
+ <h2>Học cùng Bandwing</h2>
+ <ol>
+  <li><b>Chọn kỹ năng</b><p>Chọn Listening, Reading, Speaking hoặc Writing. Với bài tập trên lớp, chọn đúng lớp và nhập họ tên đã đăng ký.</p></li>
+  <li><b>Làm bài</b><p>Chọn bài được giao. Nếu bài nghe có phần từ vựng bắt buộc, hãy học thẻ từ và đạt ít nhất 8/10 để mở đề.</p></li>
+  <li><b>Xem lại câu sai</b><p>Đối chiếu đáp án với dẫn chứng. Với bài nghe, ghi dẫn chứng câu sai vào Read&amp;Fix rồi luyện chép chính tả.</p></li>
+ </ol>
+ <a class="sun" href="#skills">Chọn kỹ năng <svg class="ico" aria-hidden="true"><use href="#arrow"/></svg></a>
+</template>
+<template id="base">
+ <h2>Foundation</h2>
+ <p>Phần ôn ngữ pháp và cấu trúc câu này dành cho lớp IELTS 13. Vào lớp trước để mở bài học.</p>
+ <a class="sun" href="/foundation">Mở Foundation <svg class="ico" aria-hidden="true"><use href="#arrow"/></svg></a>
+</template>
+<script src="/home/home.js?v=100bad81d916" defer></script>
+<!-- Font licenses in /home/font-licenses.txt -->
+</body>
+</html>

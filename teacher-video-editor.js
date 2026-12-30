@@ -361,7 +361,7 @@ window.BWVideoEditor=(()=>{
     function publicVideoUrl(row){
       const short=window.BWShort?.lessonURL('video','',row,{rows:lessons});
       if(short)return short;
-      const url=new URL('/',location.href);url.searchParams.set('video',row.id);return url;
+      const url=new URL('/hoc',location.href);url.searchParams.set('video',row.id);return url;
     }
     function setEditorUrl(row=null){
       const url=row?.id?publicVideoUrl(row):new URL('/classes.html?view=video-editor',location.href);

@@ -8,8 +8,8 @@ window.BWTeacher=(()=>{
     const key=encodeURIComponent(id), overview='classes.html?class='+key;
     return {
       overview,students:overview+'#students',
-      vocab:'./?mode=teacher&class='+key,
-      results:'./?mode=teacher&class='+key+'&view=results',
+      vocab:'/hoc?mode=teacher&class='+key,
+      results:'/hoc?mode=teacher&class='+key+'&view=results',
       videoTracking:overview+'&view=video-tracking',videoEditor:'classes.html?view=video-editor',
       writing:'writing.html?mode=teacher&class='+key,
       foundation:'foundation.html?mode=teacher&class='+key,
@@ -51,7 +51,7 @@ window.BWTeacher=(()=>{
     logout.onclick=async()=>{
       if(!confirm('Đăng xuất giáo viên?'))return;
       logout.disabled=true;
-      try{const {error}=await db.auth.signOut();if(error)throw error;location.replace('./');}
+      try{const {error}=await db.auth.signOut();if(error)throw error;location.replace('/hoc');}
       catch(e){logout.disabled=false;alert(e.message||'Không đăng xuất được. Vui lòng thử lại.');}
     };
   }

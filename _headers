@@ -97,3 +97,5 @@
   Cache-Control: public, max-age=31536000, immutable
 /vocab-penguins.webp
   Cache-Control: public, max-age=86400
+/home/assets/*
+  Cache-Control: public, max-age=31536000, immutable

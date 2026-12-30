@@ -299,7 +299,7 @@
   db=window.supabase.createClient(cfg.url,cfg.key,{auth:{storageKey:'vocab-class-auth-v1',persistSession:true,autoRefreshToken:true}});const ses=must(await db.auth.getSession()).session;
   teacher=!!(ses&&must(await db.from('ev_admins').select('user_id').eq('user_id',ses.user.id).maybeSingle()));
   $('practice-'+skill).classList.add('active');$('practice-classes').hidden=!teacher;
-  if(teacher){await teacherHome(true);if(params.get('create')==='1'&&classInfo)createTest()}else if(params.has('class')||params.get('mode')==='teacher'){location.replace('/?login=teacher');}else await studentHome(true);
+  if(teacher){await teacherHome(true);if(params.get('create')==='1'&&classInfo)createTest()}else if(params.has('class')||params.get('mode')==='teacher'){location.replace('/hoc?login=teacher');}else await studentHome(true);
  }catch(e){note(e.message||String(e),true);show('<div class="w-panel">Không thể mở '+label+'. <a href="./">Về trang chủ</a></div>')}})();
 })();
 

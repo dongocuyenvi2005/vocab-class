@@ -379,7 +379,7 @@ function filterReview(only){
 async function login(switching=false){
  if(switching)B.clear();
  profile=null;run=null;
- if(!deepSlot&&!params.has('topic')&&!B.linkClass()){location.replace('./');return;}
+ if(!deepSlot&&!params.has('topic')&&!B.linkClass()){location.replace('/hoc');return;}
  await B.login(db,app,async p=>{
    if(!p.active||!B.foundationAllowed(p)||!B.matchesLinkClass(p)){notice('Foundation chỉ mở cho IELTS 13. Hãy chọn đúng lớp.');return;}
    profile=p;await dashboard();await restoreLesson();
@@ -407,7 +407,7 @@ async function school(){
      T.mount(db,cls,'foundation');await dashboard();await restoreLesson();return;
    }
  }
- if(params.has('class')||params.get('mode')==='teacher'){location.replace('./?login=teacher');return}
+ if(params.has('class')||params.get('mode')==='teacher'){location.replace('/hoc?login=teacher');return}
  if(B.get()?.code){
    try{profile=await B.profile(db)}catch(e){if(!/mã cá nhân/i.test(e.message))throw e}
  }

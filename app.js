@@ -39,7 +39,7 @@ function vocabularyMatch(rows,target){
 function vocabularyUrl(target=null,classId=''){
   const row=target&&(target.row||(target.kind==='set'?deckOf(target.id):null));
   const short=row&&window.BWShort?.lessonURL(target.kind==='set'?'flashcard':'video',classId,row,{rows:target.kind==='set'?state.decks:target.rows});
-  const url=short||new URL('/',location.href);
+  const url=short||new URL('/hoc',location.href);
   if(target&&!short){if(classId)url.searchParams.set('studentClass',classId);
     if(target.slug)url.searchParams.set(target.kind==='set'?'setSlug':'videoSlug',target.slug);
     else url.searchParams.set(target.kind,target.id);
@@ -916,7 +916,7 @@ function exportReport(){
       if(classParams.get('create')==='1')$('new-deck')?.click();
     }else{
       if(teacherClass||classParams.get('mode')==='teacher'||classParams.get('login')==='teacher'){
-        document.documentElement.classList.remove('teacher-loading');history.replaceState(null,'','/');
+        document.documentElement.classList.remove('teacher-loading');history.replaceState(null,'','/hoc');
         $('teacher-btn').click();
       }
       await navigate('study',false,'hub',null,true);

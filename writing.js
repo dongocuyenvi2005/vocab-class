@@ -813,7 +813,7 @@ async function teacherGrade(id,a){
  rpc('bw_voice_ready',{}).then(ok=>{if(original.isConnected&&ok){cloud=true;setVoice(voice);}}).catch(()=>{});
  form('grade-form',async()=>{if(session)return;if(selection&&(voice!==(editing?.voice||'')||replacement.value!==(editing?.replacement||'')||comment.value!==(editing?.comment||''))&&!apply())return;flushWrite();saveGrade();if(['ta','cc','lr','gra'].some(k=>draft[k]===''))throw Error('Nhập đủ 4 tiêu chí.');if((draft.aiVersion||draft.aiUpgradeApplied)&&!$('ai-approved').checked)throw Error('Hãy kiểm tra và xác nhận bản chấm AI trước khi trả bài.');if(!confirm('Trả bài và điểm cho học sinh? '+(draft.rewrite?'Học sinh sẽ phải viết lại.':'Bài sẽ được đánh dấu hoàn thành.')))return;const b=$('return-button');b.disabled=true;try{await rpc('bw_writing_return_with_upgrade',{p_submission:id,p_ta:Number(draft.ta),p_cc:Number(draft.cc),p_lr:Number(draft.lr),p_gra:Number(draft.gra),p_feedback:draft.feedback,p_band_upgrade:draft.bandUpgrade,p_annotations:pack(draft.annotations),p_rewrite:draft.rewrite});cancelWrite();discardUnused();remove(gradeKey(id));await teacherAssignment(a.id);note('Đã trả bài cho học sinh.');}finally{b.disabled=false;}});
 }
-$('go-vocab').onclick=()=>{location.href='./';};
+$('go-vocab').onclick=()=>{location.href='/hoc';};
 $('go-classes').onclick=()=>{location.href='classes.html';};
 $('go-writing').onclick=()=>{restoreAssignment='';restoreSlug='';run(teacher?teacherDashboard:studentDashboard)};
 $('go-teacher').onclick=()=>run(teacherDashboard);
@@ -826,7 +826,7 @@ $('teacher-login').onclick=teacherLogin;
    teacherClassName=c.name;
    BWTeacher.mount(db,c,'writing');
    if(classParams.get('create')==='1')createAssignment();else await teacherDashboard(true);
- }else if(classParams.get('class')||classParams.get('mode')==='teacher'){location.replace('./?login=teacher');}
+ }else if(classParams.get('class')||classParams.get('mode')==='teacher'){location.replace('/hoc?login=teacher');}
  else await studentDashboard();}
  catch(e){show(header('Writing','Chưa thể mở phân hệ Writing.')+'<div class="w-panel"><p>'+esc(errorText(e))+'</p><p class="w-note">Nếu mới triển khai, giáo viên cần chạy writing-setup.sql trong Supabase. Nếu cần đăng nhập lại, chọn lớp và nhập đúng họ tên.</p>'+button('reset-writing','Về màn hình đăng nhập')+'</div>');bind('reset-writing',()=>{identity=null;remove(identityKey);loginStudent();});}
 })();

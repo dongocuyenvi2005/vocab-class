@@ -27,7 +27,7 @@ test('only teachers can confirm deletion of the selected class',async t=>{
   await page.route('**/*',async route=>{
    const req=route.request(),url=new URL(req.url()),path=url.pathname;
    if(url.origin!==origin)return route.abort();
-   if(path==='/')return route.fulfill({contentType:'text/html',body:'Sign in'});
+   if(path==='/hoc')return route.fulfill({contentType:'text/html',body:'Sign in'});
    if(path==='/config.js')return route.fulfill({contentType:'text/javascript',body:"window.VOCAB_CONFIG={url:location.origin,key:'offline'}"});
    if(path==='/rest/v1/rpc/bw_class_delete'){
     calls.push(req.postDataJSON());
@@ -50,7 +50,7 @@ test('only teachers can confirm deletion of the selected class',async t=>{
   const list=origin+'/classes.html';
   await page.goto(list);
   if(!role.startsWith('teacher')){
-   await page.waitForURL(origin+'/?login=teacher');
+   await page.waitForURL(origin+'/hoc?login=teacher');
    assert.equal(await page.locator('#delete-class').count(),0);
    assert.deepEqual(calls,[]);
    return;
