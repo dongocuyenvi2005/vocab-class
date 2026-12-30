@@ -104,11 +104,24 @@ window.BWVocabVideo=(()=>{
         (c.wordEnd==null||(indices.includes(c.word)&&Number.isFinite(c.wordStart)&&c.wordStart>=c.start&&c.wordEnd>c.wordStart&&c.wordEnd<=c.end)))&&
       measured.length===words.length&&new Set(measured.map(c=>c.word)).size===words.length&&
       measured.every((c,i)=>!i||measured[i-1].wordEnd<c.wordEnd);
-    const cues=verified?proposed:[];
+    // A catalog row holds one timed term. Contiguous rows with the same
+    // bilingual text can share one caption and replay start, but keep their
+    // individual stops. Only join distinct terms in spoken order.
+    const cues=[],stops=[];
+    if(verified)for(const c of proposed){
+      const prev=cues.at(-1),timed=Number.isFinite(c.wordEnd);
+      const term=c.word==null?'':words[c.word].en;
+      const at=term?c.en.toLowerCase().indexOf(term.toLowerCase()):-1;
+      const join=timed&&prev?.end===c.start&&Number.isFinite(prev.wordEnd)&&
+        prev.en===c.en&&prev.vi===c.vi&&prev.marks.length>0&&at>=prev.marks.at(-1).end;
+      const line=join?prev:{...c,marks:[]};
+      if(join)line.end=c.end;else cues.push(line);
+      if(at>=0)line.marks.push({word:c.word,at,end:at+term.length});
+      if(timed)stops.push({...c,start:line.start,stop:c.wordEnd,marks:line.marks});
+    }
     // Keep the full last sentence, even if the last vocabulary stop is earlier.
     // Without verified captions, rely on YouTube's ENDED event.
     const lessonEnd=cues[cues.length-1]?.end??Infinity;
-    const stops=verified?measured.map(c=>({...c,stop:c.wordEnd})):[];
     const byWord=i=>stops.find(c=>c.word===i);
     const manualWords=verified?stops.map(c=>c.word):indices;
     const cache=cacheKey(lesson,roster);
@@ -333,10 +346,12 @@ window.BWVocabVideo=(()=>{
       const p=player;player=null;try{p?.destroy()}catch{}
     }
     function highlight(c){
-      if(c.word==null)return esc(c.en);
-      const text=words[c.word].en,at=c.en.toLowerCase().indexOf(text.toLowerCase());
-      if(at<0)return esc(c.en);
-      return esc(c.en.slice(0,at))+'<button type="button" class="vv-focus" data-term="'+c.word+'">'+esc(c.en.slice(at,at+text.length))+'</button>'+esc(c.en.slice(at+text.length));
+      let html='',offset=0;
+      for(const {word,at,end} of c.marks){
+        html+=esc(c.en.slice(offset,at))+'<button type="button" class="vv-focus" data-term="'+word+'">'+esc(c.en.slice(at,end))+'</button>';
+        offset=end;
+      }
+      return html+esc(c.en.slice(offset));
     }
     function caption(c){
       if(!verified||current===c)return;
