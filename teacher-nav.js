@@ -31,22 +31,30 @@ window.BWTeacher=(()=>{
     home.href='classes.html';home.title='Danh sách lớp';home.setAttribute('aria-label',home.title);
     rail.querySelectorAll('.nav,.sidebottom').forEach(x=>x.remove());
     document.body.classList.add('teacher-mode');
-    const link=(href,title,key)=>'<a href="'+esc(href)+'"'+(key===area?' aria-current="page"':'')+'>'+esc(title)+'</a>';
-    // A voluntary teacher preview. The lesson does not read or modify class records.
-    const speakingPreview='<a href="/speaking/free-time" target="_blank" rel="noopener">Speaking · Thử nghiệm</a>';
+    if(area==='vocab'&&new URLSearchParams(location.search).get('view')==='results')area='results';
+    const link=(href,title,key)=>'<a data-side="'+key+'" href="'+esc(href)+'"'+(key===area?' aria-current="page"':'')+'>'+esc(title)+'</a>';
+    const group=title=>'<div class="side-section">'+title+'</div>';
+    const speakingPreview='<a data-side="speaking" href="/speaking/free-time" target="_blank" rel="noopener" title="Mở bài luyện thử ở thẻ mới">Speaking · Thử nghiệm</a>';
     let nav;
     if(c){
       const url=links(c.id);
-      nav=link('classes.html','← Đổi lớp','pick')+
-        '<a class="t-current" href="'+esc(url.overview)+'"'+(area==='overview'?' aria-current="page"':'')+'>'+esc(c.name)+(c.active?'':' · Đã ẩn')+'</a>'+
-        link(url.vocab,'Học từ','vocab')+(videoTrackingAllowed(c)?link(url.videoTracking,'Theo dõi video','video-tracking'):'')+link(url.videoEditor,'Quản lý video','video-editor')+link(url.writing,'Writing','writing')+link(url.reading,'Reading','reading')+link(url.listening,'Listening','listening')+speakingPreview+
-        (BWClass.foundationAllowed(c)?link(url.foundation,'Foundation','foundation'):'')+link(url.students,'Học sinh','students');
-      document.title=c.name+' | '+({vocab:'Học từ',writing:'Writing',reading:'Reading',listening:'Listening',foundation:'Foundation',overview:'Lớp học','video-tracking':'Theo dõi video'}[area]||'Giáo viên')+' · Bandwing IELTS';
+      nav=link(url.overview,c.name+(c.active?'':' · Đã ẩn'),'overview')+
+        link(url.results,'Kết quả học từ','results')+group('Luyện kỹ năng')+
+        link(url.listening,'Listening','listening')+link(url.reading,'Reading','reading')+
+        speakingPreview+link(url.writing,'Writing','writing')+
+        group('Bổ trợ')+link(url.vocab,'Từ vựng','vocab')+
+        (BWClass.foundationAllowed(c)?link(url.foundation,'Foundation','foundation'):'')+
+        group('Quản lý')+link('classes.html','Đổi lớp','pick')+link(url.students,'Học sinh','students')+
+        (videoTrackingAllowed(c)?link(url.videoTracking,'Theo dõi video','video-tracking'):'')+
+        link(url.videoEditor,'Quản lý video','video-editor');
+      document.title=c.name+' | '+({vocab:'Học từ',results:'Kết quả học từ',writing:'Writing',reading:'Reading',listening:'Listening',foundation:'Foundation',overview:'Lớp học','video-tracking':'Theo dõi video'}[area]||'Giáo viên')+' · Bandwing IELTS';
     }else{
-      nav=link('classes.html','Lớp học','pick')+link('classes.html?view=video-editor','Quản lý video','video-editor')+speakingPreview;
+      nav=link('classes.html','Lớp học','pick')+link('classes.html?view=video-editor','Quản lý video','video-editor')+
+        group('Luyện kỹ năng')+speakingPreview;
       if(area==='video-editor')document.title='Quản lý video · Bandwing IELTS';
     }
-    rail.insertAdjacentHTML('beforeend','<nav class="nav t-nav" aria-label="Quản lý lớp">'+nav+'</nav><div class="sidebottom"><button id="t-logout" type="button">Đăng xuất giáo viên</button></div>');
+    rail.insertAdjacentHTML('beforeend','<nav class="nav t-nav" aria-label="Quản lý lớp">'+nav+'</nav><div class="sidebottom"><button data-side="logout" id="t-logout" type="button">Đăng xuất giáo viên</button></div>');
+    window.BWSidebar?.decorate();
     const logout=document.getElementById('t-logout');
     logout.onclick=async()=>{
       if(!confirm('Đăng xuất giáo viên?'))return;

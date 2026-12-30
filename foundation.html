@@ -13,28 +13,35 @@
 <link rel="stylesheet" href="foundation/style.css?v=65fbd08c42e4">
 <link rel="stylesheet" href="/winter/inner.css?v=e66b8cb285e1">
 <script defer src="/winter/inner.js?v=018344d7f603"></script>
+<link rel="stylesheet" href="/sidebar.css?v=392fdef51fb9">
 </head>
 <body data-page="foundation">
 <button type="button" id="menu-toggle" aria-label="Mở menu" title="Mở menu" aria-haspopup="dialog" aria-controls="site-menu" aria-expanded="false"></button>
 <dialog class="sidebar" id="site-menu" aria-label="Menu Bandwing">
-<button type="button" class="menu-close" aria-label="Đóng menu" title="Đóng menu"></button>
-<a href="./" class="brand bandwing-brand" aria-label="Về trang chủ Bandwing IELTS" title="Về trang chủ"><img class="bandwing-logo" loading="lazy" decoding="async" src="bandwing-logo.webp" width="832" height="344" alt="Bandwing IELTS"><span class="bandwing-slogan">Give your band wings.</span></a>
-<div class="sidebottom"><button type="button" onclick="location.href='/hoc?login=teacher'">Đăng nhập giáo viên</button></div>
+<div class="side-brand"><button type="button" class="menu-close" aria-label="Đóng menu" title="Đóng menu"></button><a class="brand bandwing-brand" href="/" aria-label="Về trang chủ Bandwing IELTS"><img src="/bandwing-icon.webp" width="40" height="40" alt=""><span>Bandwing <b>IELTS</b></span></a></div>
 <nav class="nav" aria-label="Điều hướng">
-<button type="button" onclick="location.href='/hoc'">Học từ</button>
-<button type="button" onclick="location.href='writing.html'">Writing</button>
-<button type="button" onclick="location.href='practice.html?skill=reading'" id="practice-reading"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14"/></svg> Reading</button><button type="button" onclick="location.href='practice.html?skill=listening'">Listening</button>
-<button type="button" id="nav-foundation" class="active" aria-current="page" hidden style="display:none" onclick="location.reload()">Foundation</button>
-</nav></dialog>
-<script defer src="sidebar.js?v=1"></script>
+<a data-side="overview" href="/">Tổng quan</a>
+<button type="button" data-side="results" id="side-results" hidden>Kết quả</button>
+<div class="side-section">Luyện kỹ năng</div>
+<button data-side="listening" type="button" onclick="location.href='practice.html?skill=listening'">Listening</button>
+<button data-side="reading" type="button" onclick="location.href='practice.html?skill=reading'" id="practice-reading">Reading</button>
+<a data-side="speaking" href="/speaking/free-time">Speaking</a>
+<button data-side="writing" type="button" onclick="location.href='writing.html'">Writing</button>
+<div class="side-section">Bổ trợ</div>
+<button data-side="vocab" type="button" onclick="location.href='/hoc'">Từ vựng</button>
+<button data-side="foundation" type="button" id="nav-foundation" class="active" aria-current="page" hidden style="display:none" onclick="location.reload()">Foundation</button>
+</nav>
+<div class="sidebottom"><button data-side="teacher" type="button" onclick="location.href='/hoc?login=teacher'">Đăng nhập giáo viên</button></div>
+</dialog>
+<script defer src="sidebar.js?v=51ec447cd222"></script>
 <main><div class="retro-art" aria-hidden="true"></div>
 <div id="notice" class="error" role="alert" hidden></div>
 <section id="app"><div class="head"><h1>Foundation</h1></div><div class="panel">Đang mở lộ trình…</div></section></main>
 <script defer src="vendor/supabase-2.121.0.js"></script>
 <script defer src="config.js"></script>
 <script defer src="short-links.js?v=short-links-1"></script>
-<script defer src="classroom.js?v=57e2e52f9bd7"></script>
-<script defer src="teacher-nav.js?v=f2a96033196f"></script>
+<script defer src="classroom.js?v=30c5eadd334d"></script>
+<script defer src="teacher-nav.js?v=fb95baf80161"></script>
 <script defer src="foundation/app.js?v=a310ecf9087a"></script>
 </body></html>
 

@@ -61,11 +61,11 @@ window.BWClass=(()=>{
 
  const get=()=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch{return null}};
  const save=v=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}};
- const clear=()=>{foundationVisibility(null);try{localStorage.removeItem(k)}catch{}};
+ const clear=()=>{foundationVisibility(null);window.BWSidebar?.reset();try{localStorage.removeItem(k)}catch{}};
  const code=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
  const must=r=>{if(r.error)throw r.error;return r.data};
  const rpc=(db,n,a={})=>db.rpc(n,a).then(must);
- async function profile(db,id=get()){foundationVisibility(null);if(!id?.code)return null;const p=await rpc(db,'bw_class_profile',{p_code:id.code});foundationVisibility(p);return {...p,code:id.code};}
+ async function profile(db,id=get()){foundationVisibility(null);if(!id?.code)return null;const p=await rpc(db,'bw_class_profile',{p_code:id.code});foundationVisibility(p);window.BWSidebar?.student(db,p,id.code);return {...p,code:id.code};}
  async function login(db,host,onLogin,notify,existing=get(),options={}){
   foundationVisibility(null);
   // Sign in on the landing page for ordinary visits. Shared assignments
@@ -93,7 +93,7 @@ window.BWClass=(()=>{
    notify(e.message||String(e));return;
   }
   const bind=(id,fn)=>{const f=document.getElementById(id);f.onsubmit=async e=>{e.preventDefault();const b=f.querySelector('button');if(b.disabled)return;b.disabled=true;options.busy?.(true);try{await fn(new FormData(f))}catch(x){notify(x.message||String(x))}finally{b.disabled=false;options.busy?.(false)}}};
-  bind('bw-claim-form',async f=>{if(linkClass()&&String(f.get('class'))!==linkClass())throw Error('Link này dành cho lớp khác. Hãy chọn đúng lớp được giao bài.');const enteredName=clean(f.get('name'));const secret=existing?.code&&!existing.roster_id&&clean(existing.name).toLowerCase()===enteredName.toLowerCase()?existing.code:code();const p=await rpc(db,'bw_class_claim',{p_class:String(f.get('class')),p_name:clean(f.get('name')),p_code:secret});const id={...p,code:secret};foundationVisibility(id);if(!save(id))notify('Trình duyệt không lưu được hồ sơ. Lần sau hãy nhập lại tên.');await onLogin(id)});
+  bind('bw-claim-form',async f=>{if(linkClass()&&String(f.get('class'))!==linkClass())throw Error('Link này dành cho lớp khác. Hãy chọn đúng lớp được giao bài.');const enteredName=clean(f.get('name'));const secret=existing?.code&&!existing.roster_id&&clean(existing.name).toLowerCase()===enteredName.toLowerCase()?existing.code:code();const p=await rpc(db,'bw_class_claim',{p_class:String(f.get('class')),p_name:clean(f.get('name')),p_code:secret});const id={...p,code:secret};foundationVisibility(id);if(!save(id))notify('Trình duyệt không lưu được hồ sơ. Lần sau hãy nhập lại tên.');window.BWSidebar?.student(db,id,secret);await onLogin(id)});
 
  }
  return {loadAssets,get,save,clear,code,profile,login,rpc,esc,clean,foundationAllowed,foundationVisibility,linkClass,matchesLinkClass,studentLink,copyLink};
