@@ -1,7 +1,7 @@
-/:class/reading/:lesson /practice.html 200
-/:class/listening/:lesson /practice.html 200
-/:class/writing/:lesson /writing.html 200
-/:class/flashcard/:lesson /index.html 200
-/:class/video/:lesson /index.html 200
-/video/:lesson /index.html 200
-/:class/foundation/:lesson /foundation.html 200
+/:class/reading/:lesson /practice 200
+/:class/listening/:lesson /practice 200
+/:class/writing/:lesson /writing 200
+/:class/flashcard/:lesson / 200
+/:class/video/:lesson / 200
+/video/:lesson / 200
+/:class/foundation/:lesson /foundation 200
