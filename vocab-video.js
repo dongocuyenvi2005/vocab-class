@@ -292,6 +292,8 @@ window.BWVocabVideo=(()=>{
       try{
         const d=player?.getDuration?.();
         if(Number.isFinite(d)&&d>0&&d<=MAX_VIDEO_SECONDS)track.duration=d;
+        // The student catalog carries the verified cues, not the teacher's duration field.
+        else if(Number.isFinite(d)&&d>MAX_VIDEO_SECONDS&&verified&&lessonEnd<=MAX_VIDEO_SECONDS)track.duration=lessonEnd;
       }catch{}
     }
     function recordRange(a,b){
@@ -423,7 +425,8 @@ window.BWVocabVideo=(()=>{
       const rate=player.getPlaybackRate?.()||1;
       const continuous=t>=before&&t-before<=Math.max(.42,(now-lastTick)*rate/1000+.24);
       if(continuous)recordRange(before,t);
-      last=t;lastTick=now;saved.at=t;
+      // A late tick or a seek into the outro must not invalidate the saved quiz.
+      last=t;lastTick=now;saved.at=Math.min(t,lessonEnd,MAX_VIDEO_SECONDS);
       if(Math.floor(t)!==stamp){stamp=Math.floor(t);save()}
       if(replayEnd!==null&&continuous&&before<replayEnd.stop&&t>=replayEnd.stop){const item=replayEnd;reveal(item.word,item);return}
       if(replayEnd===null&&continuous){

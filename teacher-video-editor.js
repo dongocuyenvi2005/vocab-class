@@ -452,12 +452,23 @@ window.BWVideoEditor=(()=>{
     }
     function stopAuto(){batch=null;termRequests.clear();batchNotice='';batchError=false;autoSerial++;autoBusy=false;autoLabel='';pendingAuto=null;updateAutoControls();}
     function autoCurrent(token,source,id){return alive()&&token===autoSerial&&draft===source&&youtubeId(draft?.link)===id;}
+    // An existing lesson may cover only the spoken section before a longer
+    // YouTube outro. Use the versioned teacher catalog, never a draft's duration.
+    function savedClipEnd(seconds){
+      if(!valid(seconds)||seconds<=LIMIT||!draft?.id||!playerId||youtubeId(draft.link)!==playerId)return null;
+      const old=lessons.find(l=>l.id===draft.id&&l.version===draft.version);
+      if(!old||(old.youtubeId??old.id)!==playerId||old.timingVerified!==true||old.transcriptVerified!==true)return null;
+      const end=old.duration,last=old.cues?.at(-1)?.end;
+      return valid(end)&&end>=1&&end<=LIMIT&&valid(last)&&last>0&&last<=end?end:null;
+    }
     async function waitForVideo(source,id,token){
       if(!(playerReady&&playerId===id&&valid(observedDuration)))await loadVideo();
       const deadline=Date.now()+16000;
       while(autoCurrent(token,source,id)&&Date.now()<deadline){
         if(playerReady&&playerId===id){
           const measured=number(player?.getDuration());if(valid(measured)&&measured>=1){
+            const clipEnd=savedClipEnd(measured);
+            if(clipEnd!==null)return clipEnd;
             if(measured>LIMIT)throw Error('Video dài hơn 5 phút. Hãy chọn video ngắn hơn.');
             return measured;
           }
@@ -851,9 +862,14 @@ window.BWVideoEditor=(()=>{
       if(!playerReady||!alive()||!draft)return;
       try{
         const t=actualTime(),status=$('[data-ve-clock]');if(status)status.textContent=format(t);const dc=$('[data-ve-detail-clock]');if(dc)dc.textContent=format(t);
-        const duration=number(player.getDuration());if(valid(duration)&&duration>0){
+        const duration=number(player.getDuration()),clipEnd=savedClipEnd(duration);
+        if(valid(duration)&&duration>0){
           observedDuration=duration;
-          if(duration>LIMIT){const s=$('[data-ve-video-status]');if(s)s.textContent='Video dài hơn 5 phút.';}
+          if(duration>LIMIT){
+            const s=$('[data-ve-video-status]');
+            const label=clipEnd===null?'Video dài hơn 5 phút.':'Bài học kết thúc ở '+format(clipEnd)+' · Video gốc '+format(duration);
+            if(s&&s.textContent!==label)s.textContent=label;
+          }
           else if(draft.duration==null){
             draft.duration=duration;
             const f=$('[data-ve-field="duration"]');if(f&&document.activeElement!==f)f.value=draft.duration;changed('meta');
@@ -862,11 +878,14 @@ window.BWVideoEditor=(()=>{
         captionAt(t);
         if(pendingSeek){if(Math.abs(t-pendingSeek.start)<=.6||(t>=pendingSeek.start&&t<playLimit))pendingSeek=null;else if(Date.now()-pendingSeek.when>5000){pendingSeek=null;playLimit=null;playingTerm=null;player.pauseVideo();message('YouTube chưa tới đúng mốc; hãy thử phát lại.',true);return;}else return;}
         if(playLimit!==null&&t>=playLimit){player.pauseVideo();const term=playingTerm;playLimit=null;playingTerm=null;if(term)showPopup(term);}
+        else if(clipEnd!==null&&t>=clipEnd&&player.getPlayerState()===1)player.pauseVideo();
       }catch{}
     }
     function previewRange(start,end,term=null){
       if(!playerReady||!player)throw Error('Tải video trước khi xem thử.');
       if(!valid(start)||!valid(end)||start<0||end<=start)throw Error('Hãy nhập mốc bắt đầu và kết thúc hợp lệ.');
+      const clipEnd=savedClipEnd(observedDuration);
+      if(clipEnd!==null&&end>clipEnd)throw Error('Mốc xem thử vượt quá phần bài học đã lưu.');
       hidePopup();playLimit=end;playingTerm=term;pendingSeek={start,when:Date.now()};player.seekTo(start,true);player.playVideo();
     }
     async function loadVideo(){
@@ -980,7 +999,20 @@ window.BWVideoEditor=(()=>{
       if(busy||!draft||autoBusy||pendingTerms())return;
       const refresh=picked().some(({t})=>t.retryLookup||t.refreshStudy);
       if(refresh){message('Có mục đang chờ tra lại. Bấm “Xử lý một lần” hoặc chọn “Bỏ tra lại” nếu đã tự kiểm tra.',true);return;}
-      let payload;try{if(draft.id&&!dirty)throw Error('Chưa có thay đổi để công bố.');if(valid(observedDuration)&&observedDuration>LIMIT)throw Error('Video dài hơn 5 phút. Hãy chọn video ngắn hơn.');if(valid(observedDuration)&&valid(draft.duration)&&Math.abs(draft.duration-observedDuration)>1)throw Error('Thời lượng đã nhập không khớp video. Thời lượng thực: '+observedDuration.toFixed(3)+' giây.');if(!draft.id&&[100,101,150].includes(loadError))throw Error('Video nguồn không tồn tại hoặc không cho phép nhúng. Hãy chọn video khác.');if(!draft.id&&(!playerReady||!valid(observedDuration)||observedDuration<1))throw Error('Tải và phát video để kiểm tra nguồn và thời lượng trước khi công bố.');payload=serialize(draft,true);}catch(e){message(e.message,true);return;}
+      let payload;
+      try{
+        if(draft.id&&!dirty)throw Error('Chưa có thay đổi để công bố.');
+        const clipEnd=savedClipEnd(observedDuration);
+        if(clipEnd!==null){
+          if(draft.duration!==clipEnd)throw Error('Giữ thời lượng phần bài học đã lưu là '+clipEnd+' giây.');
+        }else{
+          if(valid(observedDuration)&&observedDuration>LIMIT)throw Error('Video dài hơn 5 phút. Hãy chọn video ngắn hơn.');
+          if(valid(observedDuration)&&valid(draft.duration)&&Math.abs(draft.duration-observedDuration)>1)throw Error('Thời lượng đã nhập không khớp video. Thời lượng thực: '+observedDuration.toFixed(3)+' giây.');
+        }
+        if(!draft.id&&[100,101,150].includes(loadError))throw Error('Video nguồn không tồn tại hoặc không cho phép nhúng. Hãy chọn video khác.');
+        if(!draft.id&&(!playerReady||!valid(observedDuration)||observedDuration<1))throw Error('Tải và phát video để kiểm tra nguồn và thời lượng trước khi công bố.');
+        payload=serialize(draft,true);
+      }catch(e){message(e.message,true);return;}
       const count=picked().filter(({t})=>t.aiTiming==='rough').length;
       const review=(count?count+' điểm dừng chỉ ước lượng theo độ dài câu. ':'')+'Anh đã kiểm tra phụ đề và điểm dừng chưa? Bấm OK để xác nhận và công bố cho tất cả các lớp.'+(draft.id?' Điểm cũ vẫn được giữ. Học sinh đang làm dở sẽ bắt đầu lại.':'');
       if(!window.confirm(review))return;
@@ -1068,7 +1100,7 @@ window.BWVideoEditor=(()=>{
         if(action==='publish'){void publish();return;}if(action==='load'){if(!autoBusy)void loadVideo();return;}
         if(action==='return-detail'){ $('[data-ve-detail]')?.scrollIntoView({block:'center',behavior:'smooth'});return;}
         if(action==='toggle-play'){const t=actualTime();if(player.getPlayerState()===1){player.pauseVideo();playLimit=null;playingTerm=null;pendingSeek=null;}else{hidePopup();player.playVideo();}return;}
-        if(action==='shift-time'){const t=actualTime(true);player.seekTo(Math.max(0,Math.min(observedDuration||draft.duration||LIMIT,t+Number(b.dataset.delta))),true);hidePopup();return;}
+        if(action==='shift-time'){const t=actualTime(true);player.seekTo(Math.max(0,Math.min(savedClipEnd(observedDuration)||observedDuration||draft.duration||LIMIT,t+Number(b.dataset.delta))),true);hidePopup();return;}
         if(action==='select-cue'||action==='jump-word'||action==='switch-term'){
           const i=Number(b.dataset.i??selected),c=draft.cues[i],items=termsOf(c);
           if(b.dataset.j!==undefined&&items[+b.dataset.j])activate(c,items,items[+b.dataset.j]);
