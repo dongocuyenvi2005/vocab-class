@@ -126,9 +126,10 @@ function leaveVocabVideo(){
   const close=closeVocabVideo;closeVocabVideo=null;close?.();
 }
 function html(s){leaveVocabVideo();$('app').innerHTML=s;}
+// Shared video lessons are available to every active student class, not staff.
 function canWatchVocabVideo(p){
-  return !state.admin && !!p?.active && !!p.roster_id &&
-    ['0f7daece-d205-4a16-b669-e1c232a6e2c0','30244fd8-bba1-49f5-9893-d9a4ce79e7a7'].includes(p.class_id);
+  return !state.admin && !!p?.active && !!p.roster_id && !!p.class_id &&
+    p.class_id!=='053431ea-dd1b-42ba-b352-c0085224d59c' && !['','teacher','admin'].includes(String(p.class_name??'').trim().toLowerCase());
 }
 // A catalog number follows the item's original creation / addition time, not its title.
 function chronologicalVocab(items){

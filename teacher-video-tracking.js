@@ -87,7 +87,7 @@ window.BWVideoTracking=(()=>{
       :'<small>Video: —</small><small>Quiz: —</small>')+'</div>';
   }
   async function mount(db,c,app,note){
-    if(!BWTeacher.videoTrackingAllowed(c))throw Error('Mục này chỉ bật cho các lớp IE9 và IE11 đang hoạt động.');
+    if(!BWTeacher.videoTrackingAllowed(c))throw Error('Mục này chỉ bật cho các lớp học sinh đang hoạt động.');
     app.className='t-class tvt-page';
     app.innerHTML='<div class="w-head tvt-head"><div><h1>THEO DÕI VIDEO</h1><p>'+esc(c.name)+' · Học từ qua video &amp; quiz</p></div><div class="w-actions"><a class="tvt-back" href="'+esc(BWTeacher.links(c.id).overview)+'">← Về lớp</a><button type="button" id="tvt-refresh">Làm mới</button></div></div>'+
       '<section class="w-panel tvt-report" aria-label="Theo dõi tiến độ"><div id="tvt-loading" role="status">Đang tải tiến độ…</div><div id="tvt-body" hidden>'+

@@ -2,8 +2,8 @@
 // The selected class is part of each URL, so two tabs can manage different classes.
 window.BWTeacher=(()=>{
   const esc=BWClass.esc;
-  const videoTrackingClasses=new Set(['0f7daece-d205-4a16-b669-e1c232a6e2c0','30244fd8-bba1-49f5-9893-d9a4ce79e7a7']);
-  function videoTrackingAllowed(c){return !!c?.active&&videoTrackingClasses.has(c.id);}
+  // Match the shared student catalog's class eligibility; server checks teachers' access.
+  function videoTrackingAllowed(c){return !!c?.active&&!!c.id&&c.id!=='053431ea-dd1b-42ba-b352-c0085224d59c'&&!['','teacher','admin'].includes(String(c.name??'').trim().toLowerCase());}
   function links(id){
     const key=encodeURIComponent(id), overview='classes.html?class='+key;
     return {
