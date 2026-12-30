@@ -105,6 +105,9 @@ window.BWVocabVideo=(()=>{
       measured.length===words.length&&new Set(measured.map(c=>c.word)).size===words.length&&
       measured.every((c,i)=>!i||measured[i-1].wordEnd<c.wordEnd);
     const cues=verified?proposed:[];
+    // Keep the full last sentence, even if the last vocabulary stop is earlier.
+    // Without verified captions, rely on YouTube's ENDED event.
+    const lessonEnd=cues[cues.length-1]?.end??Infinity;
     const stops=verified?measured.map(c=>({...c,stop:c.wordEnd})):[];
     const byWord=i=>stops.find(c=>c.word===i);
     const manualWords=verified?stops.map(c=>c.word):indices;
@@ -295,11 +298,11 @@ window.BWVocabVideo=(()=>{
     function requestPauseSpeech(i){
       if(!ready)return;
       quiet();pendingSpeech=i;
-      if(player.getPlayerState?.()===2){finishPause();return}
+      if([0,2].includes(player.getPlayerState?.())){finishPause();return}
       host.querySelectorAll('[data-vv=speak],[data-vv=repeat],[data-vv=continue]').forEach(b=>b.disabled=true);
       pauseTimer=setTimeout(()=>{
         if(!alive()||focus===null)return;
-        if(player.getPlayerState?.()===2){finishPause();return}
+        if([0,2].includes(player.getPlayerState?.())){finishPause();return}
         pendingSpeech=null;unlockPauseControls();
         const info=get('[data-voice]');if(info)info.textContent='Trình phát chưa xác nhận đã dừng. Bấm Nghe lại để thử dừng video và nghe từ.';
       },2500);
@@ -377,6 +380,10 @@ window.BWVocabVideo=(()=>{
       }else if(speakNow)say(i);
       if(speakNow&&window.innerWidth<=880)(get('.vv-player')||box).scrollIntoView({block:'nearest',behavior:'instant'});
     }
+    function finishWatch(){
+      updateDuration();track.ended=true;track.legacyWatch=false;
+      if(saved.reviewing===true)reviewComplete();else startQuiz();
+    }
     function tick(){
       if(!alive()||manual||!ready||!playing||focus!==null||saved.phase!=='watch')return;
       const t=player.getCurrentTime();if(!Number.isFinite(t)||t<0)return;
@@ -393,12 +400,12 @@ window.BWVocabVideo=(()=>{
       last=t;lastTick=now;saved.at=t;
       if(Math.floor(t)!==stamp){stamp=Math.floor(t);save()}
       if(replayEnd!==null&&continuous&&before<replayEnd.stop&&t>=replayEnd.stop){const item=replayEnd;reveal(item.word,item);return}
-      const currentCue=cues.find(c=>t>=c.start&&t<c.end);
       if(replayEnd===null&&continuous){
         const pause=stops.find(c=>!saved.seen.includes(c.word)&&before<c.stop&&t>=c.stop);
         if(pause){reveal(pause.word,pause);return}
       }
-      caption(currentCue||null);
+      if(replayEnd===null&&t>=lessonEnd){finishWatch();return}
+      caption(cues.find(c=>t>=c.start&&t<c.end)||null);
     }
     function playFrom(t,until=null){
       if(!ready||manual)return;
@@ -408,6 +415,7 @@ window.BWVocabVideo=(()=>{
         player.seekTo(last,true);
       }
       save();player.playVideo();
+      if(!player)return; // Resuming at the cutoff can finish the lesson immediately.
       if(window.innerWidth<=880)get('.vv-stage').scrollIntoView({block:'nearest',behavior:'instant'});
       if(player.getPlayerState?.()===1)playing=true;
     }
@@ -453,8 +461,12 @@ window.BWVocabVideo=(()=>{
             onStateChange:e=>{
               if(!valid())return;
               clearTimeout(bufferWatch);
-              if(e.data===0){if(playing)tick();updateDuration();track.ended=true;track.legacyWatch=false;
-                if(saved.reviewing===true)reviewComplete();else startQuiz();return}
+              if(e.data===0){
+                if(playing)tick();
+                if(!valid())return; // The last tick may already have opened the quiz.
+                if(focus!==null){finishPause();return}
+                finishWatch();return;
+              }
               playing=e.data===1;
               if(e.data===2){finishPause();save(true);return}
               if(playing){
@@ -573,7 +585,11 @@ window.BWVocabVideo=(()=>{
         case 'last-result':showLastResult();break;
         case 'speak':if(focus!==null){if(manual)say(focus);else requestPauseSpeech(focus)}break;
         case 'repeat':if(verified&&focus!==null){const c=byWord(focus);playFrom(c.start,c)}break;
-        case 'continue':playFrom();break;
+        case 'continue':
+          // A word can stop playback exactly at the end of the last sentence.
+          if(saved.at>=lessonEnd||player.getPlayerState?.()===0)finishWatch();
+          else playFrom();
+          break;
         case 'again':startQuiz();break;
       }
     }
