@@ -8,7 +8,7 @@ const bind=(id,fn)=>{const x=$(id);if(x)x.onclick=fn};
 function form(id,fn){$(id).onsubmit=e=>{e.preventDefault();const f=new FormData(e.currentTarget);run(()=>fn(f))}}
 const head=(t,sub,buttons='')=>'<div class="w-head"><div><h1>'+esc(t)+'</h1><p>'+esc(sub)+'</p></div><div class="w-actions">'+buttons+'</div></div>';
 const btn=(id,t,p=false)=>'<button type="button" id="'+id+'"'+(p?' class="primary"':'')+'>'+esc(t)+'</button>';
-const T=BWTeacher,params=new URLSearchParams(location.search),view=params.get('view');
+const T=BWTeacher,params=window.BWShort?.params()||new URLSearchParams(location.search),view=params.get('view');
 const arrow='<span class="t-arrow" aria-hidden="true">→</span>';
 async function home(){
  const hidden=view==='hidden';
@@ -139,9 +139,10 @@ async function openClass(id){
    const ses=must(await db.auth.getSession()).session;
    if(!ses||!must(await db.from('ev_admins').select('user_id').eq('user_id',ses.user.id).maybeSingle())){
      // A copied URL for an existing video opens the student lesson, not teacher sign-in.
-     const video=params.get('video');
-     if(view==='video-editor'&&video&&video.length<=140)location.replace('./?video='+encodeURIComponent(video));
-     else location.replace('./?login=teacher');
+     const video=params.get('video'),slug=params.get('videoSlug');
+     if(view==='video-editor'&&slug&&slug.length<=210)location.replace('/video/'+encodeURIComponent(slug));
+     else if(view==='video-editor'&&video&&video.length<=140)location.replace('/?video='+encodeURIComponent(video));
+     else location.replace('/?login=teacher');
      return;
    }
    if(view==='video-editor'){

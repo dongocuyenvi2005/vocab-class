@@ -13,32 +13,44 @@ const icons={
 };
 let db, busy=false, modalAction=null, generation=0;
 // Save only the active learner's session; never store teacher credentials.
-const classParams=new URLSearchParams(location.search);let teacherClass=classParams.get('class')||'',teacherClassName='';
+const vocabParams=()=>window.BWShort?.params()||new URLSearchParams(location.search);
+const classParams=vocabParams();let teacherClass=classParams.get('class')||'',teacherClassName='';
 const reportClass=teacherClass;
 let classProfile=null,reportClasses=[],reportRoster=[],assignedReportDecks=[],sharedDecks=new Set();
 let progressKey='vocab-class-learner-v2';
 const B=window.BWClass;
 // Public deep links contain only stable lesson and optional class IDs (never identity codes).
 function vocabularyTarget(){
-  const p=new URLSearchParams(location.search);
-  const set=p.get('set'),video=p.get('video');
-  if(!!set===!!video)return null;
-  const id=set||video;
-  if(id.length>140)return null;
-  return {kind:set?'set':'video',id,quiz:p.get('study')==='quiz'};
+  const p=vocabParams();
+  const set=p.get('set'),video=p.get('video'),setSlug=p.get('setSlug'),videoSlug=p.get('videoSlug');
+  if(!!(set||setSlug)===!!(video||videoSlug))return null;
+  const id=set||video||'',slug=setSlug||videoSlug||'';
+  if(id.length>140||slug.length>210)return null;
+  return {kind:set||setSlug?'set':'video',id,quiz:p.get('study')==='quiz',...(slug?{slug}:{})};
+}
+function vocabularyMatch(rows,target){
+  if(!target)return null;
+  if(target.slug){
+    const matches=rows.filter(row=>window.BWShort?.matchesLesson(row,target.slug,rows));
+    return matches.length===1?matches[0]:null;
+  }
+  return rows.find(row=>row.id===target.id)||null;
 }
 function vocabularyUrl(target=null,classId=''){
-  const url=new URL('./',location.href);
-  if(target){if(classId)url.searchParams.set('studentClass',classId);
-    url.searchParams.set(target.kind,target.id);
-    if(target.kind==='set'&&target.quiz)url.searchParams.set('study','quiz');
+  const row=target&&(target.row||(target.kind==='set'?deckOf(target.id):null));
+  const short=row&&window.BWShort?.lessonURL(target.kind==='set'?'flashcard':'video',classId,row,{rows:target.kind==='set'?state.decks:target.rows});
+  const url=short||new URL('/',location.href);
+  if(target&&!short){if(classId)url.searchParams.set('studentClass',classId);
+    if(target.slug)url.searchParams.set(target.kind==='set'?'setSlug':'videoSlug',target.slug);
+    else url.searchParams.set(target.kind,target.id);
   }
+  if(target?.kind==='set'&&target.quiz)url.searchParams.set('study','quiz');
   return url;
 }
 function replaceVocabUrl(url){if(url.href!==location.href)history.replaceState(null,'',url);}
 function setVocabularyTarget(target=null,classId=''){replaceVocabUrl(vocabularyUrl(target,classId));}
 function matchesLinkClass(p){
-  return B.matchesLinkClass?B.matchesLinkClass(p):(!new URLSearchParams(location.search).get('studentClass')||String(p?.class_id)===new URLSearchParams(location.search).get('studentClass'));
+  return B.matchesLinkClass?B.matchesLinkClass(p):(!vocabParams().get('studentClass')||String(p?.class_id)===vocabParams().get('studentClass'));
 }
 async function copyVocabularyLink(target,classId=''){
   const url=vocabularyUrl(target,classId).href;
@@ -190,7 +202,7 @@ function currentVocabVideo(profile,token){
 // Completion belongs to a specific lesson version; a prior version or another
 // learner's quiz must not move a card to the completed group.
 function vocabVideoCompletionKey(id,version){return JSON.stringify([id,version]);}
-async function openVocabVideo(requestedId=null){
+async function openVocabVideo(requested=null){
   if(state.screen!=='study'||!canWatchVocabVideo(classProfile))return;
   const profile=classProfile,token=++generation,btn=$('vv-video');
   if(btn){btn.disabled=true;btn.setAttribute('aria-busy','true');}
@@ -209,8 +221,8 @@ async function openVocabVideo(requestedId=null){
   const previousKeys=new Set((Array.isArray(data.previously_completed_lessons)?data.previously_completed_lessons:[])
     .filter(l=>l&&typeof l.id==='string'&&Number.isInteger(l.version))
     .map(l=>vocabVideoCompletionKey(l.id,l.version)));
-  if(requestedId){
-    const lesson=lessons.find(l=>l.id===requestedId);
+  if(requested){
+    const lesson=vocabularyMatch(lessons,typeof requested==='string'?{id:requested}:requested);
     if(lesson){
       const done=completedKeys.has(vocabVideoCompletionKey(lesson.id,lesson.version))||!!window.BWVocabVideo?.isCompleted?.(lesson,profile.roster_id);
       const review=done&&!window.BWVocabVideo?.hasPendingQuiz?.(lesson,profile.roster_id);
@@ -219,7 +231,7 @@ async function openVocabVideo(requestedId=null){
     }
   }
   renderVocabVideoCatalog(lessons,profile,token,completedKeys,previousKeys);
-  if(requestedId)notice('Video không còn mở hoặc không có trong danh sách bài học của anh/chị.');
+  if(requested)notice('Video không còn mở hoặc không có trong danh sách bài học của anh/chị.');
 }
 function renderVocabVideoCatalog(lessons,profile,token,completedKeys=new Set(),previousKeys=new Set()){
   if(!currentVocabVideo(profile,token))return;
@@ -254,7 +266,7 @@ function renderVocabVideoCatalog(lessons,profile,token,completedKeys=new Set(),p
 function openVocabVideoLesson(lesson,lessons,profile,token,completedKeys=new Set(),review=false,previousKeys=new Set()){
   if(!currentVocabVideo(profile,token))return;
   state.screen='video';navMark('study');
-  setVocabularyTarget({kind:'video',id:lesson.id},profile.class_id);
+  setVocabularyTarget({kind:'video',id:lesson.id,row:lesson,rows:lessons},profile.class_id);
   html('<div class="vv-shell"><div class="vv-top"><button type="button" id="vv-back-list" class="vc-player-back">← Danh sách video</button>'+
     '<div class="vv-profile"><span>'+esc(profile.name)+' · '+esc(profile.class_name)+'</span>'+button('change-class-profile','Đổi học sinh')+'</div></div><div id="vv-lesson"></div></div>');
   bind('vv-back-list',()=>renderVocabVideoCatalog(lessons,profile,token,completedKeys,previousKeys));
@@ -348,9 +360,11 @@ async function navigate(name,confirmLeave=true,view="hub",freshPassProfile=null,
     if(target&&classProfile)await openRequestedVocabulary(target);
   }
   if(name==='manage'){
-    if(!deckOf(state.deck))state.deck=state.decks[0]?.id||null;
+    const target=followLink?vocabularyTarget():null;
+    if(target?.kind==='set')state.deck=vocabularyMatch(state.decks,target)?.id||null;
+    else if(!deckOf(state.deck))state.deck=state.decks[0]?.id||null;
     state.words=state.deck?await loadWords(state.deck):[];
-    if(token===generation)renderManage();
+    if(token===generation){renderManage();if(target?.kind==='set'&&!state.deck)notice('Không tìm thấy bộ từ trong lớp này.');}
   }
   if(name==='results'){await loadReports();if(token===generation)renderResults();}
 }
@@ -363,7 +377,7 @@ $('teacher-btn').onclick=()=>{
     requireOK(await db.auth.signInWithPassword({email:String(f.get('email')).trim(),password:String(f.get('password'))}));
     await detectAdmin();
     if(!state.admin)throw new Error('Tài khoản này không có quyền giáo viên.');
-    location.replace('classes.html');
+    location.replace('/classes.html');
   },'Đăng nhập');
 };
 // Browser-local activity, isolated by roster entry, independent of grading and drafts.
@@ -435,9 +449,9 @@ function renderHome(view='hub',preserveTarget=false){
 async function openRequestedVocabulary(target){
   if(target.kind==='video'){
     if(!canWatchVocabVideo(classProfile)){setVocabularyTarget();notice('Lớp này không được học video.');return;}
-    await openVocabVideo(target.id);return;
+    await openVocabVideo(target);return;
   }
-  const deck=deckOf(target.id);
+  const deck=vocabularyMatch(state.decks,target);
   if(!deck?.published){renderHome('cards');notice('Bộ từ không còn mở hoặc chưa được giao cho lớp này.');return;}
   const saved=readProgress();
   if(saved?.deck===deck.id){resumeProgress(saved);return;}
@@ -666,7 +680,7 @@ function renderManage(){
   state.screen='manage';navMark('manage');
   const d=deckOf(state.deck),words=state.words;
   if(d)setVocabularyTarget({kind:'set',id:d.id},teacherClass);
-  else replaceVocabUrl(new URL(BWTeacher.links(teacherClass).vocab,location.href));
+  else replaceVocabUrl(new URL(BWTeacher.links(teacherClass).vocab,new URL('/',location.href)));
   html(`<div class="head"><div><h1>Bộ từ</h1>${teacherClassName?`<small>${esc(teacherClassName)}</small>`:''}</div><div class="row">${button('deck-results','Kết quả')}${button('existing-decks','Giao bộ có sẵn')}${button('new-deck','+ Bộ mới',true)}</div></div>
   <div class="layout"><div id="deck-list" class="stack">${state.decks.map(x=>`<button class="deckbtn ${d?.id===x.id?'active':''}" data-deck="${esc(x.id)}">${esc(x.name)}<small>${x.published?'Đang mở':'Bản nháp'}</small></button>`).join('')||'<small>Chưa có bộ từ.</small>'}</div>
   <div>${d?`<div class="row between"><div><h2>${esc(d.name)}</h2><small>${words.length} từ · ${d.published?'Đang mở':'Bản nháp'}</small></div><div class="row">${d.published?button('copy-deck-link','Sao chép link'):''}${button('rename-deck',icons.edit,false,'aria-label="Đổi tên"')}${button('publish-deck',d.published?'Ẩn bộ':'Mở bộ',!d.published)}${sharedDecks.has(d.id)?button('unassign-deck','Gỡ khỏi lớp'):button('delete-deck','Xóa bộ',false,'style="color:#b42345;border-color:#efc0cb"')}${button('bulk-add','Nhập hàng loạt')}${button('add-word','+ Thêm từ',true)}</div></div>
@@ -674,7 +688,7 @@ function renderManage(){
   <input id="search-words"  placeholder="Tìm từ hoặc nghĩa..." style="margin-top:18px"><div id="word-list" class="wordlist"></div>`:'<p class="muted">Tạo bộ từ để bắt đầu.</p>'}</div></div>`);
   bind('deck-results',()=>location.href=BWTeacher.links(teacherClass).results);
   bind('existing-decks',()=>location.href=BWTeacher.links(teacherClass).vocabLibrary);
-  bind('new-deck',()=>{if(!teacherClass){location.href='classes.html';return;}modal('Bộ từ mới',field('name','Tên bộ từ','','text','required maxlength="160"'),async f=>{
+  bind('new-deck',()=>{if(!teacherClass){location.href='/classes.html';return;}modal('Bộ từ mới',field('name','Tên bộ từ','','text','required maxlength="160"'),async f=>{
     const name=clean(f.get('name'));if(!name)throw Error('Nhập tên bộ từ.');
     const id=await B.rpc(db,'bw_create_class_vocab',{p_class:teacherClass,p_name:name});state.deck=id;await navigate('manage',false);notice('Đã tạo và giao bộ từ cho lớp. Hãy nhập từ rồi mở bộ.');
   });});
@@ -871,7 +885,10 @@ function exportReport(){
   try{db=window.supabase.createClient(cfg.url,cfg.key,{auth:{storageKey:'vocab-class-auth-v1',persistSession:true,autoRefreshToken:true}});await detectAdmin();
     if(state.admin){
       const direct=vocabularyTarget();
-      if(direct?.kind==='video'){location.replace('classes.html?view=video-editor&video='+encodeURIComponent(direct.id));return;}
+      if(direct?.kind==='video'){
+        const url=new URL('/classes.html',location.href);url.searchParams.set('view','video-editor');
+        url.searchParams.set(direct.slug?'videoSlug':'video',direct.slug||direct.id);location.replace(url.href);return;
+      }
       if(direct?.kind==='set'){
         teacherClass=teacherClass||classParams.get('studentClass')||'';
         state.deck=direct.id;
@@ -880,11 +897,11 @@ function exportReport(){
       if(!c)return;
       teacherClassName=c.name;
       BWTeacher.mount(db,c,'vocab');
-      await navigate(classParams.get('view')==='results'?'results':'manage',false);
+      await navigate(classParams.get('view')==='results'?'results':'manage',false,'hub',null,!!direct);
       if(classParams.get('create')==='1')$('new-deck')?.click();
     }else{
       if(teacherClass||classParams.get('mode')==='teacher'||classParams.get('login')==='teacher'){
-        document.documentElement.classList.remove('teacher-loading');history.replaceState(null,'','./');
+        document.documentElement.classList.remove('teacher-loading');history.replaceState(null,'','/');
         $('teacher-btn').click();
       }
       await navigate('study',false,'hub',null,true);

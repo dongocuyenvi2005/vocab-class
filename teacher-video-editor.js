@@ -193,16 +193,21 @@ window.BWVideoEditor=(()=>{
   function mount(db,app,note){
     let lessons=[],draft=null,selected=-1,dirty=false,busy=false,player=null,playerReady=false,playerId=null,playLimit=null,playingTerm=null,clock=null,loadSerial=0,closed=false,observedDuration=null,pendingSeek=null,loadError=null;
     const $=s=>app.querySelector(s),alive=()=>!closed&&app.isConnected;
-    // The teacher's copied browser address also works for students (classes.js redirects).
-    const requestedVideo=new URLSearchParams(location.search).get('video');
-    function setEditorUrl(id=null){
-      const url=new URL('classes.html?view=video-editor',location.href);
-      if(id)url.searchParams.set('video',id);
+    // Teacher and student can share the same public video URL; reload enters the authorized editor.
+    const routeParams=window.BWShort?.params()||new URLSearchParams(location.search);
+    const requestedVideo=routeParams.get('video'),requestedSlug=routeParams.get('videoSlug');
+    function publicVideoUrl(row){
+      const short=window.BWShort?.lessonURL('video','',row,{rows:lessons});
+      if(short)return short;
+      const url=new URL('/',location.href);url.searchParams.set('video',row.id);return url;
+    }
+    function setEditorUrl(row=null){
+      const url=row?.id?publicVideoUrl(row):new URL('/classes.html?view=video-editor',location.href);
       if(url.href!==location.href)history.replaceState(null,'',url);
     }
     async function copyStudentVideo(){
       if(!draft?.id)return;
-      const url=new URL('./',location.href);url.searchParams.set('video',draft.id);
+      const url=publicVideoUrl(lessons.find(row=>row.id===draft.id)||draft);
       try{await navigator.clipboard.writeText(url.href);message('Đã sao chép link video dành cho học sinh.');}
       catch{window.prompt('Sao chép link gửi học sinh:',url.href);}
     }
@@ -385,7 +390,7 @@ window.BWVideoEditor=(()=>{
     function edit(index){
       if(!confirmLeave())return;stopAuto();cleanupPlayer();
       draft=toDraft(index<0?null:lessons[index]);selected=draft.cues.length?0:-1;dirty=false;
-      setEditorUrl(draft.id);
+      setEditorUrl(index<0?null:lessons[index]);
       renderEditor();
       void readKeyStatus().catch(()=>{});
       if(draft.id)void loadVideo();
@@ -607,9 +612,10 @@ window.BWVideoEditor=(()=>{
     return BWClass.rpc(db,'bw_vocab_video_teacher_catalog',{}).then(result=>{
       if(!alive())return;if(!result||!Array.isArray(result.lessons))throw Error('Dữ liệu video không đúng định dạng.');
       lessons=result.lessons;
-      const index=requestedVideo?lessons.findIndex(l=>l.id===requestedVideo):-1;
+      const matches=requestedSlug?lessons.filter(l=>window.BWShort?.matchesLesson(l,requestedSlug,lessons)):[];
+      const index=requestedSlug?(matches.length===1?lessons.indexOf(matches[0]):-1):requestedVideo?lessons.findIndex(l=>l.id===requestedVideo):-1;
       if(index>=0)edit(index);
-      else {setList();if(requestedVideo)message('Video không còn trong danh sách.',true);}
+      else {setList();if(requestedVideo||requestedSlug)message('Video không còn trong danh sách.',true);}
     }).catch(e=>message(e.message||String(e),true));
   }
   return {mount,youtubeId,seconds,parseCaptions,importCaptions,toDraft,serialize,format,normalizeAutoCues,mapWordTimes,selectionTiming};

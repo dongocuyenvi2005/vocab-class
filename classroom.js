@@ -15,10 +15,10 @@ window.BWClass=(()=>{
  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const clean=v=>String(v??'').trim().replace(/\s+/g,' ');
  // The public class hint identifies a class, never a student or credential.
- const linkClass=()=>new URLSearchParams(location.search).get('studentClass')||'';
+ const linkClass=()=>((window.BWShort?.params()||new URLSearchParams(location.search)).get('studentClass')||'');
  const matchesLinkClass=p=>!linkClass()||String(p?.class_id||'')===linkClass();
  const studentLink=(path,classId,params={})=>{
-  const url=new URL(path,location.href);url.search='';url.hash='';
+  const url=new URL(path,new URL('/',location.origin));url.search='';url.hash='';
   if(classId)url.searchParams.set('studentClass',String(classId));
   for(const [name,value] of Object.entries(params))if(value!=null&&String(value)!=='')url.searchParams.set(name,String(value));
   return url;

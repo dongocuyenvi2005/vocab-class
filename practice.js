@@ -1,11 +1,12 @@
 'use strict';
 (()=>{
  const $=id=>document.getElementById(id),app=$('practice-app'),B=window.BWClass,esc=B.esc,clean=B.clean,cfg=window.VOCAB_CONFIG;
- const params=new URLSearchParams(location.search),skill=params.get('skill')==='reading'?'reading':'listening',label=skill==='reading'?'Reading':'Listening';
+ const S=window.BWShort, routeParams=()=>S?.params?.()||new URLSearchParams(location.search);
+ const params=routeParams(),skill=params.get('skill')==='reading'?'reading':'listening',label=skill==='reading'?'Reading':'Listening';
  document.title='Bandwing IELTS | '+label;
  // Retain the previous full-test records and scores. The new books use one gated lesson per passage.
  const visible=a=>skill!=='reading'||!/^Vol (?:0[1-9]|10) · /i.test(a.title)||BWListening.is(a);
- let db,teacher=false,profile=null,classId=params.get('class')||params.get('studentClass')||'',classInfo=null,busy=false,pdfUrl=null,saveDraft=null,workbenchClose=null;
+ let db,teacher=false,profile=null,classId=params.get('class')||params.get('studentClass')||'',classInfo=null,busy=false,pdfUrl=null,saveDraft=null,workbenchClose=null,routeCatalog=[];
  const must=r=>{if(r.error)throw r.error;return r.data};
  const note=(s='',bad=false)=>{$('practice-note').textContent=s;$('practice-note').classList.toggle('bad',bad)};
  const button=(id,t,p=false)=>'<button type="button" id="'+id+'"'+(p?' class="primary"':'')+'>'+esc(t)+'</button>';
@@ -19,10 +20,19 @@
  function previewLink(v){const u=url(v);if(!u)return '';const m=u.match(/^https:\/\/drive\.google\.com\/file\/d\/([A-Za-z0-9_-]+)/);return m?'https://drive.google.com/file/d/'+m[1]+'/preview':u}
  const rpc=(n,a={})=>B.rpc(db,n,a);
  // Share only a lesson target, never student identity, answers, or individual report IDs.
- const readTarget=()=>{const q=new URLSearchParams(location.search),raw=q.get('section'),mode=q.get('mode');return {assignment:q.get('assignment')||'',full:q.get('full')||'',section:raw===null?null:/^\d+$/.test(raw)?Number(raw):-1,mode:['practice','timed','exam','result'].includes(mode)?mode:''}};
- const targetPresent=t=>!!(t.assignment||t.full);
+ const readTarget=()=>{const q=routeParams(),raw=q.get('section'),mode=q.get('mode');return {assignment:q.get('assignment')||'',full:q.get('full')||'',lessonSlug:q.get('lessonSlug')||'',fullSlug:q.get('fullSlug')||'',section:raw===null?null:/^\d+$/.test(raw)?Number(raw):-1,mode:['practice','timed','exam','result'].includes(mode)?mode:''}};
+ const targetPresent=t=>!!(t.assignment||t.full||t.lessonSlug||t.fullSlug);
  function targetURL(t={},classKey='',teacherList=false){
-  const u=new URL(location.href);u.search='';u.hash='';u.searchParams.set('skill',skill);
+  if(!teacherList&&classKey&&S){
+   if(t.assignment){
+    const row=routeCatalog.find(a=>a.id===t.assignment);
+    if(row&&S.lessonURL){const link=S.lessonURL(skill,classKey,row,{section:t.section,mode:t.mode==='result'?'exam':t.mode,rows:routeCatalog});if(link)return new URL(link,location.origin);}
+   }else if(t.full){
+    const rows=fullRows(routeCatalog.filter(BWListening.is),t.full);
+    if(rows&&S.fullURL){const link=S.fullURL(skill,classKey,rows);if(link)return new URL(link,location.origin);}
+   }
+  }
+  const u=new URL('/practice.html',location.origin);u.searchParams.set('skill',skill);
   if(classKey)u.searchParams.set(teacherList?'class':'studentClass',classKey);
   if(t.assignment)u.searchParams.set('assignment',t.assignment);
   else if(t.full)u.searchParams.set('full',t.full);
@@ -49,6 +59,30 @@
   if(rows.some((a,i)=>key(a)!==key(rows[0])||BWListening.part(a)!==i+1)||rows.reduce((n,a)=>n+Number(a.question_count),0)!==40)return null;
   return rows;
  }
+ // A title slug resolves only within the already-authorized class catalog.
+ // Require a unique match so similarly named tests never open the wrong exercise.
+ function resolveTarget(t,rows,gated,classKey){
+  if(!targetPresent(t))return t;
+  if(t.assignment||t.full)return t;
+  if(t.lessonSlug){
+   const found=rows.filter(a=>S?.matchesLesson?.(a,t.lessonSlug,rows));
+   return found.length===1?{...t,assignment:found[0].id}:null;
+  }
+  if(t.fullSlug){
+   const groups=new Map();
+   for(const a of gated){const key=a.title.replace(/ · (?:Passage|Part) .+$/,'');const g=groups.get(key)||[];g.push(a);groups.set(key,g);}
+   const found=[];
+   for(const g of groups.values()){
+    const sorted=g.slice().sort((a,b)=>BWListening.part(a)-BWListening.part(b));
+    const complete=fullRows(gated,sorted.map(a=>a.id).join(','));
+    if(!complete)continue;
+    const slugMatches=S?.matchesFull?S.matchesFull(complete,t.fullSlug):S?.params?.(S.fullURL(skill,classKey,complete))?.get('fullSlug')===t.fullSlug;
+    if(slugMatches)found.push(complete);
+   }
+   if(found.length===1)return {...t,full:found[0].map(a=>a.id).join(',')};
+  }
+  return null;
+ }
  window.addEventListener('popstate',()=>location.reload());
 
  async function teacherHome(restore=false){
@@ -62,6 +96,7 @@
   const initial=restore?readTarget():{};
   BWTeacher.mount(db,classInfo,skill);
   const list=must(assignments);
+  routeCatalog=list;
   const render=a=>'<div class="w-item"><div><h3>'+esc(a.title)+'</h3><p>'+a.question_count+' câu · '+(a.has_key!=null?'Có đáp án':'Chưa có đáp án')+' · '+(a.published?'Đang mở':'Bản nháp')+'</p></div><div class="w-actions"><button type="button" data-result="'+esc(a.id)+'">Kết quả / Đáp án</button>'+(a.published?'<button type="button" data-share="'+esc(a.id)+'">Sao chép link</button>':'')+'<button type="button" data-publish="'+esc(a.id)+'">'+(a.published?'Ẩn đề':'Mở đề')+'</button></div></div>',empty='<div class="w-panel">Chưa có đề '+label+' cho lớp này.</div>';
   const gated=list.filter(BWListening.is),legacy=list.filter(a=>visible(a)&&!BWListening.is(a));
   const library=BWListening.catalog(gated,render);
@@ -76,9 +111,14 @@
   }
   library.bind(app,'teacher:'+skill+':'+classId,action);
   BWWorkbench.bindCatalog(legacy,render,()=>{app.querySelectorAll('[data-result],[data-publish],[data-share]').forEach(b=>{if(!b.closest('.bw-library'))b.onclick=()=>action(b)})},empty);
-  if(initial.assignment){
-   const a=list.find(x=>x.id===initial.assignment);
-   if(a){await teacherResults(a.id,BWListening.is(a));return;}
+  if(targetPresent(initial)){
+   const resolved=resolveTarget(initial,[...gated,...legacy],gated,classId);
+   const a=list.find(x=>x.id===resolved?.assignment);
+   if(a){await teacherResults(a.id,BWListening.is(a),resolved);return;}
+   if(resolved?.full){
+    const rows=fullRows(gated,resolved.full);
+    if(rows){setTarget({full:resolved.full},classId);note('Đã mở link full đề. Chọn từng '+(skill==='reading'?'Passage':'Part')+' để xem kết quả.');return;}
+   }
    note('Không tìm thấy đề trong lớp này.',true);
   }
   setTarget({},classId,false,true);
@@ -107,11 +147,13 @@
    await teacherHome();note('Đã lưu đề cho '+classInfo.name+'.');
   });
  }
- async function teacherResults(id,isUnit){
+ async function teacherResults(id,isUnit,restored=null){
   const [aRes,data,rRes,study]=await Promise.all([db.from('bw_practice_assignments').select('*').eq('id',id).eq('class_id',classId).single(),rpc('bw_practice_teacher_report',{p_assignment:id}),db.from('bw_class_roster').select('id,name').eq('class_id',classId).eq('active',true).order('name'),isUnit?rpc('bw_lis_teacher_progress',{p_assignment:id}):null]);
   const a=must(aRes),roster=must(rRes),gated=BWListening.is(a),progress=gated?(study??await rpc('bw_lis_teacher_progress',{p_assignment:id})):[],names=new Map(roster.map(x=>[x.id,x.name])),attempts=[...data.official,...data.sections];
   // The teacher report address is intentionally the same link pupils can open.
-  const route=readTarget(),same=route.assignment===id,selected=same&&route.section!=null&&route.section>=0&&route.section<(a.sections?.length||0)?route.section:null;
+  // Refreshing a human-readable report preserves the current section and mode.
+  const rawRoute=readTarget();
+  const route=restored||resolveTarget(rawRoute,routeCatalog,routeCatalog.filter(BWListening.is),classId)||rawRoute,same=route.assignment===id,selected=same&&route.section!=null&&route.section>=0&&route.section<(a.sections?.length||0)?route.section:null;
   setTarget({assignment:id,section:selected,mode:selected!=null?route.mode:''},classInfo.id,true);
   const share=a.published?button('share-test','Sao chép link bài'):'';
   const shareSections=a.published&&a.sections?.length&&!gated?'<div class="w-panel"><h3>Link từng '+(skill==='reading'?'passage':'part')+'</h3><div class="w-actions">'+a.sections.map((s,i)=>'<button type="button" data-share-section="'+i+'">Sao chép '+(skill==='reading'?'Passage ':'Part ')+(i+1)+'</button>').join(' ')+'</div></div>':'';
@@ -136,6 +178,7 @@
   }
   if(home.status==='rejected')throw home.reason;
   const list=home.value;
+  routeCatalog=list;
   const gated=list.filter(BWListening.is),legacy=list.filter(a=>visible(a)&&!BWListening.is(a));
   const render=a=>BWWorkbench.card(a,skill,profile),empty='<div class="w-panel">Chưa có đề '+label+' được giao.</div>';
   const library=BWListening.catalog(gated);
@@ -143,6 +186,8 @@
   bind('switch',()=>{if(confirm('Đổi học sinh?')){B.clear();run(studentHome)}});
   const back=()=>run(studentHome),ctx={app,profile,rpc,back,note,run};
   async function openTarget(t,push=false){
+   t=resolveTarget(t,[...gated,...legacy],gated,profile.class_id);
+   if(!t)return false;
    if(t.full&&!t.assignment){
     const rows=fullRows(gated,t.full);if(!rows)return false;
     workbenchClose=await BWListening.fullTest(ctx,rows);
@@ -205,7 +250,7 @@
   db=window.supabase.createClient(cfg.url,cfg.key,{auth:{storageKey:'vocab-class-auth-v1',persistSession:true,autoRefreshToken:true}});const ses=must(await db.auth.getSession()).session;
   teacher=!!(ses&&must(await db.from('ev_admins').select('user_id').eq('user_id',ses.user.id).maybeSingle()));
   $('practice-'+skill).classList.add('active');$('practice-classes').hidden=!teacher;
-  if(teacher){await teacherHome(true);if(params.get('create')==='1'&&classInfo)createTest()}else if(params.has('class')||params.get('mode')==='teacher'){location.replace('./?login=teacher');}else await studentHome(true);
+  if(teacher){await teacherHome(true);if(params.get('create')==='1'&&classInfo)createTest()}else if(params.has('class')||params.get('mode')==='teacher'){location.replace('/?login=teacher');}else await studentHome(true);
  }catch(e){note(e.message||String(e),true);show('<div class="w-panel">Không thể mở '+label+'. <a href="./">Về trang chủ</a></div>')}})();
 })();
 

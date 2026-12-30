@@ -2,7 +2,7 @@
 window.BWListening=(()=>{
  const esc=window.BWClass.esc;
 
- const reading=new URLSearchParams(location.search).get('skill')==='reading';
+ const reading=(window.BWShort?.params?.()||new URLSearchParams(location.search)).get('skill')==='reading';
  const skillName=reading?'Reading':'Listening',sectionName=reading?'Passage':'Part';
  const match=a=>reading?/^Vol 0[1-9] · ([^·]+) · Passage ([1-3]) · Q(\d+)–\d+ · (.+)$/.exec(a.title||''):/^Vol 0[1-9] · Test (\d+) · Part ([1-4])(?: · (.*))?$/.exec(a.title||'');
  const is=a=>!!match(a);

@@ -1,7 +1,7 @@
 'use strict';
 (()=>{
 const B=window.BWClass, T=window.BWTeacher, esc=B.esc;
-const $=id=>document.getElementById(id), app=$('app'), params=new URLSearchParams(location.search);
+const $=id=>document.getElementById(id), app=$('app'), params=BWShort.params();
 const pad=n=>String(n).padStart(2,'0');
 const date=s=>new Date(s.length===10?s+'T05:00:00Z':s).toLocaleDateString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'});
 const btn=(a,l,x='',primary=false,disabled=false)=>`<button type="button" data-act="${esc(a)}" data-x="${esc(x)}"${primary?' class="primary"':''}${disabled?' disabled':''}>${esc(l)}</button>`;
@@ -18,9 +18,9 @@ let db,lessons,profile,cls,home,person,run,unit,view,busy=false,timer,dirty=fals
 const isUnit=s=>/^u\d+$/.test(s);
 const deepSlot=params.get('lesson')||'',deepActivity=params.get('activity')||'';
 const publicSlot=s=>isUnit(s)&&+s.slice(1)>=1&&+s.slice(1)<=10?s:s==='test'?'test':s==='daily'||/^d:\d{4}-\d{2}-\d{2}$/.test(s)?'daily':'';
-function foundationLink(slot,activity=''){return B.studentLink('foundation.html',cls?.id||profile?.class_id,{lesson:slot,activity:activity||null});}
+function foundationLink(slot,activity=''){return BWShort.foundationURL(cls?.id||profile?.class_id,slot,activity);}
 function lessonURL(slot,activity=''){const safe=publicSlot(slot);if(safe)window.history.replaceState(null,'',foundationLink(safe,activity));}
-function homeURL(){const u=new URL('foundation.html',location.href);if(cls){u.searchParams.set('mode','teacher');u.searchParams.set('class',cls.id)}window.history.replaceState(null,'',u);}
+function homeURL(){const u=BWShort.legacyURL('foundation.html');if(cls){u.searchParams.set('mode','teacher');u.searchParams.set('class',cls.id)}window.history.replaceState(null,'',u);}
 async function restoreLesson(){
  if(!deepSlot)return;
  const slot=publicSlot(deepSlot);
