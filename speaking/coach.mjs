@@ -172,9 +172,13 @@ export function analyze(round, turns) {
   return { activity: activity?.phrase || '', covered, relevant };
 }
 
-export function nextFollowup(round, turns) {
+export function nextFollowup(round, turns, skip = []) {
   if (!turns.length || turns.length >= 4) return null;
   const { text, answers, asked, activity, has, type, hasType, noTime, choice, relevant, covered, unclear } = inspect(round, turns);
+  for (const id of skip) {
+    asked.add(id);
+    if (slots.includes(id) && !has.has(id)) { has.add(id); covered.push(id); }
+  }
   const { phrase, verb, kind } = activity || {};
   const past = round.id === 'childhood';
   const future = round.id === 'try';

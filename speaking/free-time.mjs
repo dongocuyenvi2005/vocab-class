@@ -1,3 +1,5 @@
+import { playLine, stopVoice, isPlaying, hasVoice, audiblePrompt } from './player.mjs';
+import { checkMeaning } from './meaning.mjs';
 import { Voice } from './voice.mjs';
 import { nextFollowup, analyze } from './coach.mjs';
 import { challenges, used } from './words.mjs';
@@ -44,14 +46,14 @@ const speaker = (text,label='Nghe lại',cls='sound')=>btn('speak',icon('sound')
 const wave = (live=false) => `<span class="wave" aria-hidden="true">${[8,13,24,19,36,23,12,7,14,25,38,29,16,9,6,9,18,26,16,10,14,29,38,28,13,8,11,21,13,7].map(n=>`<i style="height:${live?4:n}px"></i>`).join('')}</span>`;
 let mode='guided', focus=0, selected=0, screen='home', index=0, step=0;
 let session=[], current, prompt, draft, target, options, typing=false;
-let epoch=0, toastTimer, stopAudio, recordingStatus='', previewButton;
+let epoch=0, toastTimer, recordingStatus='';
 const urls = new Set();
 const voice = new Voice({
   onLevel: level, onLimit: finish,
   onText: text => {if ($('#interim')) $('#interim').textContent=text;},
   onStatus: text => {recordingStatus=text; if ($('#record-status')) $('#record-status').textContent=text;}
 });
-let autoText = voice.supportsSTT;
+let autoText = voice.supportsSTT, pendingCheck;
 const round = ()=>rounds[index];
 const turns = ()=>current.turns;
 const solo = ()=>mode==='solo';
@@ -66,49 +68,18 @@ function message(text) {
   toastTimer=setTimeout(()=>toast.hidden=true,3900);
 }
 function hush(){
-  stopAudio?.();
+  stopVoice();
   document.querySelectorAll('audio').forEach(a=>a.pause());
 }
 function speak(text,button) {
   hush();
-  if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) return Promise.resolve(false);
-  return new Promise(resolve=>{
-    const synth=window.speechSynthesis, u=new SpeechSynthesisUtterance(text);
-    let ended=false, timer;
-    const stop=(ok=false)=>{
-      if(ended) return;
-      ended=true;
-      clearTimeout(timer);
-      u.onend=u.onerror=null;
-      if(!ok) synth.cancel();
-      button?.classList.remove('playing');
-      stopAudio=null;
-      previewButton=null;
-      resolve(ok);
-    };
-    stopAudio=()=>stop(null);
-    previewButton=button;
-    button?.classList.add('playing');
-    try {
-      const voices=synth.getVoices().filter(v=>/^en([-_]|$)/i.test(v.lang));
-      const chosen=voices.find(v=>v.localService && /^en[-_]GB/i.test(v.lang)) ||
-        voices.find(v=>v.localService) || voices.find(v=>/^en[-_]GB/i.test(v.lang)) || voices[0];
-      if(chosen) u.voice=chosen;
-      u.lang=chosen?.lang || 'en-GB';
-      u.rate=0.94;
-      u.onend=()=>stop(true);
-      u.onerror=()=>stop(false);
-      timer=setTimeout(()=>stop(false),Math.max(7500,text.length*135));
-      if(synth.paused) synth.resume();
-      synth.speak(u);
-    } catch {stop(false);}
-  });
+  return playLine(text,button);
 }
 async function preview(b){
-  if (previewButton===b) return hush();
+  if (isPlaying(b)) return hush();
   const token=epoch;
   const ok=await speak(b.dataset.say,b);
-  if(ok===false && token===epoch && b.isConnected && !stopAudio) {
+  if(ok===false && token===epoch && b.isConnected) {
     message('Máy chưa phát được giọng tiếng Anh. Em vẫn có thể đọc câu trên màn hình.');
   }
 }
@@ -127,6 +98,7 @@ function setView(name,html,scroll=true) {
 }
 function discard(){
   ++epoch;
+  pendingCheck?.abort();
   hush();
   voice.release();
   urls.forEach(url=>URL.revokeObjectURL(url));
@@ -190,7 +162,7 @@ function newRound(){
       <p>Dùng câu mẫu hoặc nhập câu của em để nhận câu hỏi tiếp theo.</p>
       <label class="field">Câu trả lời ban đầu<textarea id="seed" lang="en" maxlength="1200" rows="3">${esc(round().seedText)}</textarea></label>
       <p id="seed-error" class="feedback" role="status"></p>
-      <div class="actions">${btn('start-follow','Nghe câu hỏi tiếp '+icon('next'),'solid')}</div>`));
+      <div class="actions">${btn('start-follow','Câu hỏi tiếp theo '+icon('next'),'solid')}</div>`));
     return;
   }
   ask(0,round());
@@ -235,14 +207,14 @@ function forgetDraft(){
 async function ask(phase,questionData,repeat=false){
   const token=++epoch;
   step=phase;
-  prompt=questionData;
+  prompt=phase===1?audiblePrompt(questionData,round()):questionData;
   forgetDraft();
   recordingStatus='';
   if(typing) {
     review();
     if(!repeat) {
       const ok=await speak(prompt.question);
-      if(ok===false && token===epoch && screen==='review' && !stopAudio) $('#record-status').textContent='Đọc câu hỏi trên màn hình để trả lời.';
+      if(ok===false && token===epoch && screen==='review') $('#record-status').textContent='Đọc câu hỏi trên màn hình để trả lời.';
     }
     return;
   }
@@ -323,7 +295,7 @@ function stats(item){
 }
 function review() {
   const label=typing?'Câu trả lời của em':'Lời vừa nói';
-  const hint=typing?'Nhập câu trả lời bằng tiếng Anh.':'Nghe lại và chỉnh lời nếu máy chép sai.';
+  const hint=typing?'Nhập câu trả lời bằng tiếng Anh. Nhấn Enter để tiếp tục.':'Nghe lại và chỉnh lời nếu máy chép sai.';
   const warning=recordingStatus || (!typing && !draft?.text?'Nhập lại điều em vừa nói để Bandwing chọn câu tiếp theo.':'');
   setView('review',frame(`
     ${question()}
@@ -355,7 +327,7 @@ function inspectAnswer(){
     insight.textContent=match?'Đã nhận ra “'+target.term+'” trong câu của em.':'Chưa thấy “'+target.term+'”. Em có thể thử lại hoặc tiếp tục.';
   }
 }
-function accept() {
+async function accept() {
   const answer=clean($('#answer').value);
   if(!/[a-z]/i.test(answer))return;
   const item={...prompt,...draft,answer};
@@ -367,7 +339,20 @@ function accept() {
   }
   turns().push(item);
   if(solo() && focus===0) return advance();
-  const follow=nextFollowup(round(),turns());
+  let follow=nextFollowup(round(),turns());
+  if(follow && globalThis.LanguageModel?.availability) {
+    const token=++epoch;
+    pendingCheck=new AbortController();
+    setView('planning',frame('<p role="status">Đang kiểm tra ý đã trả lời trên thiết bị…</p>'));
+    follow=await checkMeaning(round(),turns(),follow,pendingCheck.signal);
+    if(token!==epoch) return;
+    pendingCheck=null;
+    if(follow && (document.hidden || $('#exit').open)) {
+      step=1;
+      prompt=audiblePrompt(follow,round());
+      return paused('Đã tạm dừng trước câu hỏi tiếp theo.');
+    }
+  }
   if(follow) return ask(1,follow);
   finishConversation();
 }
@@ -378,7 +363,7 @@ function finishConversation(){
 function vocabCard(){
   return `<div class="word-main"><div><strong lang="en">${esc(target.term)}</strong> ${speaker(target.term,'Nghe từ gợi ý')}</div>
     <span lang="en" class="ipa">${esc(target.ipa)}</span><p>${esc(target.meaning)}</p></div>
-    <div class="example"><span lang="en">${esc(target.example)}</span>${speaker(target.example,'Nghe câu ví dụ')}</div>
+    <div class="example"><span lang="en">${esc(target.example)}</span>${hasVoice(target.example)?speaker(target.example,'Nghe câu ví dụ'):''}</div>
     <p class="muted">${esc(target.tip)}</p>`;
 }
 function vocabulary(position=0){
@@ -413,7 +398,7 @@ function advice(item){
   if(item.vocab && !item.vocab.hit) return 'Thử đặt một câu khác với “'+item.vocab.target.term+'” rồi đối chiếu với ví dụ.';
   if(!item.turns.length) return 'Dùng lại cụm này với một trải nghiệm thật của em.';
   if(!data.relevant) return 'Thử trả lời trực tiếp bằng một hoạt động hoặc một lựa chọn cụ thể.';
-  if(!data.covered.includes('why')) return 'Thử thêm một lý do ngắn để người nghe hiểu lựa chọn của em.';
+  if(!data.covered.includes('why')) return 'Nghe lại xem em đã giải thích lý do cho lựa chọn của mình chưa.';
   if(item.round.id==='childhood') return 'Nghe lại các động từ kể chuyện hồi nhỏ và kiểm tra thì quá khứ.';
   if(!data.covered.includes('detail')) return 'Em đã nêu lý do. Lần tới, thử minh họa bằng một chi tiết cụ thể.';
   return 'Em đã có lý do và chi tiết. Thử gộp các ý thành một câu trả lời liền mạch.';
@@ -507,7 +492,7 @@ document.addEventListener('keydown',e=>{
 });
 document.addEventListener('play',event=>{
   if(event.target.tagName!=='AUDIO')return;
-  stopAudio?.();
+  stopVoice();
   document.querySelectorAll('audio').forEach(a=>{if(a!==event.target)a.pause();});
 },true);
 document.addEventListener('visibilitychange',()=>{

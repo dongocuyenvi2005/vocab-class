@@ -3,7 +3,7 @@
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body{margin:0;min-height:100vh;min-height:100svh;color:var(--ink);font:16px/1.5 Lexend,Arial,sans-serif;background: url(ice.svg) center bottom/100% clamp(140px,19vw,305px) no-repeat,radial-gradient(ellipse at 50% 18%,white 0%,#ebfaff 44%,#cff1ff 96%)}
-.wrap{width:min(1240px,93%);margin:auto}
+.wrap,#stage{width:min(1240px,93%);margin:auto}
 header{background:#fffe;box-shadow:0 4px 18px #0974b612;border-bottom:1px solid #d0eafa}
 .top,.brand,.modes,.heading,.quote,.listen,.utter,.bubble,.actions,.meta,.word,.choices,.progress,.track,.badges,.question,.listening,.recording,.example,.tags,.metrics,.choose,.notice label,.word-main>div{display:flex;align-items:center}
 .top{justify-content:space-between;gap:12px;min-height:76px;padding:10px 0}
@@ -59,7 +59,7 @@ h1 em{color:#177ee5;font-style:normal}
 .bubble{background:var(--light);width:clamp(44px,4.2vw,60px)}
 .utter{padding:0 4px;align-self:center}
 .utter b{color:var(--accent)}
-.flow{width:39px;height:39px;position:absolute;z-index:1;top:50%;right:-12px;transform:translate(50%,-50%);border:3px solid #fff;box-shadow:0 2px 7px #1878a924;background:#0e73ef}
+.flow{border-radius:50%;width:39px;height:39px;position:absolute;z-index:1;top:50%;right:-12px;transform:translate(50%,-50%);border:3px solid #fff;box-shadow:0 2px 7px #1878a924;background:#0e73ef}
 .listen{gap:12px;padding:7px 10px;border:1.5px solid #d6eafa;background:white;box-shadow:0 3px 6px #0b589b0b;color:var(--accent)}
 .listen:hover,.listen.playing{background:var(--light);border-color:var(--line)}
 .play{width:36px;height:36px;border-radius:50%;padding-left:1px}
@@ -145,7 +145,7 @@ dialog{max-width:min(435px,93%);padding:24px;color:var(--ink)}
 dialog p{margin:14px 0 24px}
 dialog::backdrop{background:#02173766}
 @media(max-width:1000px){
-  .wrap{width:95%}.demos{gap:14px}.demo{padding:13px;border-radius:21px}.flow{right:-9px;width:32px;height:32px}
+  .wrap,#stage{width:95%}.demos{gap:14px}.demo{padding:13px;border-radius:21px}.flow{right:-9px;width:32px;height:32px}
   .heading p{min-height:36px}.heading h2{font-size:18px}
   .quote{gap:6px;padding:9px 10px 9px 5px}.quote>span{padding-left:9px}.quote .sound{width:36px}
   .listen{gap:7px}.mascot{right:1%}.wave{gap:1px}
@@ -154,7 +154,7 @@ dialog::backdrop{background:#02173766}
   .top{flex-wrap:wrap;justify-content:center;min-height:62px;padding:8px 0;gap:8px 15px}
   .brand{gap:7px}.brand img{width:36px;height:36px}.modes button{font-size:14px;padding:8px 15px}
   .top:has(.modes[hidden]){justify-content:space-between}.top .quiet{font-size:14px;padding:8px}
-  .wrap{width:92%}.hero{padding:18px 0;min-height:140px}.hero h1{font-size:clamp(28px,5vw,40px)}
+  .wrap,#stage{width:92%}.hero{padding:18px 0;min-height:140px}.hero h1{font-size:clamp(28px,5vw,40px)}
   .meta{font-size:14px;gap:4px 12px}.mascot{height:auto;width:30%;bottom:8%}
   .hero>div:first-child{max-width:70%}
   .demos{grid-template-columns:1fr;gap:14px}.demo{padding:16px;gap:12px;grid-template-rows:auto auto auto;grid-template-columns:1fr 1fr}
