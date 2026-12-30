@@ -383,7 +383,7 @@ $('teacher-btn').onclick=()=>{
     requireOK(await db.auth.signInWithPassword({email:String(f.get('email')).trim(),password:String(f.get('password'))}));
     await detectAdmin();
     if(!state.admin)throw new Error('Tài khoản này không có quyền giáo viên.');
-    location.replace('/classes.html');
+    B.clear();location.replace('/');
   },'Đăng nhập');
 };
 // Browser-local activity, isolated by roster entry, independent of grading and drafts.
@@ -916,6 +916,7 @@ function exportReport(){
       if(classParams.get('create')==='1')$('new-deck')?.click();
     }else{
       if(teacherClass||classParams.get('mode')==='teacher'||classParams.get('login')==='teacher'){
+        if(!vocabularyTarget()){location.replace('/?role=teacher');return}
         document.documentElement.classList.remove('teacher-loading');history.replaceState(null,'','/hoc');
         $('teacher-btn').click();
       }

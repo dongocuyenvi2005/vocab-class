@@ -51,7 +51,7 @@ window.BWTeacher=(()=>{
     logout.onclick=async()=>{
       if(!confirm('Đăng xuất giáo viên?'))return;
       logout.disabled=true;
-      try{const {error}=await db.auth.signOut();if(error)throw error;location.replace('/hoc');}
+      try{const {error}=await db.auth.signOut();if(error)throw error;BWClass.clear();location.replace('/?role=teacher');}
       catch(e){logout.disabled=false;alert(e.message||'Không đăng xuất được. Vui lòng thử lại.');}
     };
   }

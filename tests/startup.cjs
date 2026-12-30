@@ -60,12 +60,13 @@ async function study(browser,mobile){
  try{
   await goto('/');
   await wait('#night');
-  assert.equal(calls.length,0);
+  await wait('#access[open]');
   assert.equal(await p.locator('.skill').count(),4);
-  await p.click('[data-dialog="login"]');
-  await p.click('#inside a[href="/hoc"]');
   await wait('#bw-claim-form');
-  assert.equal(p.url(),origin+'/hoc');
+  await p.keyboard.press('Escape');
+  assert(await p.isVisible('#access'));
+  assert(await p.evaluate(()=>document.querySelector('#campus').inert));
+  assert.equal(p.url(),origin+'/');
   assert.equal(await p.isDisabled('#bw-claim-form button'),true);
   await p.fill('[name=name]',learner.name);
   resume();
@@ -73,8 +74,16 @@ async function study(browser,mobile){
   assert.equal(await p.inputValue('[name=name]'),learner.name);
   await p.selectOption('[name=class]',classId);
   await p.click('#bw-claim-form button');
-  await wait('#vv-cards');
+  await wait('#account.online');
   assert.equal(count(calls),0);
+  assert.equal(p.url(),origin+'/');
+  assert.equal(await p.getAttribute('#account','title'),'Test Learner · IE11');
+  await p.reload();await wait('#account.online');
+  assert.equal(p.url(),origin+'/');
+  assert.equal(await p.isVisible('#access'),false);
+  assert.equal(calls.filter(x=>x==='bw_class_claim').length,1);
+  await p.click('footer a[href="/hoc"]');
+  await wait('#vv-cards');
   assert(!files.includes('/flashcard-photos.js')&&!files.includes('/vocab-video.js'));
   await p.click('#vv-video');await wait('[data-video-index]');
   assert(!files.includes('/flashcard-photos.js'));
@@ -127,6 +136,7 @@ async function study(browser,mobile){
   await p.evaluate(()=>localStorage.clear());
   files.length=0;
   await goto('/practice.html?skill=reading');await wait('#bw-claim-form select:enabled');
+  assert.equal(p.url(),origin+'/');
   assert(!files.some(f=>/listening-|cambridge|cam-course|flashcard-photos|practice-workbench/.test(f)));
   assert.deepEqual(errors,[]);
  }catch(e){console.error(p.url(),errors,calls,(await p.locator('body').innerText()).slice(0,250));throw e}

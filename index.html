@@ -18,6 +18,7 @@
 <title>Bandwing IELTS • Học IELTS cùng Bandwing</title>
 <link rel="icon" href="/bandwing-icon.webp">
 <link rel="stylesheet" href="/home/home.css?v=40e5210fabda">
+<link rel="stylesheet" href="/home/access.css?v=424977ba56a8">
 </head>
 <body id="home">
 <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -35,6 +36,7 @@
 <symbol id="close" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></symbol>
 <symbol id="steps" viewBox="0 0 24 24"><path d="M2 20h7v-6h6V8h7M3 11l5-6m-5 0h5v5"/></symbol>
 </svg>
+<div id="campus" inert>
 <a class="skip" href="#skills">Đến phần chọn kỹ năng</a>
 <header id="bar">
  <div class="shell row">
@@ -49,7 +51,7 @@
   </nav>
   <div class="tools">
    <button id="weather" class="round" aria-label="Tắt hiệu ứng tuyết" aria-pressed="true" title="Tắt hiệu ứng tuyết"><svg class="ico" aria-hidden="true"><use href="#snow"/></svg></button>
-   <button class="login" data-dialog="login"><svg class="ico" aria-hidden="true"><use href="#person"/></svg>Vào lớp</button>
+   <button class="login" id="account" aria-haspopup="dialog"><svg class="ico" aria-hidden="true"><use href="#person"/></svg><span>Đăng nhập</span></button>
    <button id="menu" aria-label="Mở menu" aria-controls="nav" aria-expanded="false"><svg class="ico" viewBox="0 0 24 24"><path d="M2 6h20M2 12h20M2 18h20"/></svg></button>
   </div>
  </div>
@@ -111,7 +113,7 @@
 </main>
 <footer class="shell">
  <a href="#home" class="brand"><img src="/bandwing-icon.webp" width="40" height="40" alt="">Bandwing <span>IELTS</span></a>
- <div><a href="/hoc">Học từ theo lớp</a><button data-dialog="base">Foundation</button><a href="/hoc?login=teacher">Dành cho giáo viên</a></div>
+ <div><a href="/hoc">Học từ theo lớp</a><button data-dialog="base">Foundation</button><a id="manage" href="/classes" hidden>Quản lý lớp</a></div>
  <a class="round top" href="#home" title="Về đầu trang" aria-label="Về đầu trang"><svg class="ico" aria-hidden="true"><use href="#arrow"/></svg></a>
 </footer>
 <canvas id="flakes" aria-hidden="true"></canvas>
@@ -120,15 +122,39 @@
  <h2 id="dialogtitle"></h2>
  <div id="inside"></div>
 </dialog>
-<template id="login">
- <h2>Vào lớp</h2>
- <a class="entry" href="/hoc"><svg class="ico" aria-hidden="true"><use href="#person"/></svg><span><b>Học sinh</b>Chọn lớp và nhập họ tên đã đăng ký.</span><svg class="ico" aria-hidden="true"><use href="#arrow"/></svg></a>
- <a class="entry" href="/hoc?login=teacher"><svg class="ico" aria-hidden="true"><use href="#academy"/></svg><span><b>Giáo viên</b>Đăng nhập để giao bài và xem kết quả.</span><svg class="ico" aria-hidden="true"><use href="#arrow"/></svg></a>
-</template>
+</div>
+<dialog id="access" aria-labelledby="welcome" closedby="none">
+ <div class="welcome">
+  <img src="/bandwing-icon.webp" alt="" width="56" height="56">
+  <h2 id="welcome" tabindex="-1">Đăng nhập Bandwing</h2>
+ </div>
+ <p id="checking" role="status">Đang kiểm tra phiên đăng nhập…</p>
+ <div id="sign-in" hidden>
+  <div class="roles" role="group" aria-label="Vai trò">
+   <button id="student-tab" aria-pressed="true">Học sinh</button>
+   <button id="teacher-tab" aria-pressed="false">Giáo viên</button>
+  </div>
+  <div id="student-form"></div>
+  <form id="staff-form" hidden>
+   <label>Email<input required name="email" type="email" autocomplete="username"></label>
+   <label>Mật khẩu<input required name="password" type="password" autocomplete="current-password"></label>
+   <button class="sun">Đăng nhập</button>
+  </form>
+ </div>
+ <div id="account-info" hidden>
+  <a class="sun" href="/classes" hidden>Quản lý lớp</a>
+  <button id="leave">Đăng xuất</button>
+ </div>
+ <div id="class-choice" hidden></div>
+ <div id="access-error" role="alert"></div>
+ <button id="retry" class="sun" hidden>Thử lại</button>
+ <button id="dismiss" class="round close" aria-label="Đóng" hidden><svg class="ico" aria-hidden="true"><use href="#close"/></svg></button>
+</dialog>
+<noscript>Vui lòng bật JavaScript để đăng nhập Bandwing.</noscript>
 <template id="help">
  <h2>Học cùng Bandwing</h2>
  <ol>
-  <li><b>Chọn kỹ năng</b><p>Chọn Listening, Reading, Speaking hoặc Writing. Với bài tập trên lớp, chọn đúng lớp và nhập họ tên đã đăng ký.</p></li>
+  <li><b>Chọn kỹ năng</b><p>Chọn Listening, Reading, Speaking hoặc Writing. Tên tài khoản ở góc trên bên phải. Bấm vào đó khi cần đổi người học.</p></li>
   <li><b>Làm bài</b><p>Chọn bài được giao. Nếu bài nghe có phần từ vựng bắt buộc, hãy học thẻ từ và đạt ít nhất 8/10 để mở đề.</p></li>
   <li><b>Xem lại câu sai</b><p>Đối chiếu đáp án với dẫn chứng. Với bài nghe, ghi dẫn chứng câu sai vào Read&amp;Fix rồi luyện chép chính tả.</p></li>
  </ol>
@@ -136,10 +162,14 @@
 </template>
 <template id="base">
  <h2>Foundation</h2>
- <p>Phần ôn ngữ pháp và cấu trúc câu này dành cho lớp IELTS 13. Vào lớp trước để mở bài học.</p>
+ <p>Phần ôn ngữ pháp và cấu trúc câu này dành cho lớp IELTS 13.</p>
  <a class="sun" href="/foundation">Mở Foundation <svg class="ico" aria-hidden="true"><use href="#arrow"/></svg></a>
 </template>
 <script src="/home/home.js?v=100bad81d916" defer></script>
+<script defer src="/vendor/supabase-2.121.0.js"></script>
+<script defer src="/config.js"></script>
+<script defer src="/classroom.js?v=57e2e52f9bd7"></script>
+<script defer src="/home/access.js?v=836152565a6b"></script>
 <!-- Font licenses in /home/font-licenses.txt -->
 </body>
 </html>

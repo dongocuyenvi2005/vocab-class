@@ -262,7 +262,7 @@ function teacherLogin(){
  if(teacher){if(confirm('Đăng xuất tài khoản giáo viên?'))run(async()=>{must(await db.auth.signOut());teacher=false;updateTeacherNav();await studentDashboard();});return;}
  show(header('Giáo viên','Sử dụng tài khoản giáo viên Bandwing hiện tại.',button('back-student','← Quay lại'))+'<div class="w-panel w-auth"><form id="teacher-form" class="w-form"><label>Email<input name="email" type="email" required autocomplete="username"></label><label>Mật khẩu<input name="password" type="password" required autocomplete="current-password"></label><button class="primary" type="submit">Đăng nhập</button></form></div>');
  bind('back-student',()=>run(studentDashboard));
- form('teacher-form',async f=>{must(await db.auth.signInWithPassword({email:clean(f.get('email')),password:String(f.get('password'))}));await detectTeacher();if(!teacher){await db.auth.signOut();throw Error('Tài khoản chưa được cấp quyền giáo viên.');}location.replace('classes.html');});
+ form('teacher-form',async f=>{must(await db.auth.signInWithPassword({email:clean(f.get('email')),password:String(f.get('password'))}));await detectTeacher();if(!teacher){await db.auth.signOut();throw Error('Tài khoản chưa được cấp quyền giáo viên.');}B.clear();location.replace('/');});
 }
 async function allRows(build){let out=[];for(let i=0;;i+=200){const page=must(await build().range(i,i+199));out.push(...page);if(page.length<200)return out;}}
 async function teacherDashboard(restore=false){

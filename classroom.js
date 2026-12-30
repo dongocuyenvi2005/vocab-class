@@ -66,12 +66,18 @@ window.BWClass=(()=>{
  const must=r=>{if(r.error)throw r.error;return r.data};
  const rpc=(db,n,a={})=>db.rpc(n,a).then(must);
  async function profile(db,id=get()){foundationVisibility(null);if(!id?.code)return null;const p=await rpc(db,'bw_class_profile',{p_code:id.code});foundationVisibility(p);return {...p,code:id.code};}
- async function login(db,host,onLogin,notify,existing=get()){
+ async function login(db,host,onLogin,notify,existing=get(),options={}){
   foundationVisibility(null);
+  // Sign in on the landing page for ordinary visits. Shared assignments
+  // keep their class and lesson target, including the original short URL.
+  const plain=/^\/(hoc|practice|writing)(?:\.html)?\/?$/.test(location.pathname)
+    && [...new URLSearchParams(location.search).keys()].every(key=>key==='skill');
+  if(plain&&!existing?.code){location.replace('/');return}
   // The name field can be used during the initial lookup. Never submit a
   // stale class list or replace an in-progress name when the request finishes.
   host.innerHTML='<div class="head"><h1>Học sinh</h1></div><div class="panel narrow stack"><h2>Chọn lớp và nhập tên</h2><form class="stack" id="bw-claim-form"><label><span class="label">Lớp</span><select required disabled name="class"><option value="">Đang tải lớp…</option></select></label><label><span class="label">Họ và tên</span><input required name="name" maxlength="100" minlength="2" autocomplete="name" value="'+esc(existing?.name||'')+'"></label><button class="primary" type="submit" disabled>Bắt đầu học</button></form><small>Nhập đúng họ tên trong danh sách lớp. Có thể đăng nhập bằng tên trên bất kỳ thiết bị nào.</small></div>';
   const form=host.querySelector('#bw-claim-form'),select=form.elements.namedItem('class'),submit=form.querySelector('button');
+  if(options.submitLabel)submit.textContent=options.submitLabel;
   form.onsubmit=e=>e.preventDefault();
   try{
    const classes=await rpc(db,'bw_class_list');
@@ -83,10 +89,10 @@ window.BWClass=(()=>{
    if(!form.isConnected)return;
    select.options[0].textContent='Chưa tải được lớp';
    submit.type='button';submit.textContent='Thử lại';submit.disabled=false;
-   submit.onclick=()=>{notify('');login(db,host,onLogin,notify,{...existing,name:form.elements.namedItem('name').value})};
+   submit.onclick=()=>{notify('');login(db,host,onLogin,notify,{...existing,name:form.elements.namedItem('name').value},options)};
    notify(e.message||String(e));return;
   }
-  const bind=(id,fn)=>{const f=document.getElementById(id);f.onsubmit=async e=>{e.preventDefault();const b=f.querySelector('button');if(b.disabled)return;b.disabled=true;try{await fn(new FormData(f))}catch(x){notify(x.message||String(x))}finally{b.disabled=false}}};
+  const bind=(id,fn)=>{const f=document.getElementById(id);f.onsubmit=async e=>{e.preventDefault();const b=f.querySelector('button');if(b.disabled)return;b.disabled=true;options.busy?.(true);try{await fn(new FormData(f))}catch(x){notify(x.message||String(x))}finally{b.disabled=false;options.busy?.(false)}}};
   bind('bw-claim-form',async f=>{if(linkClass()&&String(f.get('class'))!==linkClass())throw Error('Link này dành cho lớp khác. Hãy chọn đúng lớp được giao bài.');const enteredName=clean(f.get('name'));const secret=existing?.code&&!existing.roster_id&&clean(existing.name).toLowerCase()===enteredName.toLowerCase()?existing.code:code();const p=await rpc(db,'bw_class_claim',{p_class:String(f.get('class')),p_name:clean(f.get('name')),p_code:secret});const id={...p,code:secret};foundationVisibility(id);if(!save(id))notify('Trình duyệt không lưu được hồ sơ. Lần sau hãy nhập lại tên.');await onLogin(id)});
 
  }
