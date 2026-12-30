@@ -8,6 +8,14 @@ import { Voice } from './voice.mjs';
 import { analyze } from './coach.mjs?v=6';
 import { used, wordFor } from './words.mjs?v=7';
 
+import {createCoach, localState, installLocal} from './ai-coach.mjs?v=8';
+import {termUsed} from './intelligence.mjs?v=8';
+
+// Enable only after confirming Workers Free and the dedicated Pages binding.
+const cloudEnabled=location.hostname==='127.0.0.1'||location.hostname==='localhost';
+let useAI=false, aiLevel='auto', coach, install;
+const suggestions=(item=current)=>item.ai?.words || ideas(item.round,coachingTurns(item),item.recent);
+const usesTerm=(word,text)=>used(word,text)||(word.ai===true && termUsed(word.term,text));
 const rounds = [
   { id:'after', name:'Sau giờ học', question:'What do you usually do after school?',
     hint:'Nêu một hoạt động thường làm sau giờ học, rồi nói cảm nhận của em.',
@@ -77,7 +85,7 @@ function rememberTerms(items){
   if(!items.length)return;
   const terms=items.map(item=>item.term);
   recent=[...recent.filter(term=>!terms.includes(term)),...terms].slice(-12);
-  try{sessionStorage.setItem(recentKey,JSON.stringify(recent));}catch{}
+  try{sessionStorage.setItem(recentKey,JSON.stringify(recent.filter(t=>wordFor(t))));}catch{}
 }
 
 function message(text) {
@@ -126,12 +134,53 @@ function discard(){
   ++epoch;
   clearSuggestions();
   pendingCheck?.abort();
+  coach?.cancel();
+  install?.abort();
   hush();
   voice.release();
   urls.forEach(url=>URL.revokeObjectURL(url));
   urls.clear();
   current=prompt=draft=target=options=null;
   session=[];
+}
+function settings(){
+  return `<section class="coach-settings">
+    <div class="coach-row">
+      <label class="coach-switch"><input type="checkbox" id="ai-coach" aria-describedby="ai-info" ${useAI?'checked':''}> Gợi ý bằng AI</label>
+      <label class="coach-level">Mức luyện <select id="ai-level" ${useAI?'':'disabled'}>
+      ${['auto','4.0','5.5','6.5','7.5'].map(value=>`<option value="${value}" ${aiLevel===value?'selected':''}>${value==='auto'?'Theo câu trả lời':value==='4.0'?'Cơ bản · 4.0':value+'+'}</option>`).join('')}
+      </select></label>
+    </div>
+    <p id="ai-info">${cloudEnabled?'Ưu tiên AI trên máy. Nếu máy chưa có, phần chữ em xác nhận sẽ được gửi tới Cloudflare khi có lượt miễn phí.':'AI chạy trên máy khi trình duyệt hỗ trợ.'} Đừng nhập thông tin cá nhân.</p>
+    <div id="ai-state" role="status"></div>
+  </section>`;
+}
+async function refreshAI(){
+  const box=$('#ai-state');
+  if(!box)return;
+  $('#ai-level').disabled=!useAI;
+  box.textContent='';
+  if(!useAI)return;
+  const state=await localState();
+  if(!box.isConnected||!useAI)return;
+  if(!cloudEnabled && state!=='available')$('#ai-level').disabled=true;
+  if(state==='available')box.textContent='AI trên máy đã sẵn sàng. Gợi ý có thể bằng tiếng Anh.';
+  else {
+    box.textContent=cloudEnabled?'Khi AI bận, em vẫn luyện tiếp với kho gợi ý của Bandwing.':
+      state==='unavailable'?'Trình duyệt này chưa hỗ trợ AI trên máy. Em vẫn luyện được với kho gợi ý của Bandwing.':'Cần tải mô hình một lần để dùng AI. Em có thể luyện ngay với kho gợi ý của Bandwing.';
+    if(['downloadable','downloading'].includes(state))box.innerHTML+=' '+btn('install-ai','Tải AI trên máy (vài GB)','text');
+  }
+}
+async function downloadAI(b){
+  const task=install=new AbortController();
+  b.disabled=true;
+  b.textContent='Đang chuẩn bị tải…';
+  try{
+    await installLocal(task.signal,n=>{if(b.isConnected)b.textContent='Đang tải AI · '+n+'%';});
+    if(b.isConnected)refreshAI();
+  }catch{
+    if(b.isConnected&&!task.signal.aborted){b.disabled=false;b.textContent='Chưa tải được. Thử lại';}
+  }
 }
 function landing() {
   discard();
@@ -164,15 +213,18 @@ function landing() {
     <section class="demos" aria-label="Ba phần luyện nói">${cards}</section>
     <section class="start ${solo()?'separate':'guided'}">
       ${solo()?`<label class="choose">Câu luyện <select id="topic">${rounds.map((r,i)=>`<option value="${i}" ${selected===i?'selected':''}>${i+1}. ${r.name}</option>`).join('')}</select></label>`:''}
+      ${settings()}
       <div class="actions">${btn('start','Bắt đầu luyện '+icon('next'),'solid big')}${btn('type-start','Thử bằng chữ','outline')}</div>
       <div class="notice">
         ${voice.supportsSTT?`<label><input type="checkbox" id="autotext" ${autoText?'checked':''}> Tự chép lời tiếng Anh</label><span>Trình duyệt có thể gửi giọng nói tới dịch vụ nhận dạng của hãng.</span>`:'<span>Máy chưa hỗ trợ tự chép lời. Em có thể ghi âm rồi nhập lại câu trả lời.</span>'}
         <span>Bandwing chỉ giữ bản ghi trong buổi luyện này.</span>
       </div>
     </section>`,false);
+  if(useAI)refreshAI();
 }
 function begin(asText) {
   discard();
+  coach=useAI && (cloudEnabled||!$('#ai-level')?.disabled)?createCoach({cloud:cloudEnabled}):null;
   typing=asText;
   voice.transcribe=autoText;
   index=solo()?selected:0;
@@ -183,28 +235,56 @@ function newRound(){
   session.push(current);
   if(solo() && focus===2) return vocabulary();
   if(solo() && focus===1) {
-    step=1;
-    setView('seed',frame(`<h2 lang="en">${round().question}</h2>
-      <p>Dùng câu mẫu hoặc nhập câu của em để nhận câu hỏi tiếp theo.</p>
-      <label class="field">Câu trả lời ban đầu<textarea id="seed" lang="en" maxlength="1200" rows="3">${esc(round().seedText)}</textarea></label>
-      <p id="seed-error" class="feedback" role="status"></p>
-      <div class="actions">${btn('start-follow','Câu hỏi tiếp theo '+icon('next'),'solid')}</div>`));
-    return;
+    return newSeed();
   }
   ask(0,round());
 }
-function startFollow() {
+function newSeed(answer=round().seedText){
+    step=1;
+    setView('seed',frame(`<h2 lang="en">${round().question}</h2>
+      <p>Dùng câu mẫu hoặc nhập câu của em để nhận câu hỏi tiếp theo.</p>
+      <label class="field">Câu trả lời ban đầu<textarea id="seed" lang="en" maxlength="1200" rows="3">${esc(answer)}</textarea></label>
+      <p id="seed-error" class="feedback" role="status"></p>
+      <div class="actions">${btn('start-follow','Câu hỏi tiếp theo '+icon('next'),'solid')}</div>`));
+    return;
+}
+async function consult(history,mode,inline=false){
+  const token=++epoch;
+  const payload={round:round().id,mode,level:aiLevel,recent:current.recent.filter(t=>!(/comfort zone/i.test(t))),
+    turns:history.slice(-2).map(({question,answer})=>({question,answer}))};
+  const waiting=`<p class="muted" role="status">Đang tìm cách phát triển ý của em…</p>
+    <div class="actions">${btn('cancel-ai','Dùng gợi ý có sẵn')}</div>`;
+  if(inline)$('#vocab-options').innerHTML=waiting;
+  else setView('planning',frame(waiting));
+  const result=await coach.suggest(payload);
+  if(token!==epoch)return false;
+  current.ai=result.words?.length?result:null;
+  if(result.notice)message(result.notice);
+  return true;
+}
+function askFollow(follow){
+  if(document.hidden||$('#exit').open){
+    step=1;
+    prompt=typing||follow.ai?follow:audiblePrompt(follow,round());
+    return paused('Đã tạm dừng trước câu hỏi tiếp theo.');
+  }
+  return ask(1,follow);
+}
+const aiQuestion=()=>current.ai?.follow && {question:current.ai.follow,hint:current.ai.hint,ai:true};
+async function startFollow() {
   const answer=clean($('#seed').value);
   if(!answer) return $('#seed').focus();
   const seed={...round(),answer,seed:true};
-  const follow=nextFollowup(round(),[seed]);
+  if(coach && !await consult([seed],'dialogue'))return;
+  const follow=aiQuestion()||nextFollowup(round(),[seed]);
   if(!follow) {
+    if(coach)newSeed(answer);
     const info=$('#seed-error');
     info.innerHTML='Câu này đã có nhiều ý. Em có thể đổi câu để luyện hỏi tiếp hoặc '+btn('reset-seed','dùng lại câu mẫu','text')+'.';
     return;
   }
   turns().push(seed);
-  ask(1,follow);
+  askFollow(follow);
 }
 function frame(body) {
   const n=solo()?'Luyện riêng':`Lượt ${index+1}/${rounds.length}`;
@@ -233,7 +313,10 @@ function modelAudio(line) {
 }
 function modelLine(item,canPlay=true) {
   if(!item.example)return "";
-  const text=markedExample(item).map(part=>part.bold?'<mark>'+esc(part.text)+'</mark>':esc(part.text)).join('');
+  const start=item.ai?item.example.toLowerCase().indexOf(item.term.toLowerCase()):-1;
+  const parts=start<0?markedExample(item):[{text:item.example.slice(0,start)},
+    {text:item.example.slice(start,start+item.term.length),bold:true},{text:item.example.slice(start+item.term.length)}];
+  const text=parts.map(part=>part.bold?'<mark>'+esc(part.text)+'</mark>':esc(part.text)).join('');
   return `<div class="model-line"><span lang="en">${text}</span>${canPlay?modelAudio(item.example):''}</div>`;
 }
 function basis(item){
@@ -256,6 +339,11 @@ function coaching(item,canPlay=true){
 function showIdeas(value) {
   const box=$('#development');
   if(!box)return;
+  if(coach && turns().length<2){
+    box.hidden=!value;
+    box.innerHTML='<p class="muted">Kiểm tra lại lời của em rồi bấm Tiếp tục để nhận gợi ý.</p>';
+    return;
+  }
   const history=value?[...turns(),{...prompt,answer:value}]:turns();
   const list=value?ideas(round(),history,current.recent):[];
   const item=list[0];
@@ -270,8 +358,9 @@ function question(controls=true) {
   return `${step===1?contextLine():''}
     <div class="question"><h2 lang="en">${esc(prompt.question)}</h2>${(controls && (hasVoice(prompt.question)||!window.Audio))?speaker(prompt.question,'Nghe lại câu hỏi'):''}</div>
     ${step===2?`<div class="word"><strong lang="en">${esc(target.term)}</strong> <span>${esc(target.meaning)}</span></div>`:''}
+    ${prompt.ai?`<small class="ai-origin">${esc(current.ai?.provider)} · Câu hỏi theo lời em</small>`:''}
     <details class="hint"><summary>Gợi ý trả lời</summary><p>${esc(prompt.hint)}</p>
-      ${step===1&&!controls?coaching(ideas(round(),turns(),current.recent)[0],false):''}
+      ${step===1&&(!controls||current.ai)?coaching(suggestions()[0],false):''}
       ${step===2&&target?coaching(target,false):''}
     </details>`;
 }
@@ -282,7 +371,7 @@ function forgetDraft(){
 async function ask(phase,questionData,repeat=false){
   const token=++epoch;
   step=phase;
-  prompt=phase===1&&!typing?audiblePrompt(questionData,round()):questionData;
+  prompt=phase===1&&!typing&&!questionData.ai?audiblePrompt(questionData,round()):questionData;
   forgetDraft();
   recordingStatus='';
   if(typing) {
@@ -406,7 +495,7 @@ function inspectAnswer(editing=false){
   insight.hidden=!value || (valid && step!==2);
   if(!valid) insight.textContent='Em nhập câu trả lời bằng tiếng Anh nhé.';
   else if(step===2) {
-    const match=used(target,value);
+    const match=usesTerm(target,value);
     insight.classList.toggle('success',match);
     insight.textContent=match?'Đã nhận ra “'+target.term+'” trong câu của em.':'Chưa thấy “'+target.term+'”. Em có thể thử lại hoặc tiếp tục.';
   }
@@ -415,29 +504,34 @@ async function accept() {
   const answer=clean($('#answer').value);
   if(!/[a-z]/i.test(answer))return;
   const item={...prompt,...draft,answer};
+  delete item.ai;
   delete item.text;
   draft=null;
   if(step===2){
-    current.vocab={...item,target,hit:used(target,answer)};
+    current.vocab={...item,target,hit:usesTerm(target,answer)};
     return advance();
   }
   turns().push(item);
+  if(coach && turns().length<=2){
+    const dialogue=step===0 && !(solo() && focus===0);
+    if(!await consult(turns(),dialogue?'dialogue':'summary'))return;
+    if(current.ai){
+      if(dialogue && aiQuestion())return askFollow(aiQuestion());
+      return finishConversation();
+    }
+    if(step===1 && prompt.ai)return finishConversation();
+  }
   if(solo() && focus===0) return advance();
   let follow=nextFollowup(round(),turns());
-  if(follow && globalThis.LanguageModel?.availability) {
+  if(!coach && follow && globalThis.LanguageModel?.availability) {
     const token=++epoch;
     pendingCheck=new AbortController();
     setView('planning',frame('<p role="status">Đang kiểm tra ý đã trả lời trên thiết bị…</p>'));
     follow=await checkMeaning(round(),turns(),follow,pendingCheck.signal);
     if(token!==epoch) return;
     pendingCheck=null;
-    if(follow && (document.hidden || $('#exit').open)) {
-      step=1;
-      prompt=typing?follow:audiblePrompt(follow,round());
-      return paused('Đã tạm dừng trước câu hỏi tiếp theo.');
-    }
   }
-  if(follow) return ask(1,follow);
+  if(follow) return askFollow(follow);
   finishConversation();
 }
 function finishConversation(){
@@ -468,8 +562,8 @@ async function rephrase(b) {
   $('#alternative').innerHTML='<div class="idea-heading">Một cách nói khác</div>'+modelLine({...target,example:line});
 }
 function vocabCard(){
-  return `<div class="word-main"><div><strong lang="en">${esc(target.term)}</strong> ${speaker(target.term,'Nghe từ gợi ý')}</div>
-    <span lang="en" class="ipa">${esc(target.ipa)}</span><p>${esc(target.meaning)}</p></div>
+  return `<div class="word-main"><div><strong lang="en">${esc(target.term)}</strong> ${!target.ai||hasVoice(target.term)?speaker(target.term,'Nghe từ gợi ý'):''}</div>
+    ${target.ipa?`<span lang="en" class="ipa">${esc(target.ipa)}</span>`:''}<p>${esc(target.meaning)}</p></div>
     <div class="example personal">
       ${guidance(target,true,false)}
       <div id="alternative"></div>
@@ -492,13 +586,30 @@ function chooseWord(position){
   hush();
   target=options[position];
   $('#vocab-options').innerHTML=vocabOptions(position);
-  if(target)enableLocalRewrite();
+  if(target&&!target.ai)enableLocalRewrite();
+}
+async function requestIdea(){
+  if(!coach||!current.seedIdea)return $('#seed-idea').focus();
+  clearSuggestions();
+  const b=$('[data-do="idea-ai"]');
+  if(b.disabled)return;
+  b.disabled=true;
+  if(!await consult(coachingTurns(),'summary',true))return;
+  options=suggestions();
+  rememberTerms(options);
+  chooseWord(0);
+  b.disabled=false;
 }
 function editIdea(now=false){
   clearSuggestions();
   hush();
   const field=$('#seed-idea');
+  ++epoch;
+  coach?.cancel();
+  current.ai=null;
   current.seedIdea=clean(field.value);
+  const b=$('[data-do="idea-ai"]');
+  if(b)b.disabled=!current.seedIdea;
   target=null;
   options=[];
   const update=()=>{
@@ -513,7 +624,7 @@ function editIdea(now=false){
 function vocabulary(){
   ++epoch;
   step=2;
-  options=ideas(round(),turns(),current.recent);
+  options=suggestions();
   rememberTerms(options);
   target=options[0];
   const info=analyze(round(),turns());
@@ -526,10 +637,11 @@ function vocabulary(){
     <label class="field seed-idea">${solo()?'Ý của em':'Em nói rõ hơn một chút nhé'}
       <span>${esc(round().hint)}</span><textarea id="seed-idea" rows="2" maxlength="1200" aria-describedby="seed-help" placeholder="Nhập câu trả lời hoặc vài ý chính…"></textarea></label>
       <div class="muted" id="seed-help">Gợi ý sẽ đổi khi em sửa câu. ${solo()?btn('use-idea','Dùng câu mẫu','text'):'Câu trả lời đã ghi vẫn được giữ nguyên.'}</div>
+    ${coach?btn('idea-ai','Gợi ý AI cho ý này','outline','disabled'):''}
     ${target?'</details>':''}
     <div id="vocab-options" aria-live="polite">${vocabOptions()}</div>`));
-  if(target)enableLocalRewrite();
-  else $('#seed-idea').focus({preventScroll:true});
+  if(!target)$('#seed-idea').focus({preventScroll:true});
+  else if(!target.ai)enableLocalRewrite();
 }
 function advance() {
   ++epoch;
@@ -541,18 +653,19 @@ function advance() {
 function advice(item){
   const data=analyze(item.round,coachingTurns(item));
   if(item.vocab && !item.vocab.hit) return 'Chưa nhận ra “'+item.vocab.target.term+'” trong lần nói lại. Em kiểm tra bản ghi chữ nhé.';
-  if(item.vocab?.target?.answered)return 'Em đã bổ sung chi tiết cho ý của mình. Thử nghe lại hai lượt và nối chúng thành một câu trả lời.';
+  if(item.ai)return (item.vocab?.target||item.ai.words[0]).tip;
+  if(item.vocab?.target?.answered)return 'Em đã bổ sung chi tiết cho ý của mình. Thử nối hai ý thành một câu trả lời.';
   if(item.vocab?.target?.source)return item.vocab.target.tip;
   if(!item.turns.length) return 'Dùng lại cụm này với một trải nghiệm thật của em.';
   if(!data.relevant) return 'Thử trả lời trực tiếp bằng một hoạt động hoặc một lựa chọn cụ thể.';
-  if(!data.covered.includes('why')) return 'Nghe lại xem em đã giải thích lý do cho lựa chọn của mình chưa.';
-  if(item.round.id==='childhood') return 'Nghe lại các động từ kể chuyện hồi nhỏ và kiểm tra thì quá khứ.';
+  if(!data.covered.includes('why')) return 'Em đã giải thích lý do cho lựa chọn của mình chưa?';
+  if(item.round.id==='childhood') return 'Kiểm tra thì quá khứ của các động từ trong câu chuyện hồi nhỏ.';
   if(!data.covered.includes('detail')) return 'Em đã nêu lý do. Lần tới, thử minh họa bằng một chi tiết cụ thể.';
   return 'Em đã có lý do và chi tiết. Thử gộp các ý thành một câu trả lời liền mạch.';
 }
 function recap(item,i) {
   const data=analyze(item.round,coachingTurns(item));
-  const suggestion=item.vocab?.target||ideas(item.round,coachingTurns(item),item.recent)[0];
+  const suggestion=item.vocab?.target||suggestions(item)[0];
   const all=[...item.turns,...(item.vocab?[item.vocab]:[])];
   return `<details class="recap" ${i===0?'open':''}>
     <summary>${i+1}. ${esc(item.round.name)} <small>${all.filter(t=>!t.seed).length} câu trả lời</small></summary>
@@ -568,7 +681,7 @@ function recap(item,i) {
 }
 function results(){
   voice.release();
-  if(solo() && !current.vocab)rememberTerms(ideas(round(),turns(),current.recent).slice(0,1));
+  if(solo() && !current.vocab)rememberTerms(suggestions().slice(0,1));
   const answers=session.flatMap(s=>[...s.turns,...(s.vocab?[s.vocab]:[])]).filter(t=>!t.seed);
   const timed=answers.filter(t=>t.latencyMs!=null);
   const fast=timed.filter(t=>t.latencyMs<=3000).length;
@@ -581,7 +694,7 @@ function results(){
       ${timed.length?`<span>Phản xạ ≤ 3 s <b>${fast}/${timed.length}</b></span>`:''}
       ${attempts.length?`<span>Dùng từ gợi ý <b>${hits}/${attempts.length}</b></span>`:''}
     </div>
-    <p class="muted">${timed.length?'Thời gian tính từ khi mic bắt đầu ghi. Tiếng ồn có thể ảnh hưởng đến kết quả. ':''}Các gợi ý dựa trên lời chép và từ khóa, không dùng để chấm band IELTS.</p>
+    <p class="muted">${timed.length?'Thời gian tính từ khi mic bắt đầu ghi. Tiếng ồn có thể ảnh hưởng đến kết quả. ':''}Gợi ý dựa trên lời chép của em và có thể sai. Đây không phải điểm IELTS.</p>
     ${session.map(recap).join('')}
     ${answers.some(t=>t.url)?'<p class="muted">Nghe lại trước khi thoát. Bandwing sẽ xóa bản ghi khi em rời buổi luyện.</p>':''}
     <div class="actions">${btn('again',icon('replay')+' Luyện lại','solid')}${btn('home','Về Free Time')}</div>
@@ -599,7 +712,7 @@ function leave(){
   $('#exit').returnValue='stay';
   $('#exit').showModal();
 }
-$('#exit').addEventListener('close',()=>{if($('#exit').returnValue==='exit')landing();});
+$('#exit').addEventListener('close',()=>{if($('#exit').returnValue==='exit'){useAI=false;landing();}});
 document.addEventListener('click',event=>{
   const b=event.target.closest('[data-do]');
   if(!b||b.disabled)return;
@@ -607,6 +720,9 @@ document.addEventListener('click',event=>{
     case 'guided': case 'solo': mode=b.dataset.do;landing();break;
     case 'focus': focus=Number(b.dataset.index);landing();$('.start').scrollIntoView({block:'nearest'});break;
     case 'share':share();break;
+    case 'install-ai':downloadAI(b);break;
+    case 'cancel-ai':coach?.cancel();break;
+    case 'idea-ai':requestIdea();break;
     case 'speak':preview(b);break;
     case 'start':case 'type-start':begin(b.dataset.do==='type-start');break;
     case 'start-follow':startFollow();break;
@@ -628,10 +744,16 @@ document.addEventListener('click',event=>{
     case 'skip-word':advance();break;
     case 'again':begin(typing);break;
     case 'leave':leave();break;
-    case 'home':window.scrollTo(0,0);landing();break;
+    case 'home':useAI=false;window.scrollTo(0,0);landing();break;
   }
 });
 document.addEventListener('change',e=>{
+  if(e.target.id==='ai-coach'){
+    useAI=e.target.checked;
+    if(!useAI)install?.abort();
+    refreshAI();
+  }
+  if(e.target.id==='ai-level')aiLevel=e.target.value;
   if(e.target.id==='topic') selected=Number(e.target.value);
   if(e.target.id==='autotext') autoText=e.target.checked;
 });
@@ -642,7 +764,7 @@ document.addEventListener('input',e=>{
 document.addEventListener('keydown',e=>{
   if(e.target.id==='seed-idea' && e.key==='Enter' && !e.shiftKey && !e.isComposing){
     e.preventDefault();
-    return editIdea(true);
+    return coach?requestIdea():editIdea(true);
   }
   if(e.target.id==='answer' && e.key==='Enter' && !e.shiftKey && !e.isComposing){
     e.preventDefault();

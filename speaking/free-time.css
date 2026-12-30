@@ -279,3 +279,22 @@ audio{display:block;width:min(100%,510px);height:44px;margin:14px auto}
 .adjust summary{color:var(--accent);font-weight:700;cursor:pointer}
 .idea .idea-cue,.example.personal .idea-cue{margin:10px 0 0;color:var(--ink)}
 .idea-phrase,.basis q,.model-line>span,.idea-cue{overflow-wrap:anywhere}
+
+/* Keep the AI settings aligned with the existing lesson controls. */
+.coach-settings{min-width:0;text-align:left;font-size:clamp(13px,1vw,16px);line-height:1.45;color:var(--muted)}
+.coach-row,.coach-switch,.coach-level{display:flex;align-items:center;gap:9px}
+.coach-row{flex-wrap:wrap;justify-content:space-between;color:var(--ink);margin:0 0 7px}
+.coach-switch{font-size:1.17em;font-weight:700;min-height:40px}
+.coach-switch input{width:21px;height:21px;accent-color:var(--navy);margin:0}
+.coach-level{max-width:100%;flex-wrap:wrap}
+.coach-level select{flex:1 1 140px;min-width:140px;padding:7px 8px;min-height:42px}
+.coach-level:has(select:disabled){color:var(--muted)}
+.coach-level select:disabled{cursor:default}
+#ai-state:not(:empty){color:var(--ink);margin-top:5px}
+.ai-origin{display:block;margin-top:8px;color:var(--accent)}
+@media(max-width:625px){
+ .coach-row{gap:2px}
+ .coach-level{width:100%}
+ .coach-level:has(select:disabled){display:none}
+ .coach-switch{min-height:34px}
+}
