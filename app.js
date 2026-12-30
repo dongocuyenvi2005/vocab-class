@@ -112,36 +112,69 @@ function canWatchVocabVideo(p){
   return !state.admin && !!p?.active && !!p.roster_id &&
     ['0f7daece-d205-4a16-b669-e1c232a6e2c0','30244fd8-bba1-49f5-9893-d9a4ce79e7a7'].includes(p.class_id);
 }
-function vocabModes(video=false){
-  if(!canWatchVocabVideo(classProfile))return '';
-  return '<div class="vv-modes" role="group" aria-label="Cách học từ">'+
-    '<button type="button" id="vv-cards" aria-pressed="'+!video+'">Flashcard</button>'+
-    '<button type="button" id="vv-video" aria-pressed="'+video+'">Học qua video</button></div>';
+// A catalog number follows the item's original creation / addition time, not its title.
+function chronologicalVocab(items){
+  return items.map((item,i)=>({item,i,at:Date.parse(item.added_at||item.created_at||'')}))
+    .sort((a,b)=>(Number.isFinite(a.at)?a.at:Infinity)-(Number.isFinite(b.at)?b.at:Infinity)||a.i-b.i)
+    .map(x=>x.item);
+}
+const vocabNumber=i=>String(i+1).padStart(2,'0');
+function vocabGlyph(video=false){
+  return '<span class="vc-glyph '+(video?'vc-glyph-video':'vc-glyph-cards')+'" aria-hidden="true"><span>'+(video?'':'Aa')+'</span></span>';
+}
+function vocabHead(){
+  return `<div class="head vc-head"><h1>Học từ!</h1><div class="vc-head-right"><small>${esc(classProfile.name)}, ${esc(classProfile.class_name)}</small>${button('change-class-profile','Đổi học sinh')}</div></div>`;
+}
+function vocabCatalogTitle(title,detail){
+  return `<div class="vc-list-head"><div><h2>${title}</h2><small>${detail}</small></div>${button('vc-back','← Học từ')}</div>`;
 }
 function switchVocabStudent(){
   if(!confirm('Đổi học sinh?'))return;
   ++generation;leaveVocabVideo();B.clear();classProfile=null;state.deck=null;state.learner='';state.decks=[];renderHome();
 }
+function currentVocabVideo(profile,token){
+  return token===generation&&classProfile===profile&&canWatchVocabVideo(profile)&&B.get()?.code===profile.code;
+}
 async function openVocabVideo(){
   if(state.screen!=='study'||!canWatchVocabVideo(classProfile))return;
-  const profile=classProfile, token=++generation;
-  const btn=$('vv-video');
-  if(btn){btn.disabled=true;btn.textContent='Đang mở video…'}
+  const profile=classProfile,token=++generation,btn=$('vv-video');
+  if(btn){btn.disabled=true;btn.setAttribute('aria-busy','true');}
   let data;
   try{
     data=await B.rpc(db,'bw_vocab_video',{p_code:profile.code});
-    if(!data?.lesson||data.roster_id!==profile.roster_id||data.class_id!==profile.class_id||B.get()?.code!==profile.code)
+    if(data?.roster_id!==profile.roster_id||data?.class_id!==profile.class_id||!currentVocabVideo(profile,token))
       throw Error('Hồ sơ đã thay đổi. Vui lòng mở lại mục Học từ.');
     if(!window.BWVocabVideo)throw Error('Không tải được phần học qua video. Hãy tải lại trang.');
-  }finally{if(btn?.isConnected){btn.disabled=false;btn.textContent='Học qua video'}}
-  if(token!==generation||classProfile!==profile||!canWatchVocabVideo(profile))return;
+  }finally{if(btn?.isConnected){btn.disabled=false;btn.removeAttribute('aria-busy')}}
+  if(!currentVocabVideo(profile,token))return;
+  const lessons=chronologicalVocab((Array.isArray(data.lessons)?data.lessons:[data.lesson]).filter(l=>l&&typeof l.id==='string'&&typeof l.title==='string'&&Array.isArray(l.words)));
+  renderVocabVideoCatalog(lessons,profile,token);
+}
+function renderVocabVideoCatalog(lessons,profile,token){
+  if(!currentVocabVideo(profile,token))return;
+  state.screen='study';navMark('study');
+  html(vocabHead()+`<section class="vc-catalog" aria-label="Danh sách video">
+    ${vocabCatalogTitle('Học qua video',`${lessons.length} video`)}
+    ${lessons.length?`<div class="vc-item-grid">${lessons.map((lesson,i)=>`<button type="button" class="vc-item vc-video-item" data-video-index="${i}">
+      <span class="vc-item-top"><span class="vc-number">${vocabNumber(i)}</span>${vocabGlyph(true)}</span>
+      <span class="vc-item-name">${esc(lesson.title)}</span><span class="vc-meta">${lesson.words.length} từ vựng · Phụ đề song ngữ</span>
+      <span class="vc-video-cta">Xem video <span aria-hidden="true">→</span></span></button>`).join('')}</div>`:'<p class="vc-empty">Chưa có video nào được giao.</p>'}
+  </section>`);
+  bind('vc-back',()=>renderHome());bind('change-class-profile',switchVocabStudent);
+  $('app').querySelectorAll('[data-video-index]').forEach(b=>b.onclick=()=>{
+    const lesson=lessons[Number(b.dataset.videoIndex)];
+    if(lesson&&currentVocabVideo(profile,token))openVocabVideoLesson(lesson,lessons,profile,token);
+  });
+  window.scrollTo(0,0);
+}
+function openVocabVideoLesson(lesson,lessons,profile,token){
+  if(!currentVocabVideo(profile,token))return;
   state.screen='video';navMark('study');
-  html('<div class="vv-shell"><div class="vv-top">'+vocabModes(true)+
-    '<div class="vv-profile"><span>'+esc(profile.name)+' · '+esc(profile.class_name)+'</span>'+
-    button('change-class-profile','Đổi học sinh')+'</div></div><div id="vv-lesson"></div></div>');
-  bind('vv-cards',()=>run(()=>navigate('study',false)));
+  html('<div class="vv-shell"><div class="vv-top"><button type="button" id="vv-back-list" class="vc-player-back">← Danh sách video</button>'+
+    '<div class="vv-profile"><span>'+esc(profile.name)+' · '+esc(profile.class_name)+'</span>'+button('change-class-profile','Đổi học sinh')+'</div></div><div id="vv-lesson"></div></div>');
+  bind('vv-back-list',()=>renderVocabVideoCatalog(lessons,profile,token));
   bind('change-class-profile',switchVocabStudent);
-  closeVocabVideo=window.BWVocabVideo.mount($('vv-lesson'),data.lesson,profile.roster_id);
+  closeVocabVideo=window.BWVocabVideo.mount($('vv-lesson'),lesson,profile.roster_id);
   window.scrollTo(0,0);
 }
 window.addEventListener('storage',e=>{
@@ -267,31 +300,40 @@ function vocabActivity(event) {
     return {streak,count:words.size};
   } catch {return null;}
 }
-function renderHome(){
-  state.screen='study';navMark('study');
+function renderHome(view='hub'){
+  ++generation;state.screen='study';navMark('study');
   if(!classProfile){studentClassLogin();return;}
-  const published=state.decks.filter(d=>d.published),saved=readProgress(),activity=vocabActivity();
-  html(`<div class="head"><h1>Học từ!</h1><small>${esc(classProfile.name)}, ${esc(classProfile.class_name)}</small>${button("change-class-profile","Đổi học sinh")}</div>
-  <section class="polar-single" aria-labelledby="polar-vocab-title">
-    <div class="polar-single-intro"><h2 id="polar-vocab-title">Vocabulary</h2><p>Học từ vựng theo chủ đề, kiểm tra và củng cố kiến thức.</p></div>
-    ${vocabModes()}
-    ${saved?`<div class="polar-saved"><strong>Lượt học đã lưu</strong><p>${esc(saved.learner)} · ${esc(deckOf(saved.deck)?.name||"Bộ từ")} · ${saved.screen==="cards"?`Đã xem ${saved.seen.length}/${saved.studyWords.length} thẻ`:saved.screen==="quiz"?`Đã trả lời ${saved.answers.filter(x=>x!==null).length}/15 câu`:"Chưa đạt"}</p><div class="row">${button("resume-study","Tiếp tục học",true)}${button("discard-study","Bỏ lượt đã lưu")}</div></div>`:""}
-    ${published.length?`<form id="start-form" class="stack polar-study-form"><input type="hidden" name="name" value="${esc(classProfile.name)}">
-      <label><span class="label">Bộ từ</span><select name="deck" id="study-deck" required><option value="" disabled ${deckOf(state.deck)?.published?'':'selected'}>Chọn bộ từ</option>${published.map(d=>`<option value="${esc(d.id)}" ${d.id===state.deck?'selected':''}>${esc(d.name)}</option>`).join('')}</select></label>
-      <div class="row"><button type="submit" class="primary" name="mode" value="cards">Học Flashcard</button><button type="submit" name="mode" value="quiz">Kiểm tra ngay</button></div><small>Đã thuộc từ? Có thể làm bài kiểm tra ngay.</small>
-    </form>`:'<p class="muted">Chưa có bộ từ nào được mở.</p>'}
-  </section>
-  ${activity?`<div class="retro-stats" aria-label="Thống kê trên trình duyệt này">
-    <div title="Số ngày liên tiếp học thẻ hoặc nộp bài trên trình duyệt này"><strong>${activity.streak}</strong>ngày liên tiếp</div>
-    <div title="Số từ khác nhau đã trả lời đúng trên trình duyệt này"><strong>${activity.count}</strong>từ đã thuộc</div>
-  </div>`:''}`);
+  const published=chronologicalVocab(state.decks.filter(d=>d.published)),saved=readProgress(),activity=vocabActivity();
+  const canVideo=canWatchVocabVideo(classProfile);
+  const savedMarkup=saved?`<div class="polar-saved"><strong>Lượt học đã lưu</strong><p>${esc(saved.learner)} · ${esc(deckOf(saved.deck)?.name||"Bộ từ")} · ${saved.screen==="cards"?`Đã xem ${saved.seen.length}/${saved.studyWords.length} thẻ`:saved.screen==="quiz"?`Đã trả lời ${saved.answers.filter(x=>x!==null).length}/15 câu`:'Chưa đạt'}</p><div class="row">${button('resume-study','Tiếp tục học',true)}${button('discard-study','Bỏ lượt đã lưu')}</div></div>`:'';
+  const stats=activity?`<div class="retro-stats vc-stats" aria-label="Thống kê trên trình duyệt này"><div title="Số ngày liên tiếp học thẻ hoặc nộp bài trên trình duyệt này"><strong>${activity.streak}</strong>ngày liên tiếp</div><div title="Số từ khác nhau đã trả lời đúng trên trình duyệt này"><strong>${activity.count}</strong>từ đã thuộc</div></div>`:'';
+  if(view==='cards'){
+    html(vocabHead()+`<section class="vc-catalog" aria-label="Danh sách Flashcard">
+      ${vocabCatalogTitle('Flashcard',`${published.length} bộ từ vựng`)}
+      ${savedMarkup}
+      ${published.length?`<div class="vc-item-grid">${published.map((d,i)=>`<article class="vc-item vc-deck-item">
+        <div class="vc-item-top"><span class="vc-number">${vocabNumber(i)}</span>${vocabGlyph()}</div>
+        <h3 class="vc-item-name">${esc(d.name)}</h3>
+        <div class="vc-item-actions"><button type="button" class="primary" data-study-deck="${esc(d.id)}" data-study-mode="cards">Học Flashcard</button><button type="button" data-study-deck="${esc(d.id)}" data-study-mode="quiz">Kiểm tra ngay</button></div>
+      </article>`).join('')}</div>`:'<p class="vc-empty">Chưa có bộ từ nào được mở.</p>'}
+    </section>`);
+    bind('vc-back',()=>renderHome());bind('resume-study',()=>{const p=readProgress();if(p)resumeProgress(p);else renderHome('cards');});
+    bind('discard-study',()=>{if(confirm('Bỏ tiến độ đã lưu trên thiết bị này? Điểm đã nộp vẫn được giữ.')){clearProgress();renderHome('cards');}});
+    $('app').querySelectorAll('[data-study-deck]').forEach(b=>b.onclick=()=>{
+      const deck=deckOf(b.dataset.studyDeck);
+      if(!deck?.published||!classProfile)return;
+      if(readProgress()&&!confirm('Bắt đầu lượt mới và thay thế tiến độ đã lưu trên thiết bị này?'))return;
+      run(()=>startStudy(deck.id,clean(classProfile.name),b.dataset.studyMode==='cards'));
+    });
+  }else{
+    html(vocabHead()+`<section class="vc-catalog vc-hub" aria-label="Chọn cách học từ"><div class="vc-hub-grid">
+      <button type="button" id="vv-cards" class="vc-mode vc-mode-cards">${vocabGlyph()}<span class="vc-mode-copy"><strong>Flashcard</strong><small>${published.length} bộ từ vựng${saved?' · Có lượt học đã lưu':''}</small></span><span class="vc-mode-arrow" aria-hidden="true">→</span></button>
+      ${canVideo?`<button type="button" id="vv-video" class="vc-mode vc-mode-video">${vocabGlyph(true)}<span class="vc-mode-copy"><strong>Học qua video</strong><small>Phụ đề song ngữ · Luyện từ vựng</small></span><span class="vc-mode-arrow" aria-hidden="true">→</span></button>`:''}
+    </div></section>${stats}`);
+    bind('vv-cards',()=>renderHome('cards'));bind('vv-video',()=>run(openVocabVideo));
+  }
   bind('change-class-profile',switchVocabStudent);
-  bind('vv-video',()=>run(openVocabVideo));
-  bind('resume-study',()=>{const p=readProgress();if(p)resumeProgress(p);else renderHome();});
-  bind('discard-study',()=>{if(confirm('Bỏ tiến độ đã lưu trên thiết bị này? Điểm đã nộp vẫn được giữ.')){clearProgress();renderHome();}});
-  if($('start-form'))$('start-form').onsubmit=e=>{
-    e.preventDefault();if(readProgress()&&!confirm('Bắt đầu lượt mới và thay thế tiến độ đã lưu trên thiết bị này?'))return;const f=new FormData(e.currentTarget);const withCards=e.submitter?.value!=='quiz';run(()=>startStudy(String(f.get('deck')),clean(f.get('name')),withCards));
-  };
+  window.scrollTo(0,0);
 }
 async function startStudy(deck,name,withCards){
   if(name.length<2||name.length>100)throw new Error('Tên phải có 2–100 ký tự.');
@@ -711,4 +753,5 @@ function exportReport(){
   }
   catch(e){notice('Không thể kết nối: '+err(e));html('<button type="button" onclick="location.reload()">Tải lại</button>');}
 })();
+
 
