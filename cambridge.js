@@ -79,18 +79,19 @@ window.BWCambridge=(()=>{
      ]));
      return index.get(a).some(label=>label.includes(q));
    }
-   let previous=null;
+   let previous=null,shelf=null;
    function draw(searching=false){
      const q=norm(state.q);
      $('cam-books').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(!q&&Number(b.dataset.book)===state.book)));
      const results=sorted.filter(a=>matches(a,q));
      // Reuse identical results while typing. Reopening a book still refreshes its drafts.
-     if(searching&&previous?.length===results.length&&previous.every((a,i)=>a===results[i]))return;
+     if(searching&&previous?.length===results.length&&previous.every((a,i)=>a===results[i])){shelf?.(!!q);return;}
      $('cam-tests').innerHTML=results.map(card).join('')||'<p class="w-panel">'+(rows.length?'Không tìm thấy đề phù hợp.':'Chưa có đề Cambridge IELTS đang mở cho lớp này.')+'</p>';
-     previous=results;
+     previous=results;shelf?.(!!q);
    }
    function bind(action){
      const search=$('cam-search');
+     if(!teacher)shelf=window.BWBookShelf?.mount($('cam-tests'),$('cam-books'),scope+':cam',name(skill),()=>{state.q=search.value='';draw()});
      let timer;
      $('tab-vol').onclick=()=>{clearTimeout(timer);state.cam=false;activate()};
      $('tab-cam').onclick=()=>{clearTimeout(timer);state.cam=true;activate();draw()};

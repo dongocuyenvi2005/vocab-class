@@ -225,6 +225,7 @@ window.BWListening=(()=>{
    const picker=get('vol-books'),grid=get('vol-tests'),search=get('bw-find'),state=get('bw-state');
    const clear=get('bw-clear'),showAll=get('bw-all'),out=get('bw-found');
    const key='bw-volume:'+scope;
+   const shelf=student?window.BWBookShelf?.mount(grid,picker,scope,sectionName,()=>select(m.book)):null;
    const link=window.BWShort?.params?.();
    const slug=link?.get('lessonSlug')||link?.get('fullSlug')||'';
    const linked=Number(/^vol(\d+)test/.exec(slug)?.[1]);
@@ -260,9 +261,10 @@ window.BWListening=(()=>{
     out.textContent=!total?'Không có bài phù hợp.':across||m.state?total+' '+sectionName:books.find(b=>b.v===m.book).progress;
     // Only render matching rows. Full-test links still use every part in order.
     const next=results.flatMap(r=>r.hits);
-    if(previous?.length===next.length&&previous.every((u,i)=>u===next[i]))return;
+    if(previous?.length===next.length&&previous.every((u,i)=>u===next[i])){shelf?.(across);return;}
     previous=next;
     grid.innerHTML=results.map(r=>renderTest(r.v,r.name,r.units,r.hits)).join('');
+    shelf?.(across);
    }
    function select(v){
     m.last=null;m.all=false;remember(v);search.value='';draw();

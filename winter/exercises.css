@@ -1,0 +1,159 @@
+/* Approved Bandwing cream catalogue and navy exercise surfaces.
+   Scoped to student selectors and actual exercise modes; no catalogue data or answer rules. */
+body[data-page] {
+ --bw-midnight:#071a2c;--bw-navy:#102a42;--bw-navy-deep:#081e31;
+ --bw-paper:#fff7e6;--bw-paper-soft:#fbf5e8;--bw-frost:#f8efd9;
+ --bw-gold:#ffce75;--bw-ring:#496379;--bw-dim:#b8cbdc;
+}
+#practice-app :is(#vol-panel,#cam-panel):has(.bw-shelf){
+ background:var(--bw-paper);border:2px solid #26352e;border-radius:22px;
+ padding:clamp(14px,2vw,26px);box-shadow:var(--night-paper);color:#24352e;min-width:0;margin-right:7px
+}
+#practice-app .bw-shelf-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 0 15px}
+#practice-app .bw-shelf-head h2{font:400 clamp(20px,2.1vw,30px)/1.25 Bungee,Lexend,sans-serif;color:var(--ink);margin:0}
+#practice-app .bw-shelf-modes{display:flex;gap:4px;padding:4px;border:2px solid var(--ink);border-radius:12px;background:white}
+#practice-app .bw-shelf-modes button{font:600 14px Lexend,sans-serif;padding:7px 12px;border-radius:8px;background:white;color:var(--ink);border:1.5px solid transparent;box-shadow:none}
+#practice-app .bw-shelf-modes button[aria-pressed=true]{background:var(--yellow);border-color:var(--ink)}
+#practice-app :is(#vol-panel,#cam-panel):has(.bw-shelf) .cam-tools{background:none;border:0;box-shadow:none;padding:0;display:grid;gap:14px;margin-bottom:12px}
+#practice-app .bw-shelf-books{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(73px,1fr));gap:clamp(8px,1.2vw,16px);width:100%;padding:2px 2px 6px!important;overflow:visible!important}
+#practice-app .bw-shelf-books button{
+ position:relative;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+ height:clamp(82px,8vw,128px);width:100%;padding:10px 5px 13px 10px!important;background:white;border:2px solid #26352e;
+ border-radius:7px 13px 13px 7px;box-shadow:0 3px #26352e,inset 6px 0 #edf1f6,inset 7.5px 0 #bcc8d3;
+ color:var(--ink);transform:none!important
+}
+#practice-app .bw-shelf-books button .bw-book-label{font-size:clamp(11px,1.1vw,15px);font-weight:600;letter-spacing:.1em}
+#practice-app .bw-shelf-books button .bw-book-number{font:400 0/1 Bungee,sans-serif}
+#practice-app .bw-book-number::after{content:attr(data-display);font-size:clamp(24px,2.5vw,38px)}
+#practice-app .bw-shelf-books button::after{content:"";position:absolute;left:8px;right:4px;bottom:4px;height:5px;border-radius:2px;background:#fff1ce;box-shadow:0 -1px #bcc8d3}
+#practice-app .bw-shelf-books button[aria-pressed=true]{background:#30477f;color:white;border-color:var(--ink);box-shadow:0 3px #26352e,inset 6px 0 #253a71,inset 7.5px 0 #6379a9}
+#practice-app .bw-shelf-books button[aria-pressed=true]::before{content:"";position:absolute;top:-1px;right:12%;width:17%;height:22%;background:var(--yellow);clip-path:polygon(0 0,100% 0,100% 100%,50% 73%,0 100%)}
+#practice-app .bw-shelf-books button[aria-pressed=true]::after{background:#ffdd82}
+#practice-app :is(#vol-panel,#cam-panel):has(.bw-shelf) .bw-filters{margin:8px 0 12px}
+#practice-app .bw-shelf-stages{border-top:1.5px solid #c5c3b4;padding-top:14px}
+#practice-app .bw-shelf-stages h3{font:400 clamp(19px,1.8vw,27px)/1.3 Bungee,Lexend,sans-serif;color:var(--ink);margin:0 0 14px}
+#practice-app :is(.bw-shelf-tests,.bw-shelf-parts){display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:10px;margin-bottom:15px}
+#practice-app .bw-shelf-parts{grid-template-columns:repeat(auto-fit,minmax(135px,1fr))}
+#practice-app :is(.bw-shelf-tests,.bw-shelf-parts) button{min-height:46px;display:flex;align-items:center;justify-content:center;gap:7px;font:650 15px Lexend,sans-serif;border:1.7px solid #26352e;border-radius:11px;background:white;color:#26352e;box-shadow:0 3px #26352e;white-space:normal;transform:none}
+#practice-app .bw-shelf-tests button[aria-pressed=true]{background:#30477f;color:white;border-color:var(--ink)}
+#practice-app .bw-shelf-parts button[aria-pressed=true]{background:var(--yellow);color:var(--ink)}
+#practice-app .bw-shelf-parts .bw-n{width:25px;height:29px;font:700 15px Lexend,sans-serif;display:grid;place-items:center;flex:none;border:1.5px solid #14241c;box-shadow:1px 2px #14241c;border-radius:5px}
+#practice-app .bw-shelf-view{display:block;margin:0;padding:0}
+#practice-app .bw-shelf-view>.bw-test:not([data-shelf-card]){display:none!important}
+#practice-app .bw-shelf-view>.bw-test[data-shelf-card]{display:block;content-visibility:visible;contain:none;border:0;padding:0;background:none;box-shadow:none;margin:0;min-height:0}
+#practice-app .bw-shelf-view .bw-test:not(.bw-shelf-full)>header{display:none}
+#practice-app .bw-shelf-view .bw-test>div[data-find]:not(:has([data-shelf-part])),#practice-app .bw-shelf-view .bw-test>.bw-unit:not([data-shelf-part]),#practice-app .bw-shelf-view .bw-test.bw-shelf-full>div[data-find]{display:none!important}
+#practice-app .bw-shelf-view .bw-test.bw-shelf-full>header{border:1.7px solid #26352e;border-radius:14px;background:white;padding:12px;margin:0;box-shadow:0 3px #26352e}
+#practice-app .bw-shelf-view .bw-unit[data-shelf-part]{border:1.7px solid #26352e;border-radius:14px;min-height:70px;box-shadow:0 3px #26352e}
+#practice-app .bw-shelf-view .bw-unit[data-shelf-part] .bw-enter{font-size:0;width:auto;height:auto;border:1px solid #26352e;border-radius:10px;padding:9px 14px;background:#30477f;color:white;white-space:nowrap}
+#practice-app .bw-shelf-view .bw-unit[data-shelf-part] .bw-enter::after{content:"Chọn bài →";font:600 14px Lexend,sans-serif}
+#practice-app .bw-shelf [hidden],#practice-app .bw-shelf[hidden]{display:none!important}
+#practice-app :is(.bw-shelf-head,.bw-shelf,.bw-shelf-books) button:focus-visible{outline:3px solid #0873a1;outline-offset:3px}
+@media(max-width:600px){
+ #practice-app .bw-shelf-books{grid-template-columns:repeat(auto-fit,minmax(56px,1fr));gap:8px}
+ #practice-app .bw-shelf-books button{height:78px}
+ #practice-app :is(.bw-shelf-tests,.bw-shelf-parts){grid-template-columns:repeat(auto-fit,minmax(86px,1fr));gap:8px}
+ #practice-app .bw-shelf-parts button{font-size:13px;padding:8px 5px}
+ #practice-app .bw-shelf-view .bw-unit[data-shelf-part] .bw-enter{padding:6px}
+ #practice-app .bw-shelf-view .bw-unit[data-shelf-part] .bw-enter::after{content:"→";font-size:18px}
+}
+/* Workbenches have their own full-viewport painting layer; theme that layer,
+   not just the page underneath it. No moving artwork behind the answer fields. */
+body.bk-mode[data-page] #practice-app.bk-wide,
+body.bk-mode[data-page] #practice-app.bk-wide.sheet-mode{
+ background:#071a2c radial-gradient(ellipse at 85% 0%,#153a50 0%,#071a2c 56%,#041323 100%)!important;
+ padding:clamp(8px,1.2vw,20px)!important;gap:clamp(8px,1vw,16px)
+}
+body[data-page] .wb-shell{background:var(--bw-midnight);border:0;border-radius:0;box-shadow:none;gap:8px;color:var(--bw-frost)}
+body[data-page] .wb-shell .wb-toolbar,body[data-page] .wb-shell .wb-subbar,
+body[data-page] .wb-shell .wb-question-nav,body[data-page] .wb-shell .wb-footer,
+body[data-page] .wb-shell .wb-audio{background:var(--bw-paper);color:#14273b;border:1px solid #c6bdab;border-radius:10px}
+body[data-page] .wb-shell :is(.wb-headline small,#wb-progress,#wb-save-note){color:#465971}
+body[data-page=listening] .wb-shell .wb-columns{gap:12px}
+body[data-page=listening] .wb-shell :is(.wb-questions,.wb-passage){background:var(--bw-paper-soft);color:#162a3d;border:1px solid #d6c9ae;border-radius:16px}
+body[data-page=listening] .ct-sheet.ct-listening #wb-questions{--ct-text:#162a3d;--ct-blue:#225675;background:var(--bw-paper-soft)}
+body.bk-mode[data-page=listening] #practice-app.bk-wide.sheet-mode{--panel:#f8efd9;--paper:#fbf5e8}
+body.bk-mode[data-page=listening] #practice-app.sheet-mode :is(.paper-main,.paper-controls){
+ border:1.5px solid #e0d1ae;border-radius:16px;box-shadow:0 3px 0 #dfcda8,3px 5px 0 #e9d6b180
+}
+body[data-page=listening] #practice-app.sheet-mode .paper-label{border-radius:15px 15px 0 0}
+body[data-page=listening] #practice-app.sheet-mode form.paper-form{background:var(--paper)!important}
+body[data-page=reading] #practice-app.bk-wide .bk-top,body[data-page=reading] #practice-app.bk-wide .bk-bar{
+ background:var(--bw-navy);border:1px solid var(--bw-ring);border-radius:12px;color:var(--bw-frost)
+}
+body[data-page=reading] #practice-app.bk-wide .bk-heading small{color:var(--bw-dim)}
+body[data-page=reading] #practice-app.bk-wide .bk-spread.bw-panes,body[data-page=reading] .wb-shell .wb-columns{gap:clamp(10px,1.2vw,20px)}
+body[data-page=reading] #practice-app.bk-wide #bk-left,body[data-page=reading] .wb-shell .wb-passage,
+body[data-page=reading] .ct-sheet.ct-reading .ct-prose{
+ background:var(--bw-paper-soft);color:#162a3d;border:1px solid #dfd1b5;border-radius:17px;
+ box-shadow:inset 0 0 0 1px #fff4d240
+}
+body[data-page=reading] #practice-app.bk-wide #lis-submit,body[data-page=reading] .wb-shell .wb-questions,
+body[data-page=reading] .ct-sheet.ct-reading #wb-questions{
+ background:var(--bw-navy);color:var(--bw-frost);border:1px solid var(--bw-ring);border-radius:17px;
+ --ct-text:var(--bw-frost);--ct-blue:var(--bw-gold);--ct-line:#496379
+}
+body[data-page=reading] :is(#bk-left,.wb-passage)::before,body[data-page=reading] :is(.bk-questions,.wb-questions)::before{
+ display:block;margin:0 0 20px;padding:0 0 13px;border-bottom:1px solid currentColor;
+ font:400 clamp(17px,1.55vw,23px)/1.35 Bungee,Lexend,sans-serif;letter-spacing:0;content:"BÀI ĐỌC";color:#1b3347
+}
+body[data-page=reading] :is(.bk-questions,.wb-questions)::before{content:"CÂU HỎI";color:var(--bw-frost);border-color:var(--bw-ring)}
+body[data-page=reading] #practice-app :is(.bk-questions,.wb-questions) :is(h1,h2,h3,h4,p,.bk-group,.bk-num,.wb-q-no,.wb-multi-count){color:var(--bw-frost)}
+body[data-page=reading] #practice-app :is(.bk-questions,.wb-questions) :is(.bk-instruct,.bk-note,.wb-instructions,.ct-bank,.ct-guide,.wb-wordbank){
+ background:#18344c;color:#dce9f1;border-color:#496379
+}
+body[data-page=reading] #practice-app :is(.bk-questions,.wb-questions) :is(.bk-item,.wb-question){border-color:#3d5a70}
+body[data-page=reading] #practice-app :is(.bk-questions,.wb-questions) :is(.bk-num,.wb-q-no,.ct-index){background:#284963;color:#eaf4ff}
+body[data-page=reading] #practice-app :is(.bk-questions,.wb-questions) :is(input:not([type=radio]):not([type=checkbox]):not([type=hidden]),select){
+ background:var(--bw-navy-deep)!important;border:1px solid #6d879c!important;border-radius:8px;color:var(--bw-frost)!important;box-shadow:none
+}
+body[data-page=reading] #practice-app :is(.bk-questions,.wb-questions) :is(input,select):focus-visible{outline:2px solid var(--bw-gold)!important;outline-offset:2px}
+body[data-page=reading] #practice-app :is(.bk-questions,.wb-questions) :is(.wb-choice,.ct-choice label,.bk-options button){color:var(--bw-frost);background:#0a2135;border-color:#496379}
+body[data-page=reading] #practice-app :is(.bk-questions,.wb-questions) :is(.wb-choice:has(input:checked),.ct-choice label:has(:checked),.bk-options button[aria-pressed=true]){color:#13283a!important;background:#ffda8b!important;border-color:#ffce75}
+body[data-page=reading] #practice-app .ct-reading :is(.ct-table th,.ct-table td:first-child){background:#1b3953;color:var(--bw-frost)}
+body[data-page=reading] #practice-app :is(.bk-questions,.wb-questions) :is(mark,.bk-ink){color:#15293d}
+body[data-page=reading] #practice-app .wb-questions .wb-feedback.wb-correct{color:#174b33}
+body[data-page=reading] #practice-app .wb-questions .wb-feedback.wb-wrong{color:#8c2c2c}
+body[data-page=reading] #practice-app .wb-questions .wb-feedback p{color:inherit}
+@media(max-width:680px){
+ body.bk-mode[data-page] #practice-app.bk-wide,body.bk-mode[data-page] #practice-app.bk-wide.sheet-mode{padding:6px!important;gap:6px}
+ body[data-page=reading] #practice-app.bk-wide .bk-spread.bw-panes,body[data-page=reading] .wb-shell .wb-columns{gap:6px}
+ body[data-page=reading] #practice-app.bk-wide :is(#bk-left,#lis-submit),body[data-page=reading] .wb-shell :is(.wb-passage,.wb-questions){border-radius:10px;padding:13px}
+ body[data-page=reading] :is(#bk-left,.wb-passage)::before,body[data-page=reading] :is(.bk-questions,.wb-questions)::before{margin-bottom:10px;padding-bottom:7px}
+ body[data-page] .wb-shell{gap:4px}
+}
+/* Student composing only, not assignment management or teacher grading. */
+body[data-page=writing] #w-app .w-compose{grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);align-items:stretch;gap:clamp(16px,2vw,28px)}
+body[data-page=writing] #w-app .w-compose>.w-panel{
+ position:relative;background:var(--bw-navy);color:var(--bw-frost);border:1.5px solid var(--bw-ring);border-radius:22px;
+ padding:clamp(18px,2.6vw,36px);box-shadow:0 2px 0 #b2c6d24d,3px 5px 0 #d5e4ef22,0 12px 24px #020c1a55
+}
+body[data-page=writing] #w-app .w-compose>.w-panel>h2{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font:400 clamp(20px,2vw,28px)/1.3 Bungee,Lexend,sans-serif;color:var(--bw-frost);margin:0 0 24px}
+body[data-page=writing] #w-app .w-compose>.w-panel>h2 small{font:500 13px Lexend,sans-serif;margin-left:auto;color:var(--bw-dim)}
+body[data-page=writing] #w-app .w-compose #locked-prompt{color:var(--bw-frost);font-size:clamp(17px,1.5vw,22px);line-height:1.75}
+body[data-page=writing] #w-app .w-compose .w-prompt-title{color:var(--bw-gold)}
+body[data-page=writing] #w-app .w-compose .w-compose-min{color:var(--bw-gold);font-size:14px;padding-top:18px;border-top:1px solid #496379;margin-top:24px}
+body[data-page=writing] #w-app .w-compose>.w-panel>.w-note,body[data-page=writing] #w-app .w-compose #essay-form .w-note,body[data-page=writing] #w-app .w-compose .w-meta{color:var(--bw-dim)}
+body[data-page=writing] #w-app .w-compose #essay{
+ min-height:clamp(360px,53vh,650px);background:var(--bw-paper-soft);color:#162a3d;font-size:clamp(17px,1.4vw,21px);
+ border:1.5px solid #e2d3af;border-radius:14px;box-shadow:inset 0 2px 8px #24324618;padding:clamp(16px,2vw,26px)
+}
+body[data-page=writing] #w-app .w-compose #essay::placeholder{color:#65798b}
+body[data-page=writing] #w-app .w-compose #essay:focus{outline:2px solid var(--bw-gold);outline-offset:2px}
+body[data-page=writing] #w-app .w-compose #word-count{color:var(--bw-gold);font-weight:600}
+body[data-page=writing] #w-app .w-compose #submit-essay{background:var(--yellow);color:var(--ink);border-radius:12px;justify-self:end;min-width:160px}
+body[data-page=writing] #w-app .w-compose .w-revision{color:#18293d}
+@media(max-width:950px){body[data-page=writing] #w-app .w-compose{grid-template-columns:minmax(0,1fr)}}
+@media print{body[data-page] #practice-app :is(#bk-left,#lis-submit,.wb-passage,.wb-questions),body[data-page=writing] #w-app .w-compose>.w-panel{background:white!important;color:#111!important}}
+#practice-app .bw-shelf-parts .bw-n1{background:#cf4543;color:white}
+#practice-app .bw-shelf-parts .bw-n2{background:#3a5394;color:white}
+#practice-app .bw-shelf-parts .bw-n3{background:#22744b;color:white}
+#practice-app .bw-shelf-parts .bw-n4{background:#8056a1;color:white}
+body[data-page=writing] #w-app .w-compose #word-count{font:600 14px Lexend,sans-serif;color:var(--bw-gold)}
+/* Avoid an extra nested shadow inside the outer selector frame. */
+body[data-page] #practice-app .bw-shelf-view>.bw-test[data-shelf-card]{box-shadow:none!important}
+body[data-page=reading] #practice-app.bk-wide .bk-top #bk-time{background:#eaf1e9;color:#142c40;border:1px solid #a9c2b6}
+body[data-page=reading] #practice-app.bk-wide .bk-questions p{font-family:Lexend,Arial,sans-serif}
+body[data-page=reading] #practice-app.bk-wide #lis-send.primary{background:var(--bw-gold);color:#102638;border-color:#d9a650}
+body[data-page=reading] #practice-app.bk-wide .bk-questions :is(.bk-options button):focus-visible{outline:2px solid var(--bw-gold);outline-offset:2px}
+body[data-page=writing] #w-app .w-compose .w-main-question{color:var(--bw-gold);font-weight:650}
