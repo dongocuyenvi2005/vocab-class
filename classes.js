@@ -138,7 +138,11 @@ async function openClass(id){
    db=window.supabase.createClient(cfg.url,cfg.key,{auth:{storageKey:'vocab-class-auth-v1',persistSession:true,autoRefreshToken:true}});
    const ses=must(await db.auth.getSession()).session;
    if(!ses||!must(await db.from('ev_admins').select('user_id').eq('user_id',ses.user.id).maybeSingle())){
-     location.replace('./?login=teacher');return;
+     // A copied URL for an existing video opens the student lesson, not teacher sign-in.
+     const video=params.get('video');
+     if(view==='video-editor'&&video&&video.length<=140)location.replace('./?video='+encodeURIComponent(video));
+     else location.replace('./?login=teacher');
+     return;
    }
    if(view==='video-editor'){
      app.className='';T.mount(db,null,'video-editor');

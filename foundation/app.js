@@ -16,6 +16,31 @@ const fold=(label,body,open=false)=>`<details${open?' open':''}><summary>${esc(l
 const titles={mark:'Nhận diện',order:'Xếp câu',gap:'Điền từ',fix:'Sửa lỗi',translate:'Dịch Việt – Anh',build:'Viết theo yêu cầu',free:'Tự viết'};
 let db,lessons,profile,cls,home,person,run,unit,view,busy=false,timer,dirty=false,pending=Promise.resolve();
 const isUnit=s=>/^u\d+$/.test(s);
+const deepSlot=params.get('lesson')||'',deepActivity=params.get('activity')||'';
+const publicSlot=s=>isUnit(s)&&+s.slice(1)>=1&&+s.slice(1)<=10?s:s==='test'?'test':s==='daily'||/^d:\d{4}-\d{2}-\d{2}$/.test(s)?'daily':'';
+function foundationLink(slot,activity=''){return B.studentLink('foundation.html',cls?.id||profile?.class_id,{lesson:slot,activity:activity||null});}
+function lessonURL(slot,activity=''){const safe=publicSlot(slot);if(safe)window.history.replaceState(null,'',foundationLink(safe,activity));}
+function homeURL(){const u=new URL('foundation.html',location.href);if(cls){u.searchParams.set('mode','teacher');u.searchParams.set('class',cls.id)}window.history.replaceState(null,'',u);}
+async function restoreLesson(){
+ if(!deepSlot)return;
+ const slot=publicSlot(deepSlot);
+ if(!slot){notice('Không tìm thấy bài Foundation này.');return;}
+ if(cls){
+  if(isUnit(slot)){study(+slot.slice(1));if(deepActivity==='practice'){unit=+slot.slice(1);run=await api('preview',{unit,form:1});showResult(true)}}
+  else if(slot==='test'){unit=0;run=await api('preview',{unit,form:0});showResult(true)}
+  return;
+ }
+ if(isUnit(slot)){
+  const n=+slot.slice(1);
+  study(n);
+  if(deepActivity==='practice'){
+   if(!unlocked(n)){notice('Hoàn thành các bài trước để mở bài tập này.');return;}
+   await openRun('start',{slot});
+  }
+ }else if(slot==='daily'&&!completedTest(home.runs)){notice('Hoàn thành kiểm tra đầu vào trước khi luyện hằng ngày.');}
+ else await openRun('start',{slot});
+}
+
 const title=n=>n===11?'Modal + động từ nguyên mẫu':lessons[n-1]?.title||'';
 const label=s=>s==='test'?'Kiểm tra đầu vào':isUnit(s)?'Unit '+pad(+s.slice(1))+' · '+title(+s.slice(1)):s.startsWith('w:')?'Writing · '+title(+s.split(':')[2]):'Daily Practice · '+date(s.slice(2));
 const unitOf=s=>s.startsWith('w:')?(+s.split(':')[2]===11?2:+s.split(':')[2]):isUnit(s)?+s.slice(1):0;
@@ -114,14 +139,16 @@ async function dashboard(){
  clearTimeout(timer);const fresh=await api(cls?'class':'home');
  run=null;person=null;home=fresh;
  if(cls)teacherHome();else studentHome();
+ homeURL();
 }
 function study(n){
- unit=n;
+ if(!Number.isInteger(n)||n<1||n>lessons.length)throw Error('Không tìm thấy Unit.');
+ unit=n;lessonURL('u'+n);
  const l=lessons[n-1],r=latest('u'+n),canStart=unlocked(n),review=!cls&&!canStart;
  const segments=l.parts.map(([part,role],i)=>`<button type="button" aria-pressed="${i===0}" data-act="part" data-x="${i}">${esc(part)}<small>${esc(role)}</small></button>`).join('');
  const footer=cls?actions(btn('preview','Xem bộ A',1,true)+btn('preview','Xem bộ B',2)):review?'<p>Em có thể xem lại lý thuyết. Hoàn thành bài trước để mở bài tập.</p>':
   actions((r?.finished?btn('read','Xem bài gần nhất',r.id):'')+btn(r?.finished?'retry':'start',r?.finished?'Luyện bộ khác':r?'Làm tiếp · '+r.count+'/18':'Bắt đầu luyện tập','u'+n,true));
- draw('study',head('Unit '+pad(n)+' · Lý thuyết',btn('home','← Lộ trình'))+`<div class="lesson stack">${box(`<h2>${esc(l.title)}</h2><p>${esc(l.goal)}</p>
+ draw('study',head('Unit '+pad(n)+' · Lý thuyết',btn('home','← Lộ trình')+btn('share','Sao chép link','u'+n))+`<div class="lesson stack">${box(`<h2>${esc(l.title)}</h2><p>${esc(l.goal)}</p>
  <div class="plain stack"><strong>Chọn từng cụm để xem chức năng</strong><div class="parts tokens">${segments}</div><div class="hint" id="meaning" role="status">${esc(l.parts[0][2])}</div></div>
  <ol>${l.rules.map(x=>'<li>'+esc(x)+'</li>').join('')}</ol>
  <div class="hint wrong"><strong>Lỗi thường gặp</strong><br>${esc(l.common)}</div>`)}
@@ -194,6 +221,7 @@ async function openRun(action,data){
  const r=await api(action,data);
  if(!r?.questions?.length)throw Error('Chưa có đề cho mục này.');
  run=r;dirty=false;
+ if(!cls)lessonURL(run.slot,'practice');
  if(run.finished||cls)return showResult();
  run.answers=run.questions.map((_,i)=>run.answers[i]||'');
  try{
@@ -304,6 +332,7 @@ function reviewItem(q,i,preview){
  ${controls}</article>`;
 }
 function showResult(preview=false,stay=false){
+ if(preview)lessonURL(unit?'u'+unit:'test','practice');
  const r=run,group=groupSize(r),isTest=r.slot==='test',isLesson=isUnit(r.slot),groups=breakdown(r);
  const pendingN=r.grades?.filter(g=>g===-2).length||0,freeN=r.grades?.filter(g=>g===-1).length||0;
  const back=btn(person?'back-person':preview&&unit?'study':'home',person?'← Học sinh':preview&&unit?'← Unit':'← Lộ trình',unit);
@@ -322,7 +351,7 @@ function showResult(preview=false,stay=false){
    actions((isTest?btn('lesson-next','Vào Unit 01',1,true):isLesson?btn('lesson-next','Ôn lý thuyết',next-1)+
    (r.passed&&next<=10?btn('lesson-next','Unit '+pad(next)+' →',next,true):btn('retry','Luyện bộ khác',r.slot,true)):'')+btn('home','Về lộ trình'))}`);
  }
- draw(preview?'preview':'review',head((preview?'Xem đề · '+previewTitle():(person?person.name+' · ':'')+label(r.slot)),back)+
+ draw(preview?'preview':'review',head((preview?'Xem đề · '+previewTitle():(person?person.name+' · ':'')+label(r.slot)),back+(preview?btn('share','Sao chép link',unit?'u'+unit:'test'):''))+
  `<div class="stack">${summary}<div id="review-list" class="stack">${r.questions.map((q,i)=>reviewItem(q,i,preview)).join('')}</div>${box(actions(back))}</div>`,!stay);
 }
 async function grade(i,score){
@@ -346,7 +375,12 @@ function filterReview(only){
 async function login(switching=false){
  if(switching)B.clear();
  profile=null;run=null;
- location.replace('./');
+ if(!deepSlot&&!params.has('topic')&&!B.linkClass()){location.replace('./');return;}
+ await B.login(db,app,async p=>{
+   if(!p.active||!B.foundationAllowed(p)||!B.matchesLinkClass(p)){notice('Foundation chỉ mở cho IELTS 13. Hãy chọn đúng lớp.');return;}
+   profile=p;await loadLessons();await dashboard();await restoreLesson();
+   if(!deepSlot&&params.has('topic')){const match=home.tags.find(t=>t.slot==='w:'+params.get('work')+':'+params.get('topic'));if(match)await openRun('start',{slot:match.slot});}
+ },notice,B.get());
 }
 async function loadLessons(){
  const response=await fetch('foundation/lessons.json?v=1');
@@ -363,19 +397,19 @@ async function school(){
    const admin=await db.from('ev_admins').select('user_id').eq('user_id',auth.user.id).maybeSingle();
    if(admin.error)throw admin.error;
    if(admin.data){
-     cls=await T.selected(db,params.get('class'));
+     cls=await T.selected(db,params.get('class')||params.get('studentClass'));
      if(!cls)return;
      if(!B.foundationAllowed(cls)){location.replace(T.links(cls.id).overview);return;}
-     T.mount(db,cls,'foundation');await loadLessons();await dashboard();return;
+     T.mount(db,cls,'foundation');await loadLessons();await dashboard();await restoreLesson();return;
    }
  }
  if(params.has('class')||params.get('mode')==='teacher'){location.replace('./?login=teacher');return}
  if(B.get()?.code){
    try{profile=await B.profile(db)}catch(e){if(!/mã cá nhân/i.test(e.message))throw e}
  }
- if(!profile?.active||!B.foundationAllowed(profile)){await login();return}
- await loadLessons();await dashboard();
- if(params.has('topic')){
+ if(!profile?.active||!B.foundationAllowed(profile)||!B.matchesLinkClass(profile)){await login();return}
+ await loadLessons();await dashboard();await restoreLesson();
+ if(!deepSlot&&params.has('topic')){
    const match=home.tags.find(t=>t.slot==='w:'+params.get('work')+':'+params.get('topic'));
    if(match)await openRun('start',{slot:match.slot});
  }
@@ -385,6 +419,7 @@ async function dispatch(a,x,el){
  case 'reload':location.reload();break;
  case 'class':location.href=T.links(cls.id).overview;break;
  case 'switch':await login(true);break;
+ case 'share':if(await B.copyLink(foundationLink(x,view==='preview'?'practice':'')))notice('Đã sao chép link bài.');break;
  case 'home':if(view==='exercise')await persist('save');await dashboard();break;
  case 'study':if(view==='review'&&!cls)await dashboard();study(+x);break;
  case 'lesson-next':await dashboard();study(+x);break;
@@ -430,3 +465,4 @@ act(async()=>{try{await school()}catch(e){
  draw('error',head('Chưa thể vào bài')+box(actions(btn('reload','Tải lại')+(!cls?btn('switch','Đổi học sinh'):''))));throw e
 }});
 })();
+

@@ -202,7 +202,7 @@ window.BWListening=(()=>{
   }
   function renderTest(v,t,units){
    const complete=units.length===(reading?3:4)&&units.reduce((n,x)=>n+Number(x.a.question_count),0)===40;
-   return '<section class="bw-test"><header><h3><i aria-hidden="true">'+v+'</i>Vol '+v+' · '+esc(t)+'</h3>'+(student&&complete?'<button data-full="'+units.map(u=>esc(u.a.id)).join(',')+'" type="button">Làm full đề →</button>':!complete?'<small>Bài lẻ</small>':'')+'</header>'+units.map(u=>'<div data-find="'+esc(u.find.trim())+'" data-done="'+u.status+'">'+row(u)+'</div>').join('')+'</section>';
+   return '<section class="bw-test"><header><h3><i aria-hidden="true">'+v+'</i>Vol '+v+' · '+esc(t)+'</h3>'+(student&&complete?'<button data-full="'+units.map(u=>esc(u.a.id)).join(',')+'" type="button">Làm full đề →</button>':!student&&complete&&units.every(u=>u.a.published)?'<button data-share-full="'+units.map(u=>esc(u.a.id)).join(',')+'" type="button">Sao chép link full đề</button>':!complete?'<small>Bài lẻ</small>':'')+'</header>'+units.map(u=>'<div data-find="'+esc(u.find.trim())+'" data-done="'+u.status+'">'+row(u)+'</div>').join('')+'</section>';
   }
   const volumes=[...all.keys()].sort((a,b)=>a-b);
   const tools='<div class="bw-filters"><input type="search" id="bw-find" data-lis-search aria-label="Tìm đề" placeholder="Tìm tên bài hoặc gõ V2 T3 P1…"><select aria-label="Chọn tập" id="bw-vol"><option value="">Tất cả Vol</option>'+volumes.map(n=>'<option value="'+n+'">Vol '+n+'</option>').join('')+'</select>'+(student?'<select id="bw-state" aria-label="Trạng thái"><option value="">Tất cả bài</option><option value="fresh">Chưa gặp</option><option value="new">Chưa hoàn thành</option><option value="done">Đã làm</option></select>':'')+'<button type="button" id="bw-clear">Đặt lại</button><output id="bw-found" aria-live="polite"></output></div>';
@@ -269,7 +269,7 @@ window.BWListening=(()=>{
     }
    }
    library.onclick=e=>{
-    const b=e.target.closest('[data-lis],[data-full],[data-result],[data-publish]');if(!b)return;
+    const b=e.target.closest('[data-lis],[data-full],[data-result],[data-publish],[data-share],[data-share-full]');if(!b)return;
     if(student)m.last=b.dataset.lis||b.dataset.full.split(',')[0];
     onAction(b);
    };
@@ -1157,4 +1157,5 @@ window.BWListening=(()=>{
  }
  return {is,part,offset,displayReport,catalog,teacherProgress,mount,fullTest};
 })();
+
 

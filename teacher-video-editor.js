@@ -193,6 +193,19 @@ window.BWVideoEditor=(()=>{
   function mount(db,app,note){
     let lessons=[],draft=null,selected=-1,dirty=false,busy=false,player=null,playerReady=false,playerId=null,playLimit=null,playingTerm=null,clock=null,loadSerial=0,closed=false,observedDuration=null,pendingSeek=null,loadError=null;
     const $=s=>app.querySelector(s),alive=()=>!closed&&app.isConnected;
+    // The teacher's copied browser address also works for students (classes.js redirects).
+    const requestedVideo=new URLSearchParams(location.search).get('video');
+    function setEditorUrl(id=null){
+      const url=new URL('classes.html?view=video-editor',location.href);
+      if(id)url.searchParams.set('video',id);
+      if(url.href!==location.href)history.replaceState(null,'',url);
+    }
+    async function copyStudentVideo(){
+      if(!draft?.id)return;
+      const url=new URL('./',location.href);url.searchParams.set('video',draft.id);
+      try{await navigator.clipboard.writeText(url.href);message('Đã sao chép link video dành cho học sinh.');}
+      catch{window.prompt('Sao chép link gửi học sinh:',url.href);}
+    }
     const message=(text='',error=false)=>{
       const n=$('[data-ve-msg]');if(n){n.hidden=!text;n.textContent=text;n.classList.toggle('ve-error',error);n.scrollIntoView?.({block:'nearest'});}
       else note?.(text,error);
@@ -363,6 +376,7 @@ window.BWVideoEditor=(()=>{
     window.addEventListener('pagehide',()=>{closed=true;cleanupPlayer();window.removeEventListener('beforeunload',beforeUnload);},{once:true});
     function setList(){
       stopAuto();cleanupPlayer();draft=null;selected=-1;dirty=false;
+      setEditorUrl();
       app.innerHTML='<div class="ve"><header class="ve-head"><div><h1>Quản lý video</h1><p>Thêm bài học từ vựng qua video cho tất cả các lớp.</p></div><button type="button" class="primary" data-ve="new">+ Thêm video</button></header><p class="ve-message" data-ve-msg role="status" hidden></p><div class="ve-list">'+lessons.map((l,i)=>{
         const source=youtubeId(l.youtubeId??l.id);
         return '<button type="button" class="ve-card" data-ve="edit" data-i="'+i+'"><span class="ve-cover">'+(source?'<img src="https://i.ytimg.com/vi/'+source+'/mqdefault.jpg" alt="" loading="lazy" onerror="this.hidden=true">':'')+'<span class="ve-play">▶</span></span><span class="ve-card-info"><span class="ve-card-index">Video '+String(i+1).padStart(2,'0')+'</span><strong>'+esc(l.title)+'</strong><span class="ve-meta">'+(l.words?.length??0)+' từ · '+(l.cues?.length??0)+' dòng phụ đề</span><span class="ve-edit-link">Chỉnh sửa →</span></span></button>';
@@ -371,12 +385,13 @@ window.BWVideoEditor=(()=>{
     function edit(index){
       if(!confirmLeave())return;stopAuto();cleanupPlayer();
       draft=toDraft(index<0?null:lessons[index]);selected=draft.cues.length?0:-1;dirty=false;
+      setEditorUrl(draft.id);
       renderEditor();
       void readKeyStatus().catch(()=>{});
       if(draft.id)void loadVideo();
     }
     function renderEditor(){
-      app.innerHTML='<div class="ve"><header class="ve-head ve-editor-head"><div><button type="button" class="ve-back" data-ve="back">← Danh sách video</button><h1>'+(draft.id?'Chỉnh sửa bài học':'Thêm video mới')+'</h1><p>'+ (draft.id?'Chỉnh sửa áp dụng mọi lớp; điểm quiz cũ được giữ, lượt đang học dở sẽ bắt đầu theo bản mới.':'Video được công bố cho tất cả các lớp sau khi anh hoàn tất nội dung.')+'</p></div><div class="ve-head-actions"><span data-ve-dirty class="ve-meta"></span><button type="button" class="primary" data-ve="publish">Lưu &amp; công bố</button></div></header>'+
+      app.innerHTML='<div class="ve"><header class="ve-head ve-editor-head"><div><button type="button" class="ve-back" data-ve="back">← Danh sách video</button><h1>'+(draft.id?'Chỉnh sửa bài học':'Thêm video mới')+'</h1><p>'+ (draft.id?'Chỉnh sửa áp dụng mọi lớp; điểm quiz cũ được giữ, lượt đang học dở sẽ bắt đầu theo bản mới.':'Video được công bố cho tất cả các lớp sau khi anh hoàn tất nội dung.')+'</p></div><div class="ve-head-actions"><span data-ve-dirty class="ve-meta"></span>'+ (draft.id?'<button type="button" data-ve="copy-video-link">Sao chép link</button>':'')+'<button type="button" class="primary" data-ve="publish">Lưu &amp; công bố</button></div></header>'+
       '<p class="ve-message" data-ve-msg role="status" hidden></p>'+
       '<section class="ve-panel ve-media"><div class="ve-preview"><div class="ve-video" data-ve-video><div data-ve-placeholder class="ve-video-placeholder">▶<small>Dán link YouTube để xem video</small></div></div><div class="ve-clock"><span>Đang ở <strong data-ve-clock>0:00.000</strong></span><span data-ve-video-status>Chưa tải video</span><button type="button" data-ve="return-detail">Về dòng đang chỉnh ↓</button></div><div class="ve-caption-preview" data-ve-caption><strong>Phụ đề Anh</strong><span>Phụ đề Việt</span></div><div class="ve-preview-word" data-ve-popup hidden></div></div>'+
       '<div class="ve-media-fields"><h2>Thông tin video</h2><label>Link YouTube <input data-ve-field="link" '+(draft.id?'readonly':'')+' value="'+esc(draft.link)+'" placeholder="https://www.youtube.com/watch?v=…"></label><div class="ve-auto-actions"><button type="button" class="primary ve-auto-button" data-ve="auto">Tạo phụ đề tự động</button><button type="button" data-ve="load">Chỉ tải video</button></div><div class="ve-ai-box"><div class="ve-ai-connection"><span data-ve-key-status>Chưa kiểm tra kết nối</span><button type="button" data-ve="key">Kết nối Gemini</button></div><p class="ve-help">Gemini đọc link video <b>công khai</b>, tạo phụ đề Anh–Việt và mốc từ ước lượng. Sau đó chỉ cần chọn cụm khó.</p><p class="ve-ai-progress" data-ve-auto-progress role="status" aria-live="polite" hidden></p></div><label>Tiêu đề <input data-ve-field="title" maxlength="180" value="'+esc(draft.title)+'" placeholder="Tên video"></label><label>Thời lượng video (giây) <input type="number" data-ve-field="duration" min="1" max="'+LIMIT+'" step=".001" value="'+esc(draft.duration??'')+'" placeholder="Tự điền khi tải video"></label><p class="ve-help">Video tối đa 5 phút. AI có thể nghe nhầm và mốc dừng chỉ là ước lượng; luôn kiểm tra trước khi công bố. Vẫn có thể nhập phụ đề thủ công.</p></div></section>'+
@@ -561,6 +576,7 @@ window.BWVideoEditor=(()=>{
       try{
         if(action==='new'){edit(-1);return;}if(action==='edit'){edit(Number(b.dataset.i));return;}
         if(action==='back'){if(!busy&&confirmLeave())setList();return;}if(!draft||busy)return;
+        if(action==='copy-video-link'){await copyStudentVideo();return;}
         if(action==='auto'){void autoSubtitles();return;}
         if(action==='key'){openKeyDialog();return;}
         if(action==='save-key'){void saveAiKey();return;}
@@ -590,7 +606,10 @@ window.BWVideoEditor=(()=>{
     app.innerHTML='<div class="ve"><h1>Quản lý video</h1><p class="ve-message" data-ve-msg role="status">Đang tải danh sách video…</p></div>';
     return BWClass.rpc(db,'bw_vocab_video_teacher_catalog',{}).then(result=>{
       if(!alive())return;if(!result||!Array.isArray(result.lessons))throw Error('Dữ liệu video không đúng định dạng.');
-      lessons=result.lessons;setList();
+      lessons=result.lessons;
+      const index=requestedVideo?lessons.findIndex(l=>l.id===requestedVideo):-1;
+      if(index>=0)edit(index);
+      else {setList();if(requestedVideo)message('Video không còn trong danh sách.',true);}
     }).catch(e=>message(e.message||String(e),true));
   }
   return {mount,youtubeId,seconds,parseCaptions,importCaptions,toDraft,serialize,format,normalizeAutoCues,mapWordTimes,selectionTiming};

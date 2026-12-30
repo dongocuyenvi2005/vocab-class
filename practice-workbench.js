@@ -53,7 +53,7 @@ window.BWWorkbench=(()=>{
   return '<article class="wb-test"><div class="wb-test-head"><div class="wb-book" aria-hidden="true"><span>'+esc(skill==='reading'?'R':'L')+'</span><small>IELTS</small></div><div><h2>'+esc(a.title)+'</h2><p>'+sections.length+' '+(skill==='reading'?'passage':'part')+' · '+a.question_count+' câu · '+esc(profile.class_name)+'</p></div></div><div class="wb-sections">'+sections.map((s,i)=>{const score=read(base+':practice:'+i,null)?.review?.score,attempt=read(base+':practice:'+i,null);const status=score!=null?score+'/'+(s.end-s.start+1):attempt?.answers?.some(Boolean)?'Đang luyện':'Chưa làm';return '<button class="wb-section-card" type="button" data-open="'+esc(a.id)+'" data-section="'+i+'"><span class="wb-section-no">'+(i+1)+'</span><span class="wb-section-info"><strong>'+esc(s.title)+'</strong><small>'+esc(labelFor(s,i,skill))+' · Câu '+s.start+'–'+s.end+'</small><span>'+esc((s.types||[]).join(' · '))+'</span></span><span class="wb-section-status">'+status+'</span><span class="wb-arrow" aria-hidden="true">›</span></button>'}).join('')+'</div><div class="wb-test-actions"><span>'+esc(done?(a.score==null?'Đã nộp · Chờ chấm':'Kết quả thi: '+a.score+'/'+a.question_count):'Luyện từng phần hoặc làm trọn đề.')+'</span>'+(/^Vol\s+\d+/i.test(a.title)?'':'<button type="button" data-source="'+esc(a.id)+'">PDF gốc</button>')+'<button type="button" data-open="'+esc(a.id)+'" data-mode="practice">Luyện tập</button><button class="primary" type="button" data-open="'+esc(a.id)+'" data-mode="'+(done?'result':'exam')+'">'+(done?'Xem kết quả':'Thi thử toàn đề')+'</button></div></article>';
  }
  function mount(ctx,a,initial,mode){
-  const {app,profile,skill,rpc,back,note,run}=ctx;
+  const {app,profile,skill,rpc,back,note,run,onRoute=()=>{}}=ctx;
   reportSections(a.sections,a.question_count);
   const base='bw-wb:'+profile.id+':'+a.id;
   let stopped=false,timer=null,section=initial??0,state=null,key='',currentMode='',currentReview=null,highlights=[],size=read('bw-wb-font',19),highlightMode=false,processing=false;
@@ -63,12 +63,12 @@ window.BWWorkbench=(()=>{
   window.addEventListener('pagehide',persist);
   const goBack=()=>{persist();close();back()};
   const modeMenu=idx=>{
-   section=idx;setFull(false);const s=a.sections[idx];
+   section=idx;onRoute(section,'');setFull(false);const s=a.sections[idx];
    app.innerHTML='<div class="wb-mode-wrap"><button id="wb-back" type="button">← Danh sách đề</button><div class="wb-mode-intro"><span class="wb-kicker">'+esc(labelFor(s,idx,skill))+' · Câu '+s.start+'–'+s.end+'</span><h1>'+esc(s.title)+'</h1><p>Chọn chế độ làm bài.</p></div><div class="wb-modes"><button type="button" id="wb-practice-mode"><span class="wb-mode-icon">↗</span><strong>Luyện tập</strong><span>Không giới hạn giờ. Kiểm tra đáp án ngay sau khi làm.</span></button><button type="button" id="wb-time-mode"><span class="wb-mode-icon">◷</span><strong>'+ (skill==='reading'?'Thi thử passage':'Thi thử part')+'</strong><span>'+(skill==='reading'?'20 phút cho phần này.':'10 phút luyện tập có tính giờ.')+' Xem kết quả khi kết thúc.</span></button></div><div class="wb-mode-foot"><button type="button" id="wb-exam-mode" class="primary">'+(a.submitted_at?'Xem bài thi đã nộp':'Thi thử toàn đề')+'</button><span>'+a.question_count+' câu · '+(skill==='reading'?20*a.sections.length:10*a.sections.length)+' phút</span></div></div>';
    $('wb-back').onclick=goBack;$('wb-practice-mode').onclick=()=>start('practice',idx);$('wb-time-mode').onclick=()=>start('timed',idx);$('wb-exam-mode').onclick=()=>start(a.submitted_at?'result':'exam',0);
   };
   function start(m,idx){
-   if(stopped)return;clearInterval(timer);currentMode=m;section=idx;key=base+':'+m+((m==='practice'||m==='timed')?':'+idx:'');currentReview=null;
+   if(stopped)return;clearInterval(timer);currentMode=m;section=idx;onRoute(section,currentMode);key=base+':'+m+((m==='practice'||m==='timed')?':'+idx:'');currentReview=null;
    const saved=read(key,null);
    if(m==='result'){state={answers:[...(a.answers||Array(a.question_count).fill(''))],flags:[],highlights:{}};currentReview=a.report||null}
    else if(saved&&Array.isArray(saved.answers)&&saved.answers.length===a.question_count){state=saved}
@@ -126,7 +126,7 @@ window.BWWorkbench=(()=>{
    const v=a.audio_link;try{const u=new URL(v);if(u.protocol!=='https:')return '';const drive=u.href.match(/^https:\/\/drive\.google\.com\/file\/d\/([A-Za-z0-9_-]+)/);return '<div class="wb-audio">'+(drive?'<iframe title="Audio" src="https://drive.google.com/file/d/'+drive[1]+'/preview" allow="autoplay"></iframe>':'<audio controls preload="metadata" src="'+esc(u.href)+'"></audio>')+'</div>'}catch{return ''}
   }
   function render(){
-   const s=a.sections[section],full=currentMode==='exam'||currentMode==='result',locked=isLocked(),modeTitle=currentMode==='practice'?'Luyện tập':currentMode==='timed'?'Thi thử từng phần':currentMode==='exam'?'Thi thử toàn đề':'Bài đã nộp';
+   onRoute(section,currentMode);const s=a.sections[section],full=currentMode==='exam'||currentMode==='result',locked=isLocked(),modeTitle=currentMode==='practice'?'Luyện tập':currentMode==='timed'?'Thi thử từng phần':currentMode==='exam'?'Thi thử toàn đề':'Bài đã nộp';
    setFull(true);app.innerHTML='<div class="wb-shell"><header class="wb-toolbar"><div class="wb-headline"><button type="button" id="wb-back" aria-label="Quay lại">←</button><div><strong>'+esc(a.title)+'</strong><small>'+esc(modeTitle)+'</small></div><span id="wb-clock" class="wb-clock"></span></div><div class="wb-tools"><button type="button" id="wb-highlight" aria-pressed="'+highlightMode+'">Bút tô</button><button type="button" id="wb-clear" title="Xóa tô màu ở phần này">Xóa tô</button><button type="button" id="wb-font" aria-label="Đổi cỡ chữ">Aa '+size+'</button><button type="button" id="wb-full" title="Toàn màn hình">⛶</button><button type="button" id="wb-finish" class="primary">'+(currentMode==='result'?'Báo cáo kết quả':currentMode==='exam'?'Nộp bài':currentMode==='timed'&&currentReview?'Làm lại':'Kiểm tra')+'</button></div></header>'+
    '<div class="wb-subbar"><div class="wb-parts">'+(full?a.sections.map((x,i)=>'<button type="button" data-part="'+i+'" class="'+(i===section?'wb-current':'')+'">'+esc(labelFor(x,i,skill))+'</button>').join(''):'<strong>'+esc(labelFor(s,section,skill))+'</strong>')+'</div><span id="wb-progress"></span></div>'+
    '<nav class="wb-question-nav" aria-label="Đi đến câu hỏi">'+range(s.start,s.end).map(n=>'<button type="button" data-jump="'+n+'">'+n+'</button>').join('')+'</nav>'+
@@ -186,3 +186,4 @@ window.BWWorkbench=(()=>{
  }
  return {card,catalog,bindCatalog,mount,reportSections};
 })();
+
