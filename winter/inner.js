@@ -1,12 +1,11 @@
-// Decorative layer only. It never wraps the learning app or handles its controls.
+// Shared winter scene. Keep the artwork behind the app and its controls.
 (() => {
 'use strict';
 const main=document.querySelector('body[data-page] > main');
 if(!main||document.getElementById('bw-night'))return;
 const layer=document.createElement('div');
 layer.id='bw-night';
-layer.setAttribute('aria-hidden','true');
-layer.innerHTML='<div id="readingScene" hidden><img id="readingBg" width="1881" height="836" alt="" decoding="async" draggable="false"><img hidden id="readingArt" alt="" decoding="async"></div><canvas class="bw-flurry"></canvas>';
+layer.innerHTML='<div id="readingScene" hidden><img id="readingBg" width="1881" height="836" alt="" decoding="async" draggable="false"><img hidden id="readingArt" alt="" decoding="async"></div><canvas aria-hidden="true" class="bw-flurry"></canvas>';
 main.append(layer);
 const cast=layer.firstElementChild,snow=layer.lastElementChild,ctx=snow.getContext('2d');
 const query=s=>main.querySelector(s);
@@ -203,6 +202,38 @@ function createScarf(canvas, image) {
   if(art.complete&&art.naturalWidth)load();else art.addEventListener('load',load,{once:true});
 })();
 
+// The background sits behind transparent page headings. Delegate pointer hits
+// through those gaps instead of placing a clickable overlay over form controls.
+const home=document.createElement('a');
+home.id='bw-mascot-home';
+home.href='/';
+home.setAttribute('aria-label','Về trang chủ Bandwing IELTS');
+cast.append(home);
+const controls='a,button,input,select,textarea,label,summary,dialog,[contenteditable],[role="button"],[role="link"],[onclick],[data-act],[data-do],.panel,.w-panel,.w-item,.bw-test,.cam-tools,.t-card,.vv-stage,.vc-item,.vc-mode,.bw-shelf-modes';
+function onMascot(e,b){
+ if(!b.width||!b.height||!main.contains(e.target))return false;
+ const x=(e.clientX-b.left)/b.width,y=(e.clientY-b.top)/b.height;
+ // Penguin and book, fox, and trailing scarf. Ignore the sky and lantern.
+ const hit=(x>=.655&&x<=.81&&y>=.19&&y<=.89)||
+   (x>=.56&&x<.655&&y>=.50&&y<=.84)||
+   (x>=.79&&x<=.975&&y>=.44&&y<=.88)||
+   (x>=.79&&x<=.98&&y>=.27&&y<.44);
+ return hit&&!e.target.closest(controls);
+}
+let pressed=null;
+function hover(over){
+ main.classList.toggle('bw-over-mascot',over);
+}
+main.addEventListener('pointerleave',()=>hover(false));
+main.addEventListener('pointercancel',()=>{pressed=null;hover(false)});
+main.addEventListener('click',e=>{
+ const start=pressed;
+ pressed=null;
+ if(!start||e.defaultPrevented||e.button!==0||cast.hidden||e.target===home)return;
+ if(Math.hypot(e.clientX-start.x,e.clientY-start.y)>10||!onMascot(e,cast.getBoundingClientRect()))return;
+ if(e.ctrlKey||e.metaKey)window.open(home.href,'_blank','noopener');
+ else home.click();
+});
 let w=0,h=0,dots=[],time=0,last=0,scrollPos=scrollY,wind=0,goal=0,gust=0,breeze=0,frame=0,bright=false,special=false,hideTimer,period=0;
 let pending=0,active=true,inView=true;
 function loadArt(){
@@ -262,6 +293,7 @@ function place(){
   }
  }
  cast.hidden=width<130;
+ if(cast.hidden){pressed=null;hover(false)}
  if(!cast.hidden){
   loadArt();
   cast.classList.toggle('beside',beside);
@@ -291,9 +323,13 @@ function draw(ms){
  ctx.fill();start()
 }
 function point(e){
- if(!active||cast.hidden||!inView)return;
- if(e.target.closest('button,input,textarea,a,select,[contenteditable]'))return;
- const b=cast.getBoundingClientRect(),x=(e.clientX-b.left)/b.width,y=(e.clientY-b.top)/b.height;
+ if(pressed&&Math.hypot(e.clientX-pressed.x,e.clientY-pressed.y)>10)pressed=null;
+ if(cast.hidden||(!inView&&e.type==='pointermove'))return;
+ const b=cast.getBoundingClientRect(),over=onMascot(e,b);
+ if(e.type==='pointerdown')pressed=over&&e.isPrimary&&e.button===0?{x:e.clientX,y:e.clientY}:null;
+ if(e.pointerType!=='touch')hover(over);
+ if(!active||!inView||e.target.closest('button,input,textarea,a,select,[contenteditable]'))return;
+ const x=(e.clientX-b.left)/b.width,y=(e.clientY-b.top)/b.height;
  const hit=x>.42&&x<1.02&&y>.09&&y<.92;
  gust=hit?clamp((y-.45)*2.6+(e.movementY||0)*.035,-1,1):0;
  breeze=clamp((e.movementX||0)*.11,-1,1);
@@ -302,7 +338,7 @@ function point(e){
  special=book;bright=lamp;cast.classList.toggle('rdBright',lamp);cast.classList.toggle('rdShimmer',book);
  if(e.pointerType==='touch'){clearTimeout(hideTimer);hideTimer=setTimeout(()=>{cast.classList.remove('rdBright','rdShimmer');bright=special=false},1800)}
 }
-window.addEventListener('scroll',()=>{const y=scrollY;goal=clamp((y-scrollPos)*.16,-1,1);scrollPos=y},{passive:true});
+window.addEventListener('scroll',()=>{const y=scrollY;goal=clamp((y-scrollPos)*.16,-1,1);scrollPos=y;hover(false)},{passive:true});
 document.addEventListener('pointermove',point,{passive:true});
 document.addEventListener('pointerdown',point,{passive:true});
 document.addEventListener('visibilitychange',()=>{last=0;start()});

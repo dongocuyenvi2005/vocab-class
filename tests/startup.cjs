@@ -86,7 +86,13 @@ async function study(browser,mobile){
   await p.click('#nav a[href="/hoc"]');
   await wait('#vv-cards');
   assert.equal(p.url(),origin+'/hoc');
-  await goto('/');await wait('#account.online');
+  await wait('#readingScene');
+  await p.evaluate(()=>document.fonts.ready);
+  const scene=await p.locator('#readingScene').boundingBox();
+  if(mobile)await p.touchscreen.tap(scene.x+scene.width*.85,scene.y+scene.height*.64);
+  else await p.mouse.click(scene.x+scene.width*.71,scene.y+scene.height*.34);
+  await p.waitForURL(origin+'/');await wait('#account.online');
+  assert.equal(calls.filter(x=>x==='bw_class_claim').length,1);
   await p.click('#night a.quiet[href="/hoc"]');
   await wait('#vv-cards');
   assert(!files.includes('/flashcard-photos.js')&&!files.includes('/vocab-video.js'));

@@ -76,3 +76,6 @@ body[data-page] #app .vv-shell #change-class-profile{box-shadow:0 2px var(--ink)
 
 #readingScene.rdStill .rdLayer{transition:none}
 @media(prefers-reduced-motion:reduce){#readingScene .rdLayer{transition:none}}
+body[data-page] > main.bw-over-mascot{cursor:pointer}
+#bw-mascot-home{position:absolute;inset:19% 2% 11% 56%;border-radius:30%;background:none;border:0;box-shadow:none}
+#bw-mascot-home:focus-visible{outline:3px solid #ffda86;outline-offset:2px;box-shadow:0 0 18px #ffca68aa}
