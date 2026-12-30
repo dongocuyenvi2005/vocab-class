@@ -1,0 +1,98 @@
+/* The two collections use the same book and unit styles as the Bandwing VOL library. */
+#practice-app .cam-tabs{display:inline-flex;max-width:100%;border:3px solid var(--ink);background:#fff8e7;box-shadow:4px 4px var(--ink);padding:4px;gap:4px;border-radius:14px;margin-bottom:18px}
+#practice-app .cam-tabs button,#cam-books button{border-radius:9px;box-shadow:none;transform:none;border:2px solid transparent;background:transparent;color:var(--ink);padding:9px 17px;line-height:1.35;font-weight:700;font-size:clamp(14px,1.15vw,18px)}
+#practice-app .cam-tabs button[aria-pressed=true]{background:var(--yellow);border-color:var(--ink)}
+#practice-app .cam-tabs button:hover,#cam-books button:hover{background:#ffe6a0}
+.cam-tools{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:12px;background:#fff9ed;border:2px solid var(--ink);border-radius:15px;box-shadow:0 3px var(--ink);margin-bottom:16px}
+#cam-books{display:flex;flex-wrap:wrap;gap:6px}
+#cam-books button{padding:8px 13px;font-size:15px;border-color:#cad4d7;background:white}
+#cam-books button[aria-pressed=true],#practice-app .cam-full{background:#30477f;border-color:var(--ink);color:white}
+#practice-app .cam-full:hover{background:#203664}
+#cam-search{flex:1 1 235px;min-width:0;padding:9px 14px;border-radius:10px;font-size:15px;line-height:1.4;background:white;border:1.6px solid #344358}
+#cam-tests{padding:0;gap:20px}
+#cam-tests .bw-test{content-visibility:visible}
+#cam-tests header button,#cam-tests .cam-actions button{font-size:14px;min-height:38px;border-width:2px;box-shadow:0 2px var(--ink);border-radius:9px;padding:7px 12px}
+#cam-tests .cam-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:15px}
+.cam-preview{width:min(1080px,96vw);padding:0;max-height:94dvh;border:2px solid var(--ink);border-radius:12px;overflow:hidden}
+.cam-preview[open]{display:flex;flex-direction:column}
+.cam-preview header,.cam-audio{display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--cream);border-bottom:1px solid #8ca3b5}
+.cam-preview header{flex-wrap:wrap}
+.cam-preview header strong{margin-right:auto}
+.cam-preview header button{font-size:14px;box-shadow:none;padding:8px 12px}
+.cam-preview .cam-scroll{max-height:76dvh;overflow:auto}
+.cam-shell .wb-columns{grid-template-columns:minmax(0,2.6fr) minmax(288px,1fr);grid-template-rows:minmax(0,1fr)}
+.cam-shell #wb-passage{padding:0;background:#e2ebf1;min-height:0}
+.cam-scroll{min-width:0;background:#e2ebf1}
+.cam-page{position:relative;margin:0 auto 10px;max-width:none;background:white;box-shadow:0 1px 6px #30477f30}
+.cam-page img{display:block;width:100%;max-width:none;height:auto;user-select:none}
+.cam-page svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;mix-blend-mode:multiply}
+.cam-mark .cam-page svg{pointer-events:auto;touch-action:none;cursor:crosshair}
+.cam-page polyline{fill:none;stroke:#ffde37;stroke-opacity:.62;stroke-width:12;stroke-linecap:round;stroke-linejoin:round}
+.cam-loading{padding:32px;text-align:center}
+.cam-zoom{display:inline-flex;align-items:center;gap:2px}
+.cam-zoom [data-zoom]{min-width:33px;padding:6px 9px}
+.cam-zoom [data-zoom="0"]{min-width:60px}
+.cam-shell #wb-questions{min-height:0;padding:10px 16px}
+.cam-answer-head{padding:4px 0 10px;border-bottom:1px solid #bcccd8;display:grid;gap:6px}
+.cam-answer-head small{color:#445267}
+.cam-shell .wb-question{padding:6px 0;gap:7px;align-items:center;line-height:1.35;font-size:16px}
+.cam-shell .wb-question .wb-q-no{font-size:15px;min-width:28px}
+.cam-shell .wb-question :is(.wb-fill,.wb-select){width:100%;max-width:none;margin:0;min-width:0;min-height:38px;padding:6px;font-size:16px;border:1.5px solid #668097;border-radius:6px}
+.cam-shell .wb-flag{min-width:28px;padding:5px}
+.cam-shell .wb-question :is(.wb-fill,.wb-select):focus{outline:3px solid #67b6dc;outline-offset:1px}
+.cam-shell .wb-audio.cam-audio{padding:5px 14px}
+.cam-audio audio{display:block;height:39px;width:min(100%,680px);min-width:0;flex:auto}
+.cam-audio a{white-space:nowrap;font-size:13px;color:#123956}
+.cam-shell .wb-question-nav{padding-block:5px}
+.cam-shell .wb-tools,.cam-shell .wb-toolbar{gap:6px}
+.cam-shell .wb-questions .wb-feedback{padding:6px;font-size:14px;overflow-wrap:anywhere}
+.wb-mode-intro .wb-kicker{color:#21405a}
+#practice-app .wr-page>.wr-report-head{background:var(--cream);padding:18px;border:2px solid var(--ink);border-radius:14px}
+#practice-app .wr-page>.wr-actions{background:white;padding:12px;border:2px solid var(--ink);border-radius:12px}
+@media(max-width:960px){#cam-tests{grid-template-columns:1fr}.cam-shell .wb-columns{grid-template-columns:minmax(0,1fr) 275px}}
+@media(max-width:740px){
+ #practice-app .cam-tabs{display:flex;width:100%}
+ #practice-app .cam-tabs button{flex:auto;padding:10px 5px}
+ #cam-books{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));width:100%}
+ #cam-books button{font-size:13px;padding:9px 2px}
+ #cam-tests .bw-test h3{font-size:16px}
+ .cam-tools{padding:10px}
+ .cam-shell .wb-columns{grid-template-columns:1fr;grid-template-rows:minmax(0,62%) minmax(0,38%)}
+ .cam-shell #wb-questions{padding:6px 12px;border-top:2px solid var(--ink)}
+ .cam-shell .wb-toolbar,.cam-shell .wb-subbar{padding:6px;gap:4px}
+ .cam-shell .wb-tools,.cam-shell .wb-headline{width:100%;gap:4px;flex-wrap:nowrap}
+ .cam-shell .wb-clock,.cam-shell #wb-finish{margin-left:auto}
+ .cam-shell .wb-headline strong{font-size:14px}
+ .cam-shell .wb-headline small,.cam-shell .wb-footer>span:first-child,.cam-shell #wb-full{display:none}
+ .cam-shell .wb-question-nav{padding:3px 6px}
+ .cam-shell .wb-tools button,.cam-shell .wb-parts button,.cam-shell .wb-footer button{padding:5px 6px;font-size:12px;min-height:31px}
+ .cam-shell .wb-parts{gap:3px}
+ .cam-shell .wb-zoom,.cam-zoom [data-zoom]{min-width:26px}
+ .cam-zoom [data-zoom="0"]{min-width:45px}
+ .cam-shell .wb-footer{padding:5px 8px}
+ .cam-shell .cam-audio{gap:6px}
+ .cam-shell .wb-questions .cam-answer-head{font-size:14px}
+ body.wb-active:has(.cam-shell) main{padding:3px!important}
+ .cam-shell .wb-question-nav button{min-height:29px;height:29px;min-width:30px}
+}
+@media(max-height:550px){.cam-shell .wb-footer,.cam-shell .wb-question-nav{display:none}.cam-shell .wb-toolbar{padding-block:3px}}
+.cam-shell #wb-passage{display:flex;overflow:hidden}
+.cam-shell .cam-scroll{flex:1 1 0;overflow:auto;overscroll-behavior:contain}
+.cam-shell .cam-second{border-left:4px solid #8fa4b6}
+.cam-shell .cam-jumps{margin-left:auto;display:flex;align-items:center;gap:4px}
+.cam-jumps span{font-size:13px;margin-right:6px}
+.cam-shell .cam-jumps .cam-split{width:auto;padding:5px 10px;white-space:nowrap;margin-left:8px}
+.cam-shell .cam-split[aria-pressed=true]{background:var(--yellow);border-color:var(--ink)}
+.cam-shell:has(.cam-second) .wb-columns{grid-template-columns:minmax(0,1fr) minmax(234px,20%)}
+.cam-shell .cam-jumps [data-page-index]{background:#edf4fb}
+@media(max-width:1100px){
+ .cam-shell .cam-jumps .cam-split[aria-pressed=false]{display:none}
+ .cam-shell:has(.cam-second) .wb-columns{grid-template-columns:minmax(0,1fr) 265px}
+}
+@media(max-width:740px){
+ .cam-shell .wb-clock{font-size:11px;white-space:nowrap;padding:6px}
+ .cam-shell .wb-headline strong{font-size:13px}
+ .cam-shell:has(.cam-second) .wb-columns{grid-template-columns:minmax(0,1fr)}
+ .cam-shell .cam-second{display:none}
+ .cam-shell .cam-jumps{padding-left:12px}
+}

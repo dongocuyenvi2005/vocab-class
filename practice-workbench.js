@@ -55,16 +55,18 @@ window.BWWorkbench=(()=>{
  function mount(ctx,a,initial,mode){
   const {app,profile,skill,rpc,back,note,run,onRoute=()=>{}}=ctx;
   reportSections(a.sections,a.question_count);
+  const cam=window.BWCambridge, paper=cam?.is(a)?cam.reader(ctx.db,a,profile):null;
+  let autoplay=false;
   const base='bw-wb:'+profile.id+':'+a.id;
   let stopped=false,timer=null,section=initial??0,state=null,key='',currentMode='',currentReview=null,highlights=[],size=read('bw-wb-font',19),highlightMode=false,processing=false;
   const setFull=x=>document.body.classList.toggle('wb-active',x);
-  const close=()=>{stopped=true;clearInterval(timer);setFull(false);window.removeEventListener('pagehide',persist);if(document.fullscreenElement)document.exitFullscreen?.().catch(()=>{})};
+  const close=()=>{stopped=true;paper?.close();clearInterval(timer);setFull(false);window.removeEventListener('pagehide',persist);if(document.fullscreenElement)document.exitFullscreen?.().catch(()=>{})};
   const persist=()=>{if(state&&currentMode!=='result')store(key,state)};
   window.addEventListener('pagehide',persist);
   const goBack=()=>{persist();close();back()};
   const modeMenu=idx=>{
    section=idx;onRoute(section,'');setFull(false);const s=a.sections[idx];
-   app.innerHTML='<div class="wb-mode-wrap"><button id="wb-back" type="button">← Danh sách đề</button><div class="wb-mode-intro"><span class="wb-kicker">'+esc(labelFor(s,idx,skill))+' · Câu '+s.start+'–'+s.end+'</span><h1>'+esc(s.title)+'</h1><p>Chọn chế độ làm bài.</p></div><div class="wb-modes"><button type="button" id="wb-practice-mode"><span class="wb-mode-icon">↗</span><strong>Luyện tập</strong><span>Không giới hạn giờ. Kiểm tra đáp án ngay sau khi làm.</span></button><button type="button" id="wb-time-mode"><span class="wb-mode-icon">◷</span><strong>'+ (skill==='reading'?'Thi thử passage':'Thi thử part')+'</strong><span>'+(skill==='reading'?'20 phút cho phần này.':'10 phút luyện tập có tính giờ.')+' Xem kết quả khi kết thúc.</span></button></div><div class="wb-mode-foot"><button type="button" id="wb-exam-mode" class="primary">'+(a.submitted_at?'Xem bài thi đã nộp':'Thi thử toàn đề')+'</button><span>'+a.question_count+' câu · '+(skill==='reading'?20*a.sections.length:10*a.sections.length)+' phút</span></div></div>';
+   app.innerHTML='<div class="wb-mode-wrap"><button id="wb-back" type="button">← Danh sách đề</button><div class="wb-mode-intro"><span class="wb-kicker">'+(paper?esc(a.title)+' · ':'')+esc(labelFor(s,idx,skill))+' · Câu '+s.start+'–'+s.end+'</span><h1>'+esc(s.title)+'</h1><p>Chọn chế độ làm bài.</p></div><div class="wb-modes"><button type="button" id="wb-practice-mode"><span class="wb-mode-icon">↗</span><strong>Luyện tập</strong><span>Không giới hạn giờ. Kiểm tra đáp án ngay sau khi làm.</span></button><button type="button" id="wb-time-mode"><span class="wb-mode-icon">◷</span><strong>'+ (skill==='reading'?'Thi thử passage':'Thi thử part')+'</strong><span>'+(skill==='reading'?'20 phút cho phần này.':'10 phút luyện tập có tính giờ.')+' Xem kết quả khi kết thúc.</span></button></div><div class="wb-mode-foot"><button type="button" id="wb-exam-mode" class="primary">'+(a.submitted_at?'Xem bài thi đã nộp':'Thi thử toàn đề')+'</button><span>'+a.question_count+' câu · '+(skill==='reading'?20*a.sections.length:10*a.sections.length)+' phút</span></div></div>';
    $('wb-back').onclick=goBack;$('wb-practice-mode').onclick=()=>start('practice',idx);$('wb-time-mode').onclick=()=>start('timed',idx);$('wb-exam-mode').onclick=()=>start(a.submitted_at?'result':'exam',0);
   };
   function start(m,idx){
@@ -123,9 +125,11 @@ window.BWWorkbench=(()=>{
    return '<p data-para="'+i+'">'+html+esc(p.slice(cursor))+'</p>';
   }
   function audio(){
+   if(paper)return cam.playerHTML(a.sections[section]);
    const v=a.audio_link;try{const u=new URL(v);if(u.protocol!=='https:')return '';const drive=u.href.match(/^https:\/\/drive\.google\.com\/file\/d\/([A-Za-z0-9_-]+)/);return '<div class="wb-audio">'+(drive?'<iframe title="Audio" src="https://drive.google.com/file/d/'+drive[1]+'/preview" allow="autoplay"></iframe>':'<audio controls preload="metadata" src="'+esc(u.href)+'"></audio>')+'</div>'}catch{return ''}
   }
   function render(){
+   paper?.stopAudio();
    onRoute(section,currentMode);const s=a.sections[section],full=currentMode==='exam'||currentMode==='result',locked=isLocked(),modeTitle=currentMode==='practice'?'Luyện tập':currentMode==='timed'?'Thi thử từng phần':currentMode==='exam'?'Thi thử toàn đề':'Bài đã nộp';
    setFull(true);app.innerHTML='<div class="wb-shell"><header class="wb-toolbar"><div class="wb-headline"><button type="button" id="wb-back" aria-label="Quay lại">←</button><div><strong>'+esc(a.title)+'</strong><small>'+esc(modeTitle)+'</small></div><span id="wb-clock" class="wb-clock"></span></div><div class="wb-tools"><button type="button" id="wb-highlight" aria-pressed="'+highlightMode+'">Bút tô</button><button type="button" id="wb-clear" title="Xóa tô màu ở phần này">Xóa tô</button><button type="button" id="wb-font" aria-label="Đổi cỡ chữ">Aa '+size+'</button><button type="button" id="wb-full" title="Toàn màn hình">⛶</button><button type="button" id="wb-finish" class="primary">'+(currentMode==='result'?'Báo cáo kết quả':currentMode==='exam'?'Nộp bài':currentMode==='timed'&&currentReview?'Làm lại':'Kiểm tra')+'</button></div></header>'+
    '<div class="wb-subbar"><div class="wb-parts">'+(full?a.sections.map((x,i)=>'<button type="button" data-part="'+i+'" class="'+(i===section?'wb-current':'')+'">'+esc(labelFor(x,i,skill))+'</button>').join(''):'<strong>'+esc(labelFor(s,section,skill))+'</strong>')+'</div><span id="wb-progress"></span></div>'+
@@ -133,16 +137,39 @@ window.BWWorkbench=(()=>{
    (skill==='listening'?audio():'')+'<div id="wb-review-banner">'+(currentReview?reviewBanner():currentMode==='result'?'<div class="wb-result-banner">'+(a.score==null?'Đã nộp · Chờ chấm':'Điểm: '+a.score+'/'+a.question_count)+'</div>':'')+'</div>'+
    '<div class="wb-columns"><section class="wb-passage" id="wb-passage"><div class="wb-kicker">'+esc(labelFor(s,section,skill))+' · Questions '+s.start+'–'+s.end+'</div><h1>'+esc(s.title)+'</h1><div class="wb-reading" style="font-size:'+size+'px">'+s.paragraphs.map(paragraph).join('')+'</div></section><section class="wb-questions" id="wb-questions">'+s.groups.map(g=>group(g,locked)).join('')+'</section></div>'+
    '<footer class="wb-footer"><span>✓ Đã trả lời&nbsp;&nbsp; ⚑ Đánh dấu</span><span id="wb-save-note">Tự lưu trên thiết bị</span>'+(full?'<button type="button" id="wb-next">'+(section<a.sections.length-1?'Phần tiếp theo →':'Về phần đầu ↑')+'</button>':'')+'</footer></div>';
+   if(paper){
+     const shell=app.querySelector('.wb-shell');shell.classList.add('cam-shell');
+     const pane=$('wb-passage'),answers=$('wb-questions');
+     pane.innerHTML='<div class="cam-scroll"></div>';
+     const inkKey=section+':ink';
+     const ink=state.highlights[inkKey]??=[];
+     paper.controls(shell,section,ink,persist);
+     const groups=(a.unordered_groups||[]).filter(g=>g[0]>=s.start&&g[1]<=s.end);
+     answers.innerHTML='<div class="cam-answer-head"><strong>'+esc(s.title)+'</strong>'+(groups.length?'<small>Câu '+groups.map(g=>g.join('–')).join(', ')+'. Điền mỗi ô một đáp án, không cần theo thứ tự.</small>':'')+'</div>'+s.groups.map(g=>question(g.questions[0],g,locked)).join('');
+     $('wb-font').outerHTML=cam.zoomBar;
+     shell.querySelectorAll('[data-zoom]').forEach(b=>b.onclick=()=>paper.resize(shell,Number(b.dataset.zoom)));
+     $('wb-highlight').onclick=()=>{highlightMode=!highlightMode;pane.classList.toggle('cam-mark',highlightMode);$('wb-highlight').setAttribute('aria-pressed',String(highlightMode))};
+     pane.classList.toggle('cam-mark',highlightMode);
+     $('wb-clear').onclick=()=>{if(!ink.length||!confirm('Xóa các nét tô ở phần này?'))return;ink.length=0;pane.querySelectorAll('polyline').forEach(el=>el.remove());persist()};
+     answers.addEventListener('keydown',e=>{
+       if(e.key!=='Enter'||e.isComposing||!e.target.matches('input[data-answer]'))return;
+       e.preventDefault();answers.querySelector('[data-answer="'+(Number(e.target.dataset.answer)+1)+'"]')?.focus();
+     });
+     paper.play(shell,section,currentMode==='exam'&&section<a.sections.length-1?()=>{if(!isLocked()&&!processing){autoplay=true;section++;render();tick()}}:null,autoplay);
+     autoplay=false;
+   }
    $('wb-back').onclick=()=>{if((currentMode==='exam'||currentMode==='timed')&&!currentReview&&!confirm('Thoát? Đồng hồ vẫn tiếp tục chạy.'))return;goBack()};
    $('wb-full').onclick=()=>{if(document.fullscreenElement)document.exitFullscreen?.().catch(()=>{});else document.documentElement.requestFullscreen?.().catch(()=>{})};
+   if(!paper){
    $('wb-font').onclick=()=>{size=size>=25?17:size+2;store('bw-wb-font',size);app.querySelector('.wb-reading').style.fontSize=size+'px';$('wb-font').textContent='Aa '+size};
    $('wb-highlight').onclick=()=>{highlightMode=!highlightMode;$('wb-highlight').setAttribute('aria-pressed',String(highlightMode));$('wb-passage').classList.toggle('wb-highlight-mode',highlightMode);if(highlightMode)applyHighlight();};
    $('wb-clear').onclick=()=>{if(!confirm('Xóa tất cả phần tô màu ở passage này?'))return;for(const k of Object.keys(state.highlights))if(k.startsWith(section+':'))delete state.highlights[k];persist();refreshPassage()};
    $('wb-passage').classList.toggle('wb-highlight-mode',highlightMode);$('wb-passage').addEventListener('mouseup',()=>{if(highlightMode)applyHighlight()});$('wb-passage').addEventListener('touchend',()=>{if(highlightMode)setTimeout(applyHighlight,100)});
+   }
    $('wb-finish').onclick=()=>{if(currentMode==='result')return showReport();if(currentMode==='timed'&&currentReview){if(confirm('Làm lại phần này?')){remove(key);start('timed',section)}return;}finish(false)};
    app.querySelectorAll('[data-part]').forEach(b=>b.onclick=()=>{section=Number(b.dataset.part);render();tick()});
    if($('wb-next'))$('wb-next').onclick=()=>{section=(section+1)%a.sections.length;render();tick()};
-   app.querySelectorAll('[data-jump]').forEach(b=>b.onclick=()=>{let n=Number(b.dataset.jump);const g=s.groups.find(g=>g.type==='multi'&&n>=g.start&&n<=g.end);$('wb-q-'+(g?g.start:n))?.scrollIntoView({behavior:'smooth',block:'center'})});
+   app.querySelectorAll('[data-jump]').forEach(b=>b.onclick=()=>{let n=Number(b.dataset.jump);if(paper){const field=app.querySelector('[data-answer="'+n+'"]');field?.focus();field?.scrollIntoView({block:'center'});return}const g=s.groups.find(g=>g.type==='multi'&&n>=g.start&&n<=g.end);$('wb-q-'+(g?g.start:n))?.scrollIntoView({behavior:'smooth',block:'center'})});
    app.querySelectorAll('[data-answer]').forEach(el=>el.addEventListener(el.tagName==='INPUT'&&el.type==='text'?'input':el.tagName==='INPUT'&&el.classList.contains('wb-fill')?'input':'change',()=>update(Number(el.dataset.answer),el.value)));
    app.querySelectorAll('[data-flag]').forEach(b=>b.onclick=()=>{const n=Number(b.dataset.flag),i=state.flags.indexOf(n);if(i>=0)state.flags.splice(i,1);else state.flags.push(n);persist();b.classList.toggle('wb-flag-on',i<0);b.setAttribute('aria-pressed',String(i<0));paintStatus()});
    app.querySelectorAll('[data-multi]').forEach(g=>g.querySelectorAll('[data-multi-value]').forEach(c=>c.onchange=()=>{if(isLocked())return;const from=Number(g.dataset.multi),to=Number(g.dataset.end),values=[...g.querySelectorAll('[data-multi-value]:checked')].map(x=>x.value),n=to-from+1;if(values.length>n){c.checked=false;note('Chỉ chọn tối đa '+n+' đáp án.',true);return}for(let i=0;i<n;i++)update(from+i,values[i]||'');g.querySelector('.wb-multi-count').textContent=values.length+'/'+n+' lựa chọn'}));
@@ -159,7 +186,7 @@ window.BWWorkbench=(()=>{
   function reviewBanner(){return '<div class="wb-result-banner">'+(currentReview.score==null?'Đề chưa có đáp án để chấm tự động.':'Kết quả: '+currentReview.score+'/'+currentReview.total+(currentReview.wrong!=null?' · Sai '+currentReview.wrong+' · Trống '+currentReview.blank:''))+'</div>'}
   function showReport(){
    if(!currentReview||typeof currentReview.blank!=='number'){render();return}
-   clearInterval(timer);setFull(false);
+   paper?.stopAudio();clearInterval(timer);setFull(false);
    const full=currentMode==='result',sec=a.sections[section],time=full?a.duration_seconds:currentReview.duration_seconds,submitted=full?a.submitted_at:currentReview.submitted_at;
    app.innerHTML='<div class="wr-page"><div class="wr-report-head"><div><div class="wb-kicker">'+esc(skill==='reading'?'Reading':'Listening')+' · '+esc(full?'Thi toàn đề':currentMode==='timed'?'Thi thử từng phần':'Luyện tập')+'</div><h1>Kết quả bài làm</h1><p>'+esc(full?a.title:sec.title)+'</p></div><button id="wb-report-back" type="button">← Danh sách đề</button></div>'+BWReports.summary(currentReview,{duration:time,submitted,sections:full?a.sections:[]})+'<div class="wr-actions"><button id="wb-report-review" type="button" class="primary">'+(currentMode==='practice'?'Xem lại và sửa bài':'Xem lại bài làm')+'</button>'+(currentMode==='timed'?'<button id="wb-report-retry" type="button">Làm lại phần này</button>':'')+'<span>'+ (currentMode==='practice'||currentMode==='timed'?'Kết quả gần nhất đã lưu cho giáo viên.':'Bài thi đã được nộp cho giáo viên.')+'</span></div>'+BWReports.table(currentReview)+'</div>';
    $('wb-report-back').onclick=goBack;$('wb-report-review').onclick=()=>{render();tick()};if($('wb-report-retry'))$('wb-report-retry').onclick=()=>{if(confirm('Làm lại phần này?')){remove(key);start('timed',section)}};BWReports.bind(app);
@@ -170,7 +197,7 @@ window.BWWorkbench=(()=>{
    const visible=activeRange(),blanks=visible.filter(n=>!state.answers[n-1]?.trim()).length;
    if(!expired&&currentMode==='exam'&&!confirm((blanks?'Còn '+blanks+' câu trống. ':'')+'Nộp bài chính thức? Sau khi nộp không thể sửa.'))return;
    if(!expired&&currentMode==='timed'&&!confirm((blanks?'Còn '+blanks+' câu trống. ':'')+'Kết thúc phần thi thử?'))return;
-   processing=true;const b=$('wb-finish');if(b)b.disabled=true;
+   processing=true;const b=$('wb-finish');if(b)b.disabled=true;const shell=app.querySelector('.wb-shell');if(shell)shell.inert=true;
    try{
     if(currentMode==='exam'){
      const result=await rpc('bw_practice_submit_report',{p_code:profile.code,p_assignment:a.id,p_answers:state.answers,p_duration:elapsed()});
@@ -179,7 +206,7 @@ window.BWWorkbench=(()=>{
      const s=a.sections[section];currentReview=await rpc('bw_practice_record_section',{p_code:profile.code,p_assignment:a.id,p_section:section,p_mode:currentMode,p_answers:state.answers.slice(s.start-1,s.end),p_duration:elapsed()});state.review=currentReview;persist();if(currentMode==='timed')clearInterval(timer);showReport();note(expired?'Hết thời gian. Đã kiểm tra bài.':'');
     }
    }catch(e){note(e.message||String(e),true);if(expired){render();note('Hết giờ. Không gửi được kết quả; chọn Kiểm tra/Nộp bài để thử lại.',true)}}
-   finally{processing=false;if($('wb-finish'))$('wb-finish').disabled=false}
+   finally{processing=false;if(shell)shell.inert=false;if($('wb-finish'))$('wb-finish').disabled=false}
   }
   if(mode)start(mode,initial??0);else modeMenu(initial??0);
   return close;
