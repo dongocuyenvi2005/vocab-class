@@ -10,6 +10,59 @@ window.BWVocabVideo=(()=>{
     }
     return a;
   };
+  // Completion is independent of the current watch/quiz draft. Scope it to the
+  // same learner, video and lesson version as the existing resume state.
+  const completionMemory=new Map();
+  const cacheKey=(lesson,roster)=>'bw-video:'+roster+':'+lesson.id+':'+lesson.version;
+  function readJSON(key){try{return JSON.parse(localStorage.getItem(key)||'null')}catch{return null}}
+  function validSaved(raw,n){
+    const key=i=>Number.isInteger(i)&&i>=0&&i<n;
+    return !!(raw&&['watch','quiz','score'].includes(raw.phase)&&Number.isFinite(raw.at)&&raw.at>=0&&raw.at<=180&&
+      Array.isArray(raw.seen)&&raw.seen.every(key)&&new Set(raw.seen).size===raw.seen.length&&
+      (raw.focus===null||key(raw.focus))&&Number.isInteger(raw.attempt)&&raw.attempt>=0&&
+      Array.isArray(raw.questions)&&Array.isArray(raw.answers)&&raw.answers.length<=raw.questions.length&&
+      (raw.phase==='watch'||(n>=4&&raw.questions.length===n&&
+        raw.questions.every(q=>q&&key(q.i)&&typeof q.reverse==='boolean'&&Array.isArray(q.opts)&&q.opts.length===4&&
+          q.opts.every(key)&&new Set(q.opts).size===4&&q.opts.includes(q.i))&&
+        new Set(raw.questions.map(q=>q.i)).size===n&&raw.answers.every((a,i)=>raw.questions[i].opts.includes(a))&&
+        (raw.phase!=='score'||raw.answers.length===n))));
+  }
+  const validResult=(raw,n)=>validSaved(raw,n)&&raw.phase==='score';
+  function completion(cache,n){
+    const record=readJSON(cache+':completed'),memory=completionMemory.get(cache);
+    return {
+      completed:record?.completed===true||memory?.completed===true,
+      result:validResult(record?.result,n)?record.result:validResult(memory?.result,n)?memory.result:null
+    };
+  }
+  function markCompleted(cache,n,result=null){
+    const old=completion(cache,n);
+    const record={completed:true,result:validResult(result,n)?result:old.result};
+    completionMemory.set(cache,record);
+    try{localStorage.setItem(cache+':completed',JSON.stringify(record))}catch{}
+    return record;
+  }
+  function isCompleted(lesson,roster){
+    const cache=cacheKey(lesson,roster),n=lesson.words.length;
+    if(completion(cache,n).completed)return true;
+    // Upgrade saved score screens from the previous player, but do not treat an
+    // unfinished quiz or a completed watch as a completed quiz.
+    const raw=readJSON(cache);
+    if(validResult(raw,n)){markCompleted(cache,n,raw);return true;}
+    return false;
+  }
+  function hasLocalResult(lesson,roster){
+    const cache=cacheKey(lesson,roster),n=lesson.words.length;
+    return !!completion(cache,n).result||validResult(readJSON(cache),n);
+  }
+  function hasPendingQuiz(lesson,roster){
+    const raw=readJSON(cacheKey(lesson,roster)),n=lesson.words.length;
+    return validSaved(raw,n)&&raw.phase==='quiz'&&raw.answers.length<n;
+  }
+  function hasPendingReview(lesson,roster){
+    const raw=readJSON(cacheKey(lesson,roster)),n=lesson.words.length;
+    return validSaved(raw,n)&&raw.phase==='watch'&&raw.reviewing===true&&raw.reviewFinished!==true;
+  }
   let apiWait;
   function youtube(){
     if(window.YT?.Player)return Promise.resolve(window.YT);
@@ -33,7 +86,7 @@ window.BWVocabVideo=(()=>{
     });
     return apiWait;
   }
-  function mount(host,lesson,roster,report){
+  function mount(host,lesson,roster,report,options={}){
     const {id,title,words}=lesson;
     const indices=words.map((_,i)=>i);
     // Only enable captions and word stops after the source audio has been checked.
@@ -51,23 +104,16 @@ window.BWVocabVideo=(()=>{
     const stops=verified?measured.map(c=>({...c,stop:c.wordEnd})):[];
     const byWord=i=>stops.find(c=>c.word===i);
     const manualWords=verified?stops.map(c=>c.word):indices;
-    const cache='bw-video:'+roster+':'+id+':'+lesson.version;
-    const empty=()=>({seen:[],at:0,focus:null,phase:'watch',questions:[],answers:[],attempt:0});
+    const cache=cacheKey(lesson,roster);
+    const empty=()=>({seen:[],at:0,focus:null,phase:'watch',questions:[],answers:[],attempt:0,reviewing:false,reviewFinished:false,reviewManual:false});
     let saved=empty();
-    try{
-      const raw=JSON.parse(localStorage.getItem(cache)||'null');
-      const key=n=>Number.isInteger(n)&&n>=0&&n<words.length;
-      if(raw&&['watch','quiz','score'].includes(raw.phase)&&Number.isFinite(raw.at)&&raw.at>=0&&raw.at<=180&&
-        Array.isArray(raw.seen)&&raw.seen.every(key)&&new Set(raw.seen).size===raw.seen.length&&
-        (raw.focus===null||key(raw.focus))&&Number.isInteger(raw.attempt)&&raw.attempt>=0&&
-        Array.isArray(raw.questions)&&Array.isArray(raw.answers)&&raw.answers.length<=raw.questions.length&&
-        (raw.phase==='watch'||(raw.questions.length===words.length&&
-          new Set(raw.questions.map(q=>q.i)).size===words.length&&
-          raw.questions.every(q=>key(q.i)&&typeof q.reverse==='boolean'&&Array.isArray(q.opts)&&q.opts.length===4&&
-            q.opts.every(key)&&new Set(q.opts).size===4&&q.opts.includes(q.i))&&
-          raw.answers.every((n,i)=>raw.questions[i].opts.includes(n))&&
-          (raw.phase!=='score'||raw.answers.length===words.length))))saved=raw;
-    }catch{}
+    const raw=readJSON(cache);
+    if(validSaved(raw,words.length))saved=raw;
+    // Mark confirmed server completion without fabricating a local score. An old
+    // local score will be assigned its durable tracking UUID before archiving.
+    let completed=isCompleted(lesson,roster)||options.completed===true;
+    if(completed)markCompleted(cache,words.length);
+    const lastResult=()=>completion(cache,words.length).result;
     if(!verified&&saved.phase==='watch')saved.focus=null;
     // Keep the existing local lesson state and resume position. Tracking adds only
     // measurement metadata and a separate durable outbox; no profile code is stored here.
@@ -200,6 +246,15 @@ window.BWVocabVideo=(()=>{
       saved.tracking=track;
       const payload=snapshot();
       try{localStorage.setItem(cache,JSON.stringify(saved))}catch{}
+      // Keep the latest completed result even if another quiz draft/review later
+      // replaces the resume screen. Preserve its attempt UUID for offline retry.
+      if(validResult(saved,words.length)){
+        completed=true;
+        const archive={...saved,reviewing:false,reviewFinished:false,
+          questions:saved.questions.map(q=>({...q,opts:q.opts.slice()})),answers:saved.answers.slice(),
+          seen:saved.seen.slice(),tracking:{attemptId:track.attemptId,attemptLegacy:track.attemptLegacy}};
+        markCompleted(cache,words.length,archive);
+      }
       enqueue(payload);scheduleSync(immediate);
     }
     function updateDuration(){
@@ -367,7 +422,7 @@ window.BWVocabVideo=(()=>{
       const token=serial;const valid=()=>token===serial&&alive()&&saved.phase==='watch';
       focus=null;loadedAt=Math.max(0,saved.at-0.3);last=loadedAt;lastTick=performance.now();
       host.innerHTML='<section class="vv-watch"><div class="vv-stage"><div class="vv-bar"><h1>'+esc(title)+'</h1>'+
-        control('restart','Xem từ đầu')+'</div>'+
+        '<div>'+control('restart','Xem từ đầu')+(completed&&lastResult()?control('last-result','Kết quả gần nhất'):'')+'</div></div>'+
         '<div class="vv-player"><div id="vv-youtube"></div></div><div class="vv-error" role="status" hidden></div>'+
         '<div class="vv-caption"><div class="vv-en">'+(saved.at>2?'Tiếp tục từ '+time(saved.at):'Bấm phát để bắt đầu')+'</div>'+
         '<div class="vv-vi">'+(verified?'Phụ đề học tập Anh – Việt · '+words.length+' từ và cụm từ':'Đang đối chiếu phụ đề với âm thanh gốc. Tạm ẩn phụ đề và điểm tự dừng.')+'</div></div></div>'+
@@ -391,7 +446,8 @@ window.BWVocabVideo=(()=>{
             onStateChange:e=>{
               if(!valid())return;
               clearTimeout(bufferWatch);
-              if(e.data===0){if(playing)tick();updateDuration();track.ended=true;track.legacyWatch=false;startQuiz();return}
+              if(e.data===0){if(playing)tick();updateDuration();track.ended=true;track.legacyWatch=false;
+                if(saved.reviewing===true)reviewComplete();else startQuiz();return}
               playing=e.data===1;
               if(e.data===2){finishPause();save(true);return}
               if(playing){
@@ -418,10 +474,41 @@ window.BWVocabVideo=(()=>{
         '<div class="vv-caption">'+(verified?'':'<div class="vv-en">Ôn '+words.length+' từ và cụm từ</div><div class="vv-vi">Phụ đề đang được đối chiếu với âm thanh gốc.</div>')+'</div></div><aside class="vv-aside"><div class="vv-term" aria-live="polite"></div><div class="vv-notes"></div></aside></section>';
       reveal(manualWords[0]);
     }
+    // Review is explicit and starts from the first frame. It preserves the last
+    // completed result and the teacher's cumulative coverage/attempt accounting.
+    // At replay end, offer a new quiz instead of creating one automatically.
+    function beginReview(){
+      save(true);
+      const attempt=saved.attempt;
+      saved=empty();saved.attempt=attempt;saved.reviewing=completed;
+      track.attemptId=null;track.attemptLegacy=false;track.legacyWatch=false;
+      save(true);watch();
+    }
+    function reviewComplete(){
+      const wasManual=manual||saved.reviewManual===true;saved.reviewManual=wasManual;
+      destroyPlayer();saved.phase='watch';saved.focus=null;saved.reviewing=true;
+      saved.reviewFinished=true;save(true);
+      host.innerHTML='<section class="vv-test"><div class="vv-bar"><h1>'+(wasManual?'Đã ôn lại từ vựng':'Đã xem lại video')+'</h1></div>'+
+        '<p>Kết quả quiz trước vẫn được giữ lại. Em có thể xem lại hoặc làm quiz thêm lần nữa.</p>'+
+        '<div class="vv-result-actions">'+control('again','Làm lại quiz',true)+control('restart','Xem lại video')+
+        (lastResult()?control('last-result','Kết quả gần nhất'):'')+'</div></section>';
+    }
+    function showLastResult(){
+      const archive=lastResult();if(!archive)return;
+      save(true);destroyPlayer();
+      // Restore the completed attempt without generating a fresh submission.
+      // Metrics from the watch review remain in the current aggregated track.
+      const attempt=Math.max(saved.attempt,archive.attempt);
+      saved={...archive,attempt,reviewing:false,reviewFinished:false,
+        questions:archive.questions.map(q=>({...q,opts:q.opts.slice()})),answers:archive.answers.slice(),
+        seen:archive.seen.slice()};
+      track.attemptId=uuidPattern.test(archive.tracking?.attemptId||'')?archive.tracking.attemptId:newAttemptId();
+      track.attemptLegacy=archive.tracking?.attemptLegacy===true||!archive.tracking?.attemptId;result();
+    }
     function startQuiz(){
-      destroyPlayer();saved.phase='quiz';saved.focus=null;
+      destroyPlayer();saved.phase='quiz';saved.focus=null;saved.reviewing=false;saved.reviewFinished=false;saved.reviewManual=false;
       const order=shuffle(indices);
-      const previous=saved.questions;
+      const previous=saved.questions.length?saved.questions:(lastResult()?.questions||[]);
       saved.questions=order.map((i,index)=>{
         const reverse=previous.length?!previous.find(q=>q.i===i).reverse:index%2===1;
         const opts=shuffle([i,...shuffle(indices.filter(v=>v!==i)).slice(0,3)]);
@@ -450,7 +537,7 @@ window.BWVocabVideo=(()=>{
       };
     }
     function result(){
-      saved.phase='score';save(true);
+      saved.phase='score';saved.reviewing=false;saved.reviewFinished=false;completed=true;save(true);
       const score=saved.questions.reduce((total,q,i)=>total+Number(saved.answers[i]===q.i),0);
       host.innerHTML='<section class="vv-test"><div class="vv-bar"><h1>Kết quả</h1><strong>'+score+' / '+words.length+' câu đúng</strong></div>'+
         '<div class="vv-result-actions">'+control('again','Làm lại · Đảo chiều',true)+control('restart','Xem lại video')+'</div>'+
@@ -474,8 +561,9 @@ window.BWVocabVideo=(()=>{
       switch(d.vv){
         case 'retry':watch();break;
         case 'manual':fallback();break;
-        case 'step':if(++manualIndex===manualWords.length)startQuiz();else reveal(manualWords[manualIndex]);break;
-        case 'restart':save(true);saved=empty();track.attemptId=null;track.attemptLegacy=false;track.legacyWatch=false;save(true);watch();break;
+        case 'step':if(++manualIndex===manualWords.length){if(saved.reviewing===true)reviewComplete();else startQuiz()}else reveal(manualWords[manualIndex]);break;
+        case 'restart':beginReview();break;
+        case 'last-result':showLastResult();break;
         case 'speak':if(focus!==null){if(manual)say(focus);else requestPauseSpeech(focus)}break;
         case 'repeat':if(verified&&focus!==null){const c=byWord(focus);playFrom(c.start,c)}break;
         case 'continue':playFrom();break;
@@ -492,10 +580,17 @@ window.BWVocabVideo=(()=>{
     host.addEventListener('click',click);document.addEventListener('visibilitychange',visibility);
     window.addEventListener('online',online);
     if(activityWasLocal||track.maxSeen||track.ranges.length||track.ended||readQueue().pending.length)save(true);
-    if(saved.phase==='score')result();else if(saved.phase==='quiz')quiz();else watch();
+    if(options.review===true&&saved.phase==='watch'&&saved.reviewing===true&&saved.reviewFinished!==true)watch();
+    else if(options.review===true&&saved.phase==='quiz'&&saved.answers.length<words.length)quiz();
+    else if(options.review===true)beginReview();
+    else if(options.result===true&&lastResult())showLastResult();
+    else if(saved.phase==='score')result();
+    else if(saved.phase==='quiz')quiz();
+    else if(saved.reviewing===true&&saved.reviewFinished===true)reviewComplete();
+    else watch();
     return ()=>{save(true);closed=true;clearTimeout(syncTimer);destroyPlayer();
       host.removeEventListener('click',click);document.removeEventListener('visibilitychange',visibility);
       window.removeEventListener('online',online);};
   }
-  return Object.freeze({mount});
+  return Object.freeze({mount,isCompleted,hasLocalResult,hasPendingQuiz,hasPendingReview});
 })();

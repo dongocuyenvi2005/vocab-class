@@ -159,6 +159,12 @@ main:has(.vc-catalog) .retro-art{display:none}
 #app .vc-video-item{cursor:pointer;background:#e1f2fa;transition:background .15s,transform .15s}
 #app .vc-video-item:hover:not(:disabled){background:#cbeafa;transform:translateY(-2px);box-shadow:4px 6px var(--ink)}
 #app .vc-video-item .vc-number{background:#fff}
+/* A completed video remains an actionable card even when its quiz is on another device. */
+#app .vc-video-item.is-completed{background:#e6f4e7;border-color:#276749}
+#app .vc-video-item.is-completed:hover:not(:disabled){background:#d4edd6}
+.vc-complete-badge{display:inline-flex;align-items:center;gap:5px;flex:none;border:2px solid #276749;background:#fff;color:#204f37;padding:5px 8px;font-size:clamp(12px,1.1vw,14px);font-weight:700;line-height:1.3;white-space:normal;text-align:center}
+#app .vc-video-item.is-completed .vc-video-cta{border-top-color:#9fbea6;color:#204f37}
+
 .vc-meta{margin-top:-7px;color:#435368;font-size:14px;line-height:1.4}
 .vc-video-cta{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:auto;padding-top:9px;border-top:2px solid #9ebcce;font-size:15px;font-weight:700;color:#163b61}
 .vc-empty{margin:0;background:var(--cream);border:var(--paper);padding:22px;color:var(--ink)}
@@ -185,3 +191,4 @@ main:has(.vc-catalog) .retro-art{display:none}
  #app .vc-item-actions button{flex-basis:100%}
 }
 @media(prefers-reduced-motion:reduce){#app .vc-mode,#app .vc-item{transition:none}#app .vc-mode:hover,#app .vc-item:hover{transform:none}}
+

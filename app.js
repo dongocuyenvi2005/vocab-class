@@ -135,6 +135,9 @@ function switchVocabStudent(){
 function currentVocabVideo(profile,token){
   return token===generation&&classProfile===profile&&canWatchVocabVideo(profile)&&B.get()?.code===profile.code;
 }
+// Completion belongs to a specific lesson version; a prior version or another
+// learner's quiz must not move a card to the completed group.
+function vocabVideoCompletionKey(id,version){return JSON.stringify([id,version]);}
 async function openVocabVideo(){
   if(state.screen!=='study'||!canWatchVocabVideo(classProfile))return;
   const profile=classProfile,token=++generation,btn=$('vv-video');
@@ -148,33 +151,49 @@ async function openVocabVideo(){
   }finally{if(btn?.isConnected){btn.disabled=false;btn.removeAttribute('aria-busy')}}
   if(!currentVocabVideo(profile,token))return;
   const lessons=chronologicalVocab((Array.isArray(data.lessons)?data.lessons:[data.lesson]).filter(l=>l&&typeof l.id==='string'&&typeof l.title==='string'&&Array.isArray(l.words)));
-  renderVocabVideoCatalog(lessons,profile,token);
+  const completedKeys=new Set((Array.isArray(data.completed_lessons)?data.completed_lessons:[])
+    .filter(l=>l&&typeof l.id==='string'&&Number.isInteger(l.version))
+    .map(l=>vocabVideoCompletionKey(l.id,l.version)));
+  renderVocabVideoCatalog(lessons,profile,token,completedKeys);
 }
-function renderVocabVideoCatalog(lessons,profile,token){
+function renderVocabVideoCatalog(lessons,profile,token,completedKeys=new Set()){
   if(!currentVocabVideo(profile,token))return;
   state.screen='study';navMark('study');
+  // Retain the original chronological index for numbering and navigation. Rebuild
+  // the grouping every time the student returns, including unsynced local scores.
+  const cards=lessons.map((lesson,i)=>{
+    const key=vocabVideoCompletionKey(lesson.id,lesson.version);
+    if(window.BWVocabVideo?.isCompleted?.(lesson,profile.roster_id))completedKeys.add(key);
+    const done=completedKeys.has(key);
+    const pending=done&&!!window.BWVocabVideo?.hasPendingQuiz?.(lesson,profile.roster_id);
+    const reviewing=done&&!pending&&!!window.BWVocabVideo?.hasPendingReview?.(lesson,profile.roster_id);
+    return {lesson,i,done,pending,reviewing};
+  });
+  const incomplete=cards.filter(c=>!c.done),completed=cards.filter(c=>c.done);
+  const ordered=[...incomplete,...completed];
   html(vocabHead()+`<section class="vc-catalog" aria-label="Danh sách video">
-    ${vocabCatalogTitle('Học qua video',`${lessons.length} video`)}
-    ${lessons.length?`<div class="vc-item-grid">${lessons.map((lesson,i)=>`<button type="button" class="vc-item vc-video-item" data-video-index="${i}">
-      <span class="vc-item-top"><span class="vc-number">${vocabNumber(i)}</span>${vocabGlyph(true)}</span>
+    ${vocabCatalogTitle('Học qua video',`${lessons.length} video · ${completed.length} đã hoàn thành`)}
+    ${lessons.length?`<div class="vc-item-grid">${ordered.map(({lesson,i,done,pending,reviewing})=>`<button type="button" class="vc-item vc-video-item${done?' is-completed':''}" data-video-index="${i}" data-video-review="${done&&!pending?'true':'false'}">
+      <span class="vc-item-top"><span class="vc-number">${vocabNumber(i)}</span>${done?'<span class="vc-complete-badge">✓ Đã hoàn thành</span>':vocabGlyph(true)}</span>
       <span class="vc-item-name">${esc(lesson.title)}</span><span class="vc-meta">${lesson.words.length} từ vựng · Phụ đề song ngữ</span>
-      <span class="vc-video-cta">Xem video <span aria-hidden="true">→</span></span></button>`).join('')}</div>`:'<p class="vc-empty">Chưa có video nào được giao.</p>'}
+      <span class="vc-video-cta">${pending?'Tiếp tục quiz':reviewing?'Tiếp tục xem lại':done?'Xem lại video':'Xem video'} <span aria-hidden="true">→</span></span></button>`).join('')}</div>`:'<p class="vc-empty">Chưa có video nào được giao.</p>'}
   </section>`);
   bind('vc-back',()=>renderHome());bind('change-class-profile',switchVocabStudent);
   $('app').querySelectorAll('[data-video-index]').forEach(b=>b.onclick=()=>{
     const lesson=lessons[Number(b.dataset.videoIndex)];
-    if(lesson&&currentVocabVideo(profile,token))openVocabVideoLesson(lesson,lessons,profile,token);
+    if(lesson&&currentVocabVideo(profile,token))openVocabVideoLesson(lesson,lessons,profile,token,completedKeys,b.dataset.videoReview==='true');
   });
   window.scrollTo(0,0);
 }
-function openVocabVideoLesson(lesson,lessons,profile,token){
+function openVocabVideoLesson(lesson,lessons,profile,token,completedKeys=new Set(),review=false){
   if(!currentVocabVideo(profile,token))return;
   state.screen='video';navMark('study');
   html('<div class="vv-shell"><div class="vv-top"><button type="button" id="vv-back-list" class="vc-player-back">← Danh sách video</button>'+
     '<div class="vv-profile"><span>'+esc(profile.name)+' · '+esc(profile.class_name)+'</span>'+button('change-class-profile','Đổi học sinh')+'</div></div><div id="vv-lesson"></div></div>');
-  bind('vv-back-list',()=>renderVocabVideoCatalog(lessons,profile,token));
+  bind('vv-back-list',()=>renderVocabVideoCatalog(lessons,profile,token,completedKeys));
   bind('change-class-profile',switchVocabStudent);
-  closeVocabVideo=window.BWVocabVideo.mount($('vv-lesson'),lesson,profile.roster_id,payload=>B.rpc(db,'bw_vocab_video_save',{p_code:profile.code,...payload}));
+  const completed=completedKeys.has(vocabVideoCompletionKey(lesson.id,lesson.version));
+  closeVocabVideo=window.BWVocabVideo.mount($('vv-lesson'),lesson,profile.roster_id,payload=>B.rpc(db,'bw_vocab_video_save',{p_code:profile.code,...payload}),{review,completed});
   window.scrollTo(0,0);
 }
 window.addEventListener('storage',e=>{
@@ -753,5 +772,6 @@ function exportReport(){
   }
   catch(e){notice('Không thể kết nối: '+err(e));html('<button type="button" onclick="location.reload()">Tải lại</button>');}
 })();
+
 
 
