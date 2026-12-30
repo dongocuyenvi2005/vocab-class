@@ -10,16 +10,24 @@ const head=(t,sub,buttons='')=>'<div class="w-head"><div><h1>'+esc(t)+'</h1><p>'
 const btn=(id,t,p=false)=>'<button type="button" id="'+id+'"'+(p?' class="primary"':'')+'>'+esc(t)+'</button>';
 const T=BWTeacher,params=window.BWShort?.params()||new URLSearchParams(location.search),view=params.get('view');
 const arrow='<span class="t-arrow" aria-hidden="true">→</span>';
+const deletedNotice='bw-class-deleted';
 async function home(){
  const hidden=view==='hidden';
  T.mount(db,null,hidden?'hidden':'pick');
- const cs=must(await db.from('bw_classes').select('id,name,active,bw_class_roster(count)').eq('active',!hidden).eq('bw_class_roster.active',true));
+ const classes=must(await db.from('bw_classes').select('id,name,active,bw_class_roster(count)').eq('bw_class_roster.active',true));
+ const cs=classes.filter(c=>c.active===!hidden);
  if(hidden&&!cs.length)return T.goHome();
  cs.sort((a,b)=>a.name.localeCompare(b.name,'vi',{numeric:true}));
  app.className='t-picker';
  const cards=cs.map(c=>'<a class="t-card" href="'+esc(T.links(c.id).overview)+'"><span><strong>'+esc(c.name)+'</strong><small>'+(c.bw_class_roster?.[0]?.count||0)+' học sinh</small></span>'+arrow+'</a>').join('');
- app.innerHTML='<div class="w-head"><div><h1>'+(hidden?'Lớp đã ẩn':'Chọn lớp')+'</h1></div><div class="w-actions">'+btn('video-editor','Quản lý video')+(hidden?btn('active-classes','← Lớp học'):btn('create-class-btn','+ Tạo lớp',true))+'</div></div>'+
+ const hiddenButton=!hidden&&classes.length>cs.length?btn('hidden-classes','Lớp đã ẩn ('+(classes.length-cs.length)+')'):'';
+ app.innerHTML='<div class="w-head"><div><h1>'+(hidden?'Lớp đã ẩn':'Chọn lớp')+'</h1></div><div class="w-actions">'+btn('video-editor','Quản lý video')+hiddenButton+(hidden?btn('active-classes','← Lớp học'):btn('create-class-btn','+ Tạo lớp',true))+'</div></div>'+
  '<div class="t-classes">'+(cards||'<div class="w-panel">Tạo lớp đầu tiên để thêm học sinh và giao bài.</div>')+'</div>';
+ try{
+   const name=sessionStorage.getItem(deletedNotice);
+   if(name){sessionStorage.removeItem(deletedNotice);note('Đã xóa lớp “'+name+'”.')}
+ }catch{}
+ bind('hidden-classes',()=>location.href='classes.html?view=hidden');
  bind('active-classes',()=>location.href='classes.html');
  bind('video-editor',()=>location.href='classes.html?view=video-editor');
  bind('create-class-btn',()=>{
@@ -60,6 +68,59 @@ async function library(c,kind){
    }catch(e){box.checked=!checked;note(e.message||String(e),true)}finally{box.disabled=false}
  });
 }
+function confirmDeleteClass(c,studentCount){
+ if(busy||$('delete-class-dialog'))return;
+ const dialog=document.createElement('dialog');
+ dialog.id='delete-class-dialog';
+ dialog.className='w-remove-dialog';
+ dialog.setAttribute('aria-labelledby','delete-class-title');
+ dialog.setAttribute('aria-describedby','delete-class-impact');
+ dialog.innerHTML='<form>'+
+   '<h2 id="delete-class-title">Xóa vĩnh viễn lớp “'+esc(c.name)+'”?</h2>'+
+   '<div id="delete-class-impact">'+
+     '<p>Danh sách lớp ('+studentCount+' học sinh), bài đã nộp, điểm, tiến độ học và bài Reading, Listening riêng của lớp sẽ bị xóa. <strong>Không thể hoàn tác.</strong></p>'+
+     '<p>Các lớp khác, bộ từ và đề Writing trong thư viện vẫn được giữ nguyên.</p>'+
+     (B.foundationAllowed(c)?'<p><strong>Foundation</strong> gắn với mã lớp hiện tại. Tạo lại lớp cùng tên sẽ không khôi phục quyền học Foundation.</p>':'')+
+   '</div>'+
+   '<label>Nhập <strong>'+esc(c.name)+'</strong> để xác nhận'+
+     '<input type="text" required autocomplete="off" autocapitalize="off" spellcheck="false" autofocus></label>'+
+   '<div class="w-notice bad" role="alert"></div>'+
+   '<div class="w-actions"><button type="button" data-cancel>Hủy</button>'+
+     '<button type="submit" class="w-remove-confirm" disabled>Xóa vĩnh viễn</button></div></form>';
+ document.body.append(dialog);
+ const f=dialog.querySelector('form'),input=f.querySelector('input'),submit=f.querySelector('[type=submit]');
+ const cancel=f.querySelector('[data-cancel]'),error=f.querySelector('[role=alert]');
+ const matches=()=>input.value.trim().normalize()===c.name.trim().normalize();
+ input.oninput=()=>{submit.disabled=busy||!matches()};
+ cancel.onclick=()=>{if(!busy)dialog.close()};
+ dialog.oncancel=e=>{if(busy)e.preventDefault()};
+ dialog.onclose=()=>dialog.remove();
+ f.onsubmit=async e=>{
+   e.preventDefault();
+   if(busy||!dialog.open||!matches())return;
+   busy=true;
+   input.disabled=submit.disabled=cancel.disabled=true;
+   submit.textContent='Đang xóa…';
+   error.textContent='';
+   try{
+     const deleted=await B.rpc(db,'bw_class_delete',{p_class:c.id,p_name:c.name});
+     if(deleted!==true)throw Error();
+   }catch(e){
+     busy=false;
+     input.disabled=cancel.disabled=false;
+     submit.textContent='Xóa vĩnh viễn';
+     submit.disabled=true;
+     input.value='';
+     error.textContent=e.code==='42501'?'Tài khoản này không có quyền xóa lớp. Hãy đăng nhập lại bằng tài khoản giáo viên.':
+       e.code==='P0001'?e.message:'Chưa xác nhận được kết quả xóa. Hãy tải lại danh sách lớp trước khi thử lại.';
+     input.focus();
+     return;
+   }
+   try{sessionStorage.setItem(deletedNotice,c.name)}catch{}
+   T.goHome();
+ };
+ dialog.showModal();
+}
 async function openClass(id){
  const c=await T.selected(db,id);
  if(!c)return;
@@ -85,7 +146,8 @@ async function openClass(id){
  const skill=(key,title,detail,art)=>'<a class="t-skill" href="'+esc(links[key])+'"><span><strong>'+title+'</strong><small>'+detail+'</small>'+arrow+'</span><img alt="" src="retro-penguin.svg#'+art+'"></a>';
  const skills=skill('vocab','Học từ',vocab+' bộ từ','manage')+skill('writing','Writing',writing+' đề','writing')+skill('reading','Reading',reading+' passage','manage')+skill('listening','Listening',listening+' đề','listening')+(B.foundationAllowed(c)?skill('foundation','Foundation','Đầu vào · 10 Unit','classes'):'');
  app.className='t-class';
- app.innerHTML=head(c.name,roster.filter(x=>x.active).length+' học sinh'+(c.active?'':' · Đã ẩn'),(T.videoTrackingAllowed(c)?btn('video-editor','Quản lý video')+btn('video-tracking','Theo dõi video'):'')+btn('rename-class','Đổi tên lớp')+btn('toggle',c.active?'Ẩn lớp':'Mở lớp',!c.active))+
+ app.innerHTML=head(c.name,roster.filter(x=>x.active).length+' học sinh'+(c.active?'':' · Đã ẩn'),(T.videoTrackingAllowed(c)?btn('video-editor','Quản lý video')+btn('video-tracking','Theo dõi video'):'')+btn('rename-class','Đổi tên lớp')+btn('toggle',c.active?'Ẩn lớp':'Mở lớp',!c.active)+
+   '<button type="button" id="delete-class" class="w-remove" aria-haspopup="dialog">Xóa lớp</button>')+
  '<div class="t-skills">'+skills+'</div>'+
  '<section class="w-panel t-roster" id="students"><div class="t-roster-top"><h2>Danh sách học sinh</h2><button id="add-students" class="primary" aria-expanded="false" aria-controls="roster-add">+ Thêm học sinh</button></div>'+
  '<form id="roster-add" class="w-form" hidden><label>Họ tên, mỗi dòng một học sinh<textarea name="names" required placeholder="Nguyễn Văn An&#10;Trần Minh Anh"></textarea></label><small>Thêm ký hiệu phân biệt nếu có học sinh trùng tên. Học sinh đăng nhập bằng đúng tên này.</small><div><button class="primary">Lưu danh sách</button></div></form>'+
@@ -127,6 +189,7 @@ async function openClass(id){
  dialog.showModal();input.focus();input.select();
  });
  bind('toggle',()=>{if(confirm(c.active?'Ẩn lớp? Học sinh không nhận bài mới.':'Mở lại lớp?'))run(async()=>{must(await db.from('bw_classes').update({active:!c.active}).eq('id',id));await openClass(id)})});
+ bind('delete-class',()=>confirmDeleteClass(c,roster.length));
  form('roster-add',async f=>{const names=String(f.get('names')).split(/\r?\n/).map(clean).filter(Boolean);if(names.length>500||names.some(n=>n.length<2||n.length>100))throw Error('Tối đa 500 tên, mỗi tên 2–100 ký tự.');const seen=new Set(roster.map(r=>r.name.toLowerCase())),rows=[];for(const name of names){const k=name.toLowerCase();if(!seen.has(k)){rows.push({class_id:id,name});seen.add(k)}}if(!rows.length)throw Error('Không có tên mới.');must(await db.from('bw_class_roster').insert(rows));await openClass(id);note('Đã thêm '+rows.length+' học sinh.')});
  app.querySelectorAll('[data-roster]').forEach(b=>b.onclick=()=>run(async()=>{const r=roster.find(x=>x.id===b.dataset.roster);must(await db.from('bw_class_roster').update({active:!r.active}).eq('class_id',id).eq('id',r.id));await openClass(id)}));
  app.querySelectorAll('[data-remove-student]').forEach(b=>b.onclick=()=>{
