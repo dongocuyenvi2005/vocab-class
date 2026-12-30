@@ -130,6 +130,48 @@ window.BWVideoEditor=(()=>{
     if(!draft.verifiedText||!draft.verifiedTiming)throw Error('Xác nhận đã đối chiếu phụ đề và mốc dừng với video.');
     return {id:draft.id??source,youtubeId:source,title,duration,words,cues,transcriptVerified:true,timingVerified:true,transcriptSource:'Teacher supplied and verified',timingSource:'Teacher manually verified'};
   }
+  // Model timings are advisory. Attach them only when the model's word sequence
+  // matches the transcript exactly (ignoring punctuation/case), never interpolate.
+  function lexicalSpans(text){
+    return Array.from(String(text??'').matchAll(/[\p{L}\p{N}]+(?:['’\-][\p{L}\p{N}]+)*/gu),m=>({key:m[0].normalize('NFKC').toLocaleLowerCase('en-US').replace(/’/g,"'"),from:m.index,to:m.index+m[0].length}));
+  }
+  function mapWordTimes(text,words,start,end){
+    if(!Array.isArray(words)||!valid(start)||!valid(end)||words.length>300)return [];
+    const tokens=lexicalSpans(text),mapped=[];let cursor=0,last=start;
+    for(const row of words){
+      if(!row||typeof row.text!=='string')return [];
+      const parts=lexicalSpans(row.text);if(!parts.length)continue;
+      if(parts.length+cursor>tokens.length||parts.some((part,i)=>part.key!==tokens[cursor+i].key))return [];
+      const a=number(row.start),b=number(row.end);
+      if(!valid(a)||!valid(b)||a<start||b>end||a<last||b<=a)return [];
+      mapped.push({from:tokens[cursor].from,to:tokens[cursor+parts.length-1].to,start:a,end:b});
+      cursor+=parts.length;last=b;
+    }
+    return cursor===tokens.length?mapped:[];
+  }
+  function normalizeAutoCues(rows,duration){
+    if(!Array.isArray(rows)||!valid(duration)||duration<1||duration>LIMIT||rows.length>MAX_CUES)throw Error('Dữ liệu phụ đề tự động không hợp lệ.');
+    const cues=rows.map((r,i)=>{
+      if(!r||typeof r.en!=='string'||typeof r.vi!=='string')throw Error('Gemini chưa trả đủ hai ngôn ngữ ở dòng '+(i+1)+'.');
+      const en=r.en.trim(),vi=r.vi.trim(),start=number(r.start),end=number(r.end);
+      if(!en||!vi||en.length>1000||vi.length>1000)throw Error('Dữ liệu ở dòng '+(i+1)+' chưa đầy đủ hoặc quá dài.');
+      return {start,end,en,vi,term:null,aiGenerated:true,wordTimes:mapWordTimes(en,r.words,start,end)};
+    });
+    validateTimes(cues);
+    if(cues.at(-1).end>duration)throw Error('Phụ đề tự động vượt quá thời lượng nguồn. Vui lòng thử lại hoặc nhập thủ công.');
+    return cues;
+  }
+  function selectionTiming(cue,from,to){
+    if(!cue||!Array.isArray(cue.wordTimes)||!Number.isInteger(from)||!Number.isInteger(to)||from<0||to>String(cue.en).length||from>=to)return null;
+    const tokens=lexicalSpans(cue.en).filter(t=>t.from<to&&t.to>from);
+    if(!tokens.length||tokens.some(t=>t.from<from||t.to>to))return null;
+    const spans=cue.wordTimes.filter(w=>w.from<to&&w.to>from);
+    if(!spans.length||spans.some(w=>w.from<from||w.to>to)||spans[0].from!==tokens[0].from||spans.at(-1).to!==tokens.at(-1).to)return null;
+    if(tokens.some(t=>!spans.some(w=>w.from<=t.from&&w.to>=t.to)))return null;
+    const start=spans[0].start,end=spans.at(-1).end;
+    if(!valid(start)||!valid(end)||start<cue.start||end>cue.end||end<=start)return null;
+    return {start,end};
+  }
   let apiPromise=null;
   function youtube(){
     if(window.YT?.Player)return Promise.resolve(window.YT);
@@ -155,6 +197,156 @@ window.BWVideoEditor=(()=>{
       const n=$('[data-ve-msg]');if(n){n.hidden=!text;n.textContent=text;n.classList.toggle('ve-error',error);n.scrollIntoView?.({block:'nearest'});}
       else note?.(text,error);
     };
+    let aiKeyState=null,aiStatusRequest=null,aiKeyEpoch=0,aiKeyBusy=false,pendingAuto=null,autoBusy=false,autoSerial=0,autoLabel='',keyMessage='';
+    const termRequests=new Map();
+    function aiError(code,text){const e=Error(text);e.code=code;return e;}
+    async function aiCall(body){
+      let result;
+      try{result=await db.functions.invoke('bw-auto-subtitles',{body});}
+      catch{throw Error('Không kết nối được dịch vụ AI. Kiểm tra mạng rồi thử lại.');}
+      if(result?.error){
+        // Supabase returns FunctionsHttpError for HTTP auth/network failures.
+        // Only surface sanitized error text from our server, never raw provider details.
+        let value=null;try{value=await result.error.context?.json?.();}catch{}
+        if(value?.ok===false&&typeof value.error==='string')throw aiError(value.code,String(value.error).slice(0,350));
+        throw Error('Dịch vụ AI chưa phản hồi được. Hãy kiểm tra kết nối hoặc đăng nhập lại.');
+      }
+      if(!result?.data||result.data.ok!==true)throw aiError(result?.data?.code,typeof result?.data?.error==='string'?result.data.error.slice(0,350):'Gemini chưa trả dữ liệu hợp lệ.');
+      return result.data;
+    }
+    function updateAutoControls(){
+      const status=$('[data-ve-key-status]'),keyButton=$('[data-ve="key"]'),generate=$('[data-ve="auto"]'),progress=$('[data-ve-auto-progress]');
+      if(status)status.textContent=aiKeyState?.configured?'Đã kết nối Gemini':aiKeyState?'Chưa kết nối Gemini':'Chưa kiểm tra kết nối';
+      if(status)status.classList.toggle('ve-ai-ready',!!aiKeyState?.configured);
+      if(keyButton){keyButton.textContent=aiKeyState?.configured?'Cài đặt kết nối':'Kết nối Gemini';keyButton.disabled=aiKeyBusy||autoBusy;}
+      if(generate){generate.disabled=autoBusy||busy;generate.textContent=autoBusy?'Đang xử lý…':'Tạo phụ đề tự động';generate.setAttribute('aria-busy',String(autoBusy));}
+      if(progress){progress.hidden=!autoLabel;progress.textContent=autoLabel;}
+    }
+    async function readKeyStatus(){
+      if(aiStatusRequest)return aiStatusRequest;
+      const epoch=aiKeyEpoch;aiStatusRequest=aiCall({action:'status'}).then(r=>{if(alive()&&epoch===aiKeyEpoch){aiKeyState=r;updateAutoControls();renderKeyState();}return epoch===aiKeyEpoch?r:(aiKeyState||r);}).finally(()=>{aiStatusRequest=null;});
+      return aiStatusRequest;
+    }
+    function keyDialog(){return $('[data-ve-key-dialog]');}
+    function renderKeyState(){
+      const dialog=keyDialog();if(!dialog)return;
+      const status=dialog.querySelector('[data-ve-key-info]'),save=dialog.querySelector('[data-ve="save-key"]'),remove=dialog.querySelector('[data-ve="remove-key"]'),close=dialog.querySelector('[data-ve="close-key"]'),field=dialog.querySelector('[data-ve-api-key]'),note=dialog.querySelector('[data-ve-key-message]');
+      if(status)status.textContent=aiKeyState?.source==='server'?'Bandwing đã có kết nối máy chủ. Anh có thể dùng ngay hoặc lưu khóa riêng.':aiKeyState?.configured?'Đã lưu khóa riêng của tài khoản giáo viên.':'Chưa có khóa Gemini được lưu.';
+      if(save)save.disabled=aiKeyBusy;if(close)close.disabled=aiKeyBusy;
+      if(remove){remove.hidden=aiKeyState?.source!=='teacher';remove.disabled=aiKeyBusy;}
+      if(field)field.disabled=aiKeyBusy;
+      if(note){note.hidden=!keyMessage;note.textContent=keyMessage;}
+    }
+    function openKeyDialog(pending=null){
+      if(pending)pendingAuto=pending;
+      keyMessage='';const dialog=keyDialog();if(!dialog)return;
+      renderKeyState();dialog.querySelector('[data-ve-api-key]').value='';
+      if(!dialog.open)dialog.showModal();
+      // Refresh connection state without blocking manual editing afterward.
+      void readKeyStatus().catch(()=>{if(!alive())return;keyMessage='Không kiểm tra được kết nối. Anh vẫn có thể lưu khóa hoặc thử lại sau.';renderKeyState();});
+    }
+    function closeKeyDialog(){
+      const dialog=keyDialog();if(dialog?.open){dialog.querySelector('[data-ve-api-key]').value='';dialog.close();}
+    }
+    async function saveAiKey(){
+      if(aiKeyBusy)return;const dialog=keyDialog(),field=dialog?.querySelector('[data-ve-api-key]');const apiKey=field?.value.trim()||'';
+      if(!apiKey){keyMessage='Dán khóa API Gemini để kết nối.';renderKeyState();return;}
+      aiKeyBusy=true;aiKeyEpoch++;keyMessage='Đang kết nối…';renderKeyState();
+      // The key is supplied by the teacher and submitted once over HTTPS to the
+      // teacher-only function. It is never placed in a URL, page text or browser storage.
+      try{
+        const result=await aiCall({action:'set_key',apiKey});
+        if(!alive())return;aiKeyState=result;const pending=pendingAuto;pendingAuto=null;keyMessage='';closeKeyDialog();
+        if(pending&&draft===pending.draft&&youtubeId(draft.link)===pending.id&&JSON.stringify(draft.cues)===pending.cues)void autoSubtitles(true);
+        else if(pending?.term&&draft===pending.draft&&draft.cues.includes(pending.cue)&&pending.cue.term===pending.term&&pending.term.en===pending.text&&pending.cue.en===pending.context)void enrichTerm(pending.cue,true);
+        else message('Đã kết nối Gemini. Có thể tạo phụ đề tự động.');
+      }catch(e){if(alive()){keyMessage=e.message||'Không lưu được khóa.';renderKeyState();}}
+      finally{if(field)field.value='';aiKeyBusy=false;updateAutoControls();renderKeyState();}
+    }
+    async function removeAiKey(){
+      if(aiKeyBusy||!window.confirm('Gỡ khóa Gemini đã lưu của tài khoản giáo viên này?'))return;
+      aiKeyBusy=true;aiKeyEpoch++;keyMessage='Đang gỡ khóa…';renderKeyState();
+      try{aiKeyState=await aiCall({action:'remove_key'});keyMessage='Đã gỡ khóa riêng.';pendingAuto=null;}
+      catch(e){keyMessage=e.message||'Không gỡ được khóa.';}
+      finally{aiKeyBusy=false;renderKeyState();updateAutoControls();}
+    }
+    function stopAuto(){autoSerial++;autoBusy=false;autoLabel='';pendingAuto=null;updateAutoControls();}
+    function autoCurrent(token,source,id){return alive()&&token===autoSerial&&draft===source&&youtubeId(draft?.link)===id;}
+    async function waitForVideo(source,id,token){
+      if(!(playerReady&&playerId===id&&valid(observedDuration)))await loadVideo();
+      const deadline=Date.now()+16000;
+      while(autoCurrent(token,source,id)&&Date.now()<deadline){
+        if(playerReady&&playerId===id){
+          const measured=number(player?.getDuration());if(valid(measured)&&measured>=1){
+            if(measured>LIMIT)throw Error('Video dài hơn 5 phút. Hãy chọn video ngắn hơn.');
+            return measured;
+          }
+        }
+        if(loadError!=null)throw Error('Không tải được video nhúng. Hãy kiểm tra video YouTube ở chế độ công khai.');
+        await new Promise(resolve=>setTimeout(resolve,120));
+      }
+      throw Error('Chưa đọc được thời lượng từ YouTube. Hãy phát video rồi bấm Tạo phụ đề tự động lại.');
+    }
+    async function autoSubtitles(skipConfirm=false){
+      if(!draft||autoBusy||busy)return;const source=draft,id=youtubeId(draft.link);
+      if(!id){message('Dán link YouTube hợp lệ để tạo phụ đề.',true);return;}
+      if(!skipConfirm&&draft.cues.length&&!window.confirm('Tạo lại toàn bộ phụ đề? Các dòng và từ đã chọn trong bản chỉnh sửa sẽ bị thay thế. Bài đã công bố chưa thay đổi cho đến khi bấm Lưu & công bố.'))return;
+      const snapshot=JSON.stringify(draft.cues),token=++autoSerial;
+      autoBusy=true;autoLabel='Đang xác nhận kết nối Gemini…';updateStatus();
+      try{
+        const state=aiKeyState?.configured?aiKeyState:await readKeyStatus();
+        if(!autoCurrent(token,source,id))return;
+        if(!state.configured){openKeyDialog({draft:source,id,cues:snapshot});return;}
+        autoLabel='Đang tải video và kiểm tra thời lượng…';updateAutoControls();
+        const duration=await waitForVideo(source,id,token);if(!autoCurrent(token,source,id))return;
+        autoLabel='Gemini đang chép lời, dịch Anh–Việt và tạo mốc ước lượng. Có thể mất vài phút; không cần bấm lại.';updateAutoControls();
+        const result=await aiCall({action:'transcribe',videoId:id,duration});
+        if(!autoCurrent(token,source,id))return;
+        if(JSON.stringify(draft.cues)!==snapshot)throw Error('Phụ đề đã được chỉnh trong lúc Gemini xử lý. Không ghi đè nội dung hiện tại; hãy tạo lại nếu muốn.');
+        const cues=normalizeAutoCues(result.cues,duration);
+        draft.cues=cues;draft.duration=duration;const field=$('[data-ve-field="duration"]');if(field)field.value=duration;selected=0;
+        draft.verifiedText=false;draft.verifiedTiming=false;changed();renderTimeline();renderDetail();renderWords();
+        const timed=cues.filter(c=>c.wordTimes?.length).length,warnings=Array.isArray(result.warnings)?result.warnings.filter(x=>typeof x==='string').slice(0,3).join(' · '):'';
+        message('Đã tạo '+cues.length+' dòng song ngữ; '+timed+' dòng có mốc từ ước lượng. Bôi đen từ khó để tự điền nghĩa, IPA và mốc dừng. Kiểm tra lời thoại và nghe thử điểm dừng trước khi công bố.'+(warnings?'\n'+warnings.slice(0,350):''));
+        $('[data-ve-timeline]')?.scrollIntoView({block:'nearest',behavior:'smooth'});
+      }catch(e){if(autoCurrent(token,source,id))message(e.message||'Không tạo được phụ đề tự động. Hãy thử lại hoặc nhập phụ đề thủ công.',true);}
+      finally{if(token===autoSerial){autoBusy=false;autoLabel='';updateStatus();}}
+    }
+    function pendingTerms(){return !!draft?.cues.some(c=>c.term&&termRequests.has(c.term));}
+    async function enrichTerm(c,explicit=false){
+      const term=c?.term,source=draft;if(!term||!source||termRequests.has(term))return;
+      const text=String(term.en??'').trim();if(!text||!c.en.toLowerCase().includes(text.toLowerCase())){if(explicit)message('Từ/cụm từ cần nằm trong dòng lời thoại.',true);return;}
+      if(!explicit&&!aiKeyState?.configured)return;
+      if(explicit&&!aiKeyState?.configured){openKeyDialog({draft:source,cue:c,term,text:term.en,context:c.en});return;}
+      if(explicit&&(term.ipa||term.vi||term.note)&&!window.confirm('Điền lại IPA, nghĩa và ghi chú bằng Gemini?'))return;
+      const snapshot={en:term.en,context:c.en,ipa:term.ipa,vi:term.vi,note:term.note};
+      term.aiError='';termRequests.set(term,true);updateStatus();updateTermAi(c);
+      try{
+        const response=await aiCall({action:'term',term:text,context:c.en});
+        if(!alive()||draft!==source||!source.cues.includes(c)||c.term!==term||term.en!==snapshot.en||c.en!==snapshot.context)return;
+        const fields={ipa:response.ipa,vi:response.meaning,note:response.note??''};
+        if(typeof fields.ipa!=='string'||!fields.ipa.trim()||typeof fields.vi!=='string'||!fields.vi.trim())throw Error('Gemini chưa trả đủ IPA và nghĩa.');
+        for(const [key,max] of Object.entries({ipa:200,vi:300,note:1000})){
+          if(term[key]===snapshot[key]&&(explicit||!term[key])&&typeof fields[key]==='string')term[key]=fields[key].trim().slice(0,max);
+        }
+        term.aiEnriched=true;changed('meta');renderWords();renderTimeline();
+        if(source.cues[selected]===c){for(const key of Object.keys(fields)){const el=$('[data-ve-term-field="'+key+'"]');if(el&&el.value!==term[key])el.value=term[key];}}
+      }catch(e){if(alive()&&draft===source&&c.term===term){term.aiError=e.message||'Chưa điền được nghĩa và IPA. Hãy thử lại hoặc nhập thủ công.';}}
+      finally{termRequests.delete(term);if(alive()&&draft===source){updateStatus();updateTermAi(c);}}
+    }
+    function clearTermTiming(c,force=false){
+      if(!c?.term||(!force&&!c.term.aiTiming))return;
+      c.term.start=null;c.term.end=null;c.term.aiTiming=false;
+      if(c===draft?.cues[selected])for(const key of ['start','end']){const el=$('[data-ve-term-field="'+key+'"]');if(el)el.value='';}
+    }
+    function updateTermAi(c){
+      if(c!==draft?.cues[selected]||!c?.term)return;
+      const state=$('[data-ve-term-ai-status]'),button=$('[data-ve="enrich-term"]');if(!state||!button)return;
+      const t=c.term,pending=termRequests.has(t);button.disabled=pending||busy||autoBusy;
+      button.textContent=pending?'Đang điền…':t.aiEnriched?'Điền lại bằng Gemini':'Tự điền nghĩa & IPA';
+      state.textContent=pending?'Gemini đang tra nghĩa theo ngữ cảnh…':t.aiError|| (t.aiEnriched?'Gemini đã gợi ý nghĩa và IPA; anh kiểm tra trước khi công bố.':'');
+      state.classList.toggle('ve-ai-error',!!t.aiError&&!pending);state.hidden=!state.textContent;
+    }
     function changed(kind='content'){
       if(!draft)return;dirty=true;
       if(kind==='content'){draft.verifiedText=false;draft.verifiedTiming=false;}
@@ -165,32 +357,35 @@ window.BWVideoEditor=(()=>{
       loadSerial++;clearInterval(clock);clock=null;playerReady=false;playerId=null;playLimit=null;playingTerm=null;pendingSeek=null;observedDuration=null;loadError=null;
       if(player){try{player.destroy();}catch{} player=null;}
     }
-    function confirmLeave(){return !dirty||window.confirm('Thay đổi chưa được công bố. Bạn muốn rời bản chỉnh sửa?');}
-    const beforeUnload=e=>{if(dirty){e.preventDefault();e.returnValue='';}};
+    function confirmLeave(){return !(dirty||autoBusy)||window.confirm(autoBusy?'Gemini đang xử lý. Rời trang sẽ bỏ kết quả chưa nhận; hạn mức API có thể đã được sử dụng. Tiếp tục rời?':'Thay đổi chưa được công bố. Bạn muốn rời bản chỉnh sửa?');}
+    const beforeUnload=e=>{if(dirty||autoBusy){e.preventDefault();e.returnValue='';}};
     window.addEventListener('beforeunload',beforeUnload);
     window.addEventListener('pagehide',()=>{closed=true;cleanupPlayer();window.removeEventListener('beforeunload',beforeUnload);},{once:true});
     function setList(){
-      cleanupPlayer();draft=null;selected=-1;dirty=false;
+      stopAuto();cleanupPlayer();draft=null;selected=-1;dirty=false;
       app.innerHTML='<div class="ve"><header class="ve-head"><div><h1>Quản lý video</h1><p>Thêm bài học từ vựng qua video cho tất cả các lớp.</p></div><button type="button" class="primary" data-ve="new">+ Thêm video</button></header><p class="ve-message" data-ve-msg role="status" hidden></p><div class="ve-list">'+lessons.map((l,i)=>{
         const source=youtubeId(l.youtubeId??l.id);
         return '<button type="button" class="ve-card" data-ve="edit" data-i="'+i+'"><span class="ve-cover">'+(source?'<img src="https://i.ytimg.com/vi/'+source+'/mqdefault.jpg" alt="" loading="lazy" onerror="this.hidden=true">':'')+'<span class="ve-play">▶</span></span><span class="ve-card-info"><span class="ve-card-index">Video '+String(i+1).padStart(2,'0')+'</span><strong>'+esc(l.title)+'</strong><span class="ve-meta">'+(l.words?.length??0)+' từ · '+(l.cues?.length??0)+' dòng phụ đề</span><span class="ve-edit-link">Chỉnh sửa →</span></span></button>';
       }).join('')+(lessons.length?'':'<div class="ve-blank">Chưa có video nào. Bấm “Thêm video” để tạo bài đầu tiên.</div>')+'</div></div>';
     }
     function edit(index){
-      if(!confirmLeave())return;cleanupPlayer();
+      if(!confirmLeave())return;stopAuto();cleanupPlayer();
       draft=toDraft(index<0?null:lessons[index]);selected=draft.cues.length?0:-1;dirty=false;
       renderEditor();
+      void readKeyStatus().catch(()=>{});
       if(draft.id)void loadVideo();
     }
     function renderEditor(){
       app.innerHTML='<div class="ve"><header class="ve-head ve-editor-head"><div><button type="button" class="ve-back" data-ve="back">← Danh sách video</button><h1>'+(draft.id?'Chỉnh sửa bài học':'Thêm video mới')+'</h1><p>'+ (draft.id?'Chỉnh sửa áp dụng mọi lớp; điểm quiz cũ được giữ, lượt đang học dở sẽ bắt đầu theo bản mới.':'Video được công bố cho tất cả các lớp sau khi anh hoàn tất nội dung.')+'</p></div><div class="ve-head-actions"><span data-ve-dirty class="ve-meta"></span><button type="button" class="primary" data-ve="publish">Lưu &amp; công bố</button></div></header>'+
       '<p class="ve-message" data-ve-msg role="status" hidden></p>'+
       '<section class="ve-panel ve-media"><div class="ve-preview"><div class="ve-video" data-ve-video><div data-ve-placeholder class="ve-video-placeholder">▶<small>Dán link YouTube để xem video</small></div></div><div class="ve-clock"><span>Đang ở <strong data-ve-clock>0:00.000</strong></span><span data-ve-video-status>Chưa tải video</span><button type="button" data-ve="return-detail">Về dòng đang chỉnh ↓</button></div><div class="ve-caption-preview" data-ve-caption><strong>Phụ đề Anh</strong><span>Phụ đề Việt</span></div><div class="ve-preview-word" data-ve-popup hidden></div></div>'+
-      '<div class="ve-media-fields"><h2>Thông tin video</h2><label>Link YouTube <input data-ve-field="link" '+(draft.id?'readonly':'')+' value="'+esc(draft.link)+'" placeholder="https://www.youtube.com/watch?v=…"></label><button type="button" data-ve="load">Tải video</button><label>Tiêu đề <input data-ve-field="title" maxlength="180" value="'+esc(draft.title)+'" placeholder="Tên video"></label><label>Thời lượng video (giây) <input type="number" data-ve-field="duration" min="1" max="'+LIMIT+'" step=".001" value="'+esc(draft.duration??'')+'" placeholder="Tự điền khi tải video"></label><p class="ve-help">Tối đa 5 phút. Bandwing không tự lấy CC hoặc chép lời chỉ bằng link. Hãy nhập phụ đề đã có, nghe video và kiểm tra mốc thời gian.</p></div></section>'+
-      '<section class="ve-panel ve-subtitles"><div class="ve-section-head"><div><h2>Phụ đề song ngữ</h2><p>Nhập phụ đề, chọn một dòng rồi bôi đen từ/collocation cần học.</p></div><button type="button" data-ve="add-cue">+ Thêm dòng</button></div>'+
+      '<div class="ve-media-fields"><h2>Thông tin video</h2><label>Link YouTube <input data-ve-field="link" '+(draft.id?'readonly':'')+' value="'+esc(draft.link)+'" placeholder="https://www.youtube.com/watch?v=…"></label><div class="ve-auto-actions"><button type="button" class="primary ve-auto-button" data-ve="auto">Tạo phụ đề tự động</button><button type="button" data-ve="load">Chỉ tải video</button></div><div class="ve-ai-box"><div class="ve-ai-connection"><span data-ve-key-status>Chưa kiểm tra kết nối</span><button type="button" data-ve="key">Kết nối Gemini</button></div><p class="ve-help">Gemini đọc link video <b>công khai</b>, tạo phụ đề Anh–Việt và mốc từ ước lượng. Sau đó chỉ cần chọn cụm khó.</p><p class="ve-ai-progress" data-ve-auto-progress role="status" aria-live="polite" hidden></p></div><label>Tiêu đề <input data-ve-field="title" maxlength="180" value="'+esc(draft.title)+'" placeholder="Tên video"></label><label>Thời lượng video (giây) <input type="number" data-ve-field="duration" min="1" max="'+LIMIT+'" step=".001" value="'+esc(draft.duration??'')+'" placeholder="Tự điền khi tải video"></label><p class="ve-help">Video tối đa 5 phút. AI có thể nghe nhầm và mốc dừng chỉ là ước lượng; luôn kiểm tra trước khi công bố. Vẫn có thể nhập phụ đề thủ công.</p></div></section>'+
+      '<section class="ve-panel ve-subtitles"><div class="ve-section-head"><div><h2>Phụ đề song ngữ</h2><p>Chọn một dòng, bôi đen từ/collocation rồi bấm Chọn phần bôi đen. Gemini có thể tự điền nghĩa &amp; IPA.</p></div><button type="button" data-ve="add-cue">+ Thêm dòng</button></div>'+
       '<details class="ve-import"><summary>Nhập phụ đề từ SRT / VTT / JSON</summary><div class="ve-import-controls"><label>Dữ liệu nhập<select data-ve-import-mode><option value="en">Tiếng Anh (thay danh sách dòng)</option><option value="vi">Tiếng Việt (ghép theo mốc thời gian)</option><option value="both">Song ngữ JSON</option></select></label><label>Chọn tệp<input type="file" accept=".srt,.vtt,.json,.txt,text/plain,application/json" data-ve-import-file></label></div><textarea data-ve-import-text rows="5" placeholder="Dán nội dung SRT/VTT hoặc JSON: [{&quot;start&quot;:1,&quot;end&quot;:3,&quot;en&quot;:&quot;…&quot;,&quot;vi&quot;:&quot;…&quot;}]"></textarea><button type="button" data-ve="import">Nhập phụ đề</button><small>Nhập tiếng Anh trước, sau đó tiếng Việt; kiểm tra lại từng dòng được ghép. Có thể tự nhập bằng nút + Thêm dòng.</small></details>'+
       '<div class="ve-cue-layout"><div class="ve-timeline-wrap"><div class="ve-timeline-title"><strong data-ve-cue-count></strong><small data-ve-term-count></small></div><div class="ve-timeline" data-ve-timeline aria-label="Dòng phụ đề"></div></div><div class="ve-detail" data-ve-detail></div></div></section>'+
-      '<section class="ve-panel ve-review"><div class="ve-section-head"><div><h2>Từ vựng đã chọn</h2><p>Quiz tự tạo từ 2 dạng dịch Anh ↔ Việt.</p></div><strong data-ve-quiz-count class="ve-pill">0 từ</strong></div><div data-ve-words></div><div class="ve-checks"><label><input type="checkbox" data-ve-confirm="verifiedText" '+(draft.verifiedText?'checked':'')+'> Tôi đã kiểm tra lời thoại tiếng Anh và bản dịch tiếng Việt khớp video.</label><label><input type="checkbox" data-ve-confirm="verifiedTiming" '+(draft.verifiedTiming?'checked':'')+'> Tôi đã nghe và căn mốc dừng ngay sau khi nhân vật nói xong từng từ/collocation.</label></div><div class="ve-publish-footer"><span class="ve-meta">Học sinh tất cả các lớp sẽ thấy bài sau khi công bố.</span><button type="button" class="primary" data-ve="publish">Lưu &amp; công bố</button></div></section></div>';
+      '<section class="ve-panel ve-review"><div class="ve-section-head"><div><h2>Từ vựng đã chọn</h2><p>Quiz tự tạo từ 2 dạng dịch Anh ↔ Việt.</p></div><strong data-ve-quiz-count class="ve-pill">0 từ</strong></div><div data-ve-words></div><div class="ve-checks"><label><input type="checkbox" data-ve-confirm="verifiedText" '+(draft.verifiedText?'checked':'')+'> Tôi đã kiểm tra lời thoại tiếng Anh và bản dịch tiếng Việt khớp video.</label><label><input type="checkbox" data-ve-confirm="verifiedTiming" '+(draft.verifiedTiming?'checked':'')+'> Tôi đã nghe và căn mốc dừng ngay sau khi nhân vật nói xong từng từ/collocation.</label></div><div class="ve-publish-footer"><span class="ve-meta">Học sinh tất cả các lớp sẽ thấy bài sau khi công bố.</span><button type="button" class="primary" data-ve="publish">Lưu &amp; công bố</button></div></section><dialog class="ve-key-dialog" data-ve-key-dialog aria-labelledby="ve-key-heading"><h2 id="ve-key-heading">Kết nối Gemini</h2><p class="ve-meta" data-ve-key-info></p><ol><li>Mở <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Google AI Studio</a>, đăng nhập và tạo API key của anh.</li><li>Dùng dự án có hạn mức miễn phí nếu không muốn phát sinh phí; không cần bật thanh toán.</li><li>Dán API key dưới đây và lưu một lần. Không gửi API key qua tin nhắn.</li></ol><label>Gemini API key<input type="password" autocomplete="off" spellcheck="false" data-ve-api-key placeholder="AIza…"></label><p class="ve-help">Khóa riêng được lưu bảo mật trên máy chủ của Bandwing, không hiện lại trong trình duyệt. Google xử lý video công khai và các từ anh gửi; hạn mức tùy tài khoản.</p><p class="ve-key-message" data-ve-key-message role="status" hidden></p><div class="ve-key-actions"><button type="button" data-ve="remove-key" class="ve-subtle" hidden>Gỡ khóa riêng</button><button type="button" data-ve="close-key">Đóng</button><button type="button" class="primary" data-ve="save-key">Lưu kết nối</button></div></dialog></div>';
+      keyDialog()?.addEventListener('cancel',e=>{if(aiKeyBusy){e.preventDefault();return;}pendingAuto=null;const field=keyDialog()?.querySelector('[data-ve-api-key]');if(field)field.value='';});
+      keyDialog()?.addEventListener('close',()=>{if(!aiKeyBusy)pendingAuto=null;});
       renderTimeline();renderDetail();renderWords();updateStatus();
     }
     function renderTimeline(){
@@ -198,7 +393,7 @@ window.BWVideoEditor=(()=>{
       if(!list)return;
       $('[data-ve-cue-count]').textContent=draft.cues.length+' dòng';
       $('[data-ve-term-count]').textContent=draft.cues.filter(c=>c.term).length+' đã chọn';
-      list.innerHTML=draft.cues.length?draft.cues.map((c,i)=>'<button type="button" data-ve="select-cue" data-i="'+i+'" class="ve-cue'+(i===selected?' ve-active':'')+(c.term?' ve-cue-picked':'')+'"><small>'+String(i+1).padStart(2,'0')+' · '+format(c.start)+' – '+format(c.end)+'</small><strong>'+esc(c.en||'Chưa nhập tiếng Anh')+'</strong><span>'+esc(c.vi||'Chưa nhập tiếng Việt')+'</span>'+(c.term?'<em>'+esc(c.term.en||'Từ đang chỉnh')+'</em>':'')+'</button>').join(''):'<p class="ve-blank">Chưa có dòng phụ đề. Nhập tệp hoặc thêm dòng thủ công.</p>';
+      list.innerHTML=draft.cues.length?draft.cues.map((c,i)=>'<button type="button" data-ve="select-cue" data-i="'+i+'" class="ve-cue'+(i===selected?' ve-active':'')+(c.term?' ve-cue-picked':'')+'"><small>'+String(i+1).padStart(2,'0')+' · '+format(c.start)+' – '+format(c.end)+(c.aiGenerated?' · AI':'')+'</small><strong>'+esc(c.en||'Chưa nhập tiếng Anh')+'</strong><span>'+esc(c.vi||'Chưa nhập tiếng Việt')+'</span>'+(c.term?'<em>'+esc(c.term.en||'Từ đang chỉnh')+'</em>':'')+'</button>').join(''):'<p class="ve-blank">Chưa có phụ đề. Dán link rồi bấm Tạo phụ đề tự động, hoặc nhập tệp.</p>';
       list.scrollTop=old;
     }
     function timeField(label,scope,key,value){return '<label>'+label+'<span class="ve-time-control"><input type="number" step=".001" min="0" max="'+LIMIT+'" data-ve-'+scope+'-field="'+key+'" value="'+esc(value??'')+'"><button type="button" data-ve="capture" data-scope="'+scope+'" data-k="'+key+'" title="Lấy thời điểm đang phát">Lấy mốc</button></span></label>';}
@@ -211,11 +406,12 @@ window.BWVideoEditor=(()=>{
       '<label>Tiếng Anh <textarea rows="3" maxlength="1000" data-ve-cue-field="en" placeholder="Nhập chính xác lời thoại">'+esc(c.en)+'</textarea></label><div class="ve-pick-row"><button type="button" class="ve-pick" data-ve="pick-term">+ Chọn phần bôi đen</button><button type="button" data-ve="split-cue" title="Tách tại con trỏ tiếng Anh và mốc thời gian phát">Tách dòng tại mốc</button></div>'+
       '<label>Tiếng Việt <textarea rows="2" maxlength="1000" data-ve-cue-field="vi" placeholder="Bản dịch tự nhiên, đúng ngữ cảnh">'+esc(c.vi)+'</textarea></label>'+
       '<div class="ve-term" data-ve-term-panel>'+(c.term?termPanel(c.term):'<p>Bôi đen từ/cụm từ trong ô tiếng Anh, rồi bấm “Chọn phần bôi đen”. Mỗi dòng có một điểm dừng; muốn chọn nhiều từ, hãy tách dòng.</p><button type="button" data-ve="empty-term">+ Nhập cụm từ thủ công</button>')+'</div>';
+      updateTermAi(c);
     }
     function termPanel(t){
       return '<div class="ve-detail-head"><h3>Từ/collocation đã chọn</h3><button type="button" class="ve-subtle" data-ve="remove-term">Bỏ từ</button></div>'+
-      '<label>Từ/cụm từ trong câu <input data-ve-term-field="en" maxlength="150" value="'+esc(t.en)+'"></label><div class="ve-two"><label>Phiên âm IPA <input data-ve-term-field="ipa" maxlength="200" placeholder="/…/" value="'+esc(t.ipa)+'"></label><label>Nghĩa theo ngữ cảnh <input data-ve-term-field="vi" maxlength="300" placeholder="Nghĩa tiếng Việt" value="'+esc(t.vi)+'"></label></div><label>Giải thích thêm (không bắt buộc) <textarea rows="2" data-ve-term-field="note" maxlength="1000">'+esc(t.note)+'</textarea></label>'+
-      '<div class="ve-two">'+timeField('Bắt đầu từ (giây)','term','start',t.start)+timeField('Dừng sau từ (giây)','term','end',t.end)+'</div><p class="ve-help">Phát dòng và bấm Lấy mốc ở sát đầu/cuối cụm từ; có thể chỉnh số trực tiếp tới phần nghìn giây.</p><button type="button" data-ve="preview-term">▶ Xem thử điểm dừng</button>';
+      '<label>Từ/cụm từ trong câu <input data-ve-term-field="en" maxlength="150" value="'+esc(t.en)+'"></label><div class="ve-two"><label>Phiên âm IPA <input data-ve-term-field="ipa" maxlength="200" placeholder="/…/" value="'+esc(t.ipa)+'"></label><label>Nghĩa theo ngữ cảnh <input data-ve-term-field="vi" maxlength="300" placeholder="Nghĩa tiếng Việt" value="'+esc(t.vi)+'"></label></div><label>Giải thích thêm (không bắt buộc) <textarea rows="2" data-ve-term-field="note" maxlength="1000">'+esc(t.note)+'</textarea></label><div class="ve-term-ai-actions"><button type="button" data-ve="enrich-term">Tự điền nghĩa &amp; IPA</button><small data-ve-term-ai-status role="status" hidden></small></div>'+
+      '<div class="ve-two">'+timeField('Bắt đầu từ (giây)','term','start',t.start)+timeField('Dừng sau từ (giây)','term','end',t.end)+'</div><p class="ve-help">'+(t.aiTiming?'Mốc được Gemini ước lượng theo lời thoại. Nghe thử điểm dừng và chỉnh lại nếu lệch.':'Phát dòng và bấm Lấy mốc ở sát đầu/cuối cụm từ; có thể chỉnh số trực tiếp tới phần nghìn giây.')+'</p><button type="button" data-ve="preview-term">▶ Xem thử điểm dừng</button>';
     }
     function renderWords(){
       if(!draft)return;const panel=$('[data-ve-words]');if(!panel)return;
@@ -227,7 +423,7 @@ window.BWVideoEditor=(()=>{
       if(!draft)return;
       const d=$('[data-ve-dirty]');if(d)d.textContent=dirty?'Có thay đổi chưa lưu':draft.id?'Bản '+draft.version:'Bản mới';
       app.querySelectorAll('[data-ve-confirm]').forEach(e=>e.checked=draft[e.dataset.veConfirm]);
-      app.querySelectorAll('[data-ve="publish"]').forEach(b=>b.disabled=busy);
+      app.querySelectorAll('[data-ve="publish"]').forEach(b=>b.disabled=busy||autoBusy||pendingTerms());updateAutoControls();updateTermAi(draft.cues[selected]);
     }
     function choose(i,scroll=false){
       if(i<0||i>=draft.cues.length)return;selected=i;renderTimeline();renderDetail();
@@ -304,16 +500,24 @@ window.BWVideoEditor=(()=>{
       const cutVi=viInput.selectionStart,splitVi=cutVi>0&&cutVi<c.vi.length;
       const a={start:c.start,end:t,en:first,vi:splitVi?c.vi.slice(0,cutVi).trim():'',term:c.term&&c.term.end<=t?c.term:null};
       const b={start:t,end:c.end,en:second,vi:splitVi?c.vi.slice(cutVi).trim():'',term:c.term&&c.term.start>=t?c.term:null};
+      if(c.aiGenerated){
+        a.aiGenerated=b.aiGenerated=true;
+        const preserve=(part,offset)=>{part.wordTimes=(c.wordTimes||[]).filter(w=>w.from>=offset&&w.to<=offset+part.en.length&&w.start>=part.start&&w.end<=part.end).map(w=>({...w,from:w.from-offset,to:w.to-offset}));};
+        preserve(a,c.en.slice(0,cut).search(/\S/));preserve(b,cut+c.en.slice(cut).search(/\S/));
+      }
       // Keep the original translation visible for convenient editing if no explicit VN split was placed.
       if(!splitVi)a.vi=c.vi;
       draft.cues.splice(selected,1,a,b);changed();choose(selected+1,true);renderWords();message('Đã tách dòng. Kiểm tra lại bản dịch tiếng Việt ở hai phần.');
     }
     function pickTerm(manual=false){
       const c=selectedCue(),input=$('[data-ve-cue-field="en"]');
-      const text=manual?'':c.en.slice(input.selectionStart,input.selectionEnd).trim();
+      const selection=manual?'':c.en.slice(input.selectionStart,input.selectionEnd),text=selection.trim();
       if(!manual&&!text)throw Error('Hãy bôi đen từ/cụm từ tiếng Anh trong ô lời thoại trước.');if(text&&c.en.toLowerCase().indexOf(text.toLowerCase())!==input.selectionStart+c.en.slice(input.selectionStart,input.selectionEnd).search(/\S/))throw Error('Cụm này xuất hiện nhiều lần trong dòng. Hãy tách dòng để chọn đúng lần xuất hiện.');
-      if(c.term&&!window.confirm('Thay từ đã chọn ở dòng này?'))return;
-      c.term={en:text,vi:'',ipa:'',note:'',start:null,end:null};changed('time');renderDetail();renderTimeline();renderWords();$('[data-ve-term-field="en"]')?.focus();
+      if(c.term&&!window.confirm('Mỗi dòng có một điểm dừng. Thay từ đã chọn ở dòng này? Chọn Huỷ nếu muốn tách dòng để giữ từ cũ.'))return;
+      const from=manual?-1:input.selectionStart+selection.search(/\S/),timing=manual?null:selectionTiming(c,from,from+text.length);
+      c.term={en:text,vi:'',ipa:'',note:'',start:timing?.start??null,end:timing?.end??null,aiTiming:!!timing};
+      changed('time');renderDetail();renderTimeline();renderWords();
+      if(!manual&&text&&aiKeyState?.configured)void enrichTerm(c);else $('[data-ve-term-field="en"]')?.focus();
     }
     function importAction(){
       const raw=$('[data-ve-import-text]').value,mode=$('[data-ve-import-mode]').value;
@@ -323,7 +527,7 @@ window.BWVideoEditor=(()=>{
       message(mode==='vi'?'Đã ghép '+res.matched+' dòng; '+res.unmatched+' dòng cần kiểm tra/nhập tay, '+res.unused+' dòng nguồn chưa dùng.':'Đã nhập '+res.cues.length+' dòng phụ đề.');
     }
     async function publish(){
-      if(busy||!draft)return;
+      if(busy||!draft||autoBusy||pendingTerms())return;
       let payload;try{if(draft.id&&!dirty)throw Error('Chưa có thay đổi để công bố.');if(valid(observedDuration)&&observedDuration>LIMIT)throw Error('Video dài hơn 5 phút. Hãy chọn video ngắn hơn.');if(valid(observedDuration)&&valid(draft.duration)&&Math.abs(draft.duration-observedDuration)>1)throw Error('Thời lượng đã nhập không khớp video. Thời lượng thực: '+observedDuration.toFixed(3)+' giây.');if(!draft.id&&[100,101,150].includes(loadError))throw Error('Video nguồn không tồn tại hoặc không cho phép nhúng. Hãy chọn video khác.');if(!draft.id&&(!playerReady||!valid(observedDuration)||observedDuration<1))throw Error('Tải và phát video để kiểm tra nguồn và thời lượng trước khi công bố.');payload=serialize(draft);}catch(e){message(e.message,true);return;}
       if(!window.confirm((draft.id?'Công bố phiên bản mới cho tất cả lớp? Điểm quiz cũ vẫn được lưu; lượt đang học dở sẽ bắt đầu theo bản mới.':'Công bố video mới cho tất cả các lớp?')))return;
       busy=true;updateStatus();message('Đang lưu…');
@@ -338,10 +542,10 @@ window.BWVideoEditor=(()=>{
     app.addEventListener('mousedown',e=>{if(e.target.closest?.('[data-ve="pick-term"]'))e.preventDefault();});
     app.addEventListener('input',e=>{
       if(!draft)return;const el=e.target,k=el.dataset.veField,ck=el.dataset.veCueField,tk=el.dataset.veTermField;
-      if(k){draft[k]=k==='duration'?number(el.value):el.value;if(k==='link'){if(playerId&&youtubeId(el.value)!==playerId){cleanupPlayer();const video=$('[data-ve-video]');if(video)video.innerHTML='<div class="ve-video-placeholder">▶<small>Tải video nguồn mới</small></div>';}draft.duration=null;const f=$('[data-ve-field="duration"]');if(f)f.value='';changed();}else changed(k==='duration'?'time':'meta');return;}
+      if(k){draft[k]=k==='duration'?number(el.value):el.value;if(k==='link'){stopAuto();if(playerId&&youtubeId(el.value)!==playerId){for(const c of draft.cues){c.wordTimes=[];clearTermTiming(c);}cleanupPlayer();const video=$('[data-ve-video]');if(video)video.innerHTML='<div class="ve-video-placeholder">▶<small>Tải video nguồn mới</small></div>';}draft.duration=null;const f=$('[data-ve-field="duration"]');if(f)f.value='';changed();}else changed(k==='duration'?'time':'meta');return;}
       const c=draft.cues[selected];if(!c)return;
-      if(ck){c[ck]=['start','end'].includes(ck)?number(el.value):el.value;changed(['start','end'].includes(ck)?'time':'content');renderTimeline();return;}
-      if(tk&&c.term){c.term[tk]=['start','end'].includes(tk)?number(el.value):el.value;changed(tk==='en'||tk==='start'||tk==='end'?'time':'meta');renderTimeline();renderWords();}
+      if(ck){c[ck]=['start','end'].includes(ck)?number(el.value):el.value;if(ck==='en'||ck==='start'||ck==='end'){c.wordTimes=[];clearTermTiming(c,ck==='en');}changed(['start','end'].includes(ck)?'time':'content');renderTimeline();renderWords();return;}
+      if(tk&&c.term){c.term[tk]=['start','end'].includes(tk)?number(el.value):el.value;if(tk==='en'){clearTermTiming(c,true);if(c.term.aiEnriched)for(const key of ['ipa','vi','note']){c.term[key]='';const field=$('[data-ve-term-field="'+key+'"]');if(field)field.value='';}c.term.aiEnriched=false;c.term.aiError='';}if(tk==='start'||tk==='end')c.term.aiTiming=false;changed(tk==='en'||tk==='start'||tk==='end'?'time':'meta');renderTimeline();renderWords();}
     });
     app.addEventListener('change',async e=>{
       if(!draft)return;const el=e.target;
@@ -357,7 +561,13 @@ window.BWVideoEditor=(()=>{
       try{
         if(action==='new'){edit(-1);return;}if(action==='edit'){edit(Number(b.dataset.i));return;}
         if(action==='back'){if(!busy&&confirmLeave())setList();return;}if(!draft||busy)return;
-        if(action==='publish'){void publish();return;}if(action==='load'){void loadVideo();return;}
+        if(action==='auto'){void autoSubtitles();return;}
+        if(action==='key'){openKeyDialog();return;}
+        if(action==='save-key'){void saveAiKey();return;}
+        if(action==='remove-key'){void removeAiKey();return;}
+        if(action==='close-key'){if(!aiKeyBusy){pendingAuto=null;closeKeyDialog();}return;}
+        if(action==='enrich-term'){void enrichTerm(selectedCue(),true);return;}
+        if(action==='publish'){void publish();return;}if(action==='load'){if(!autoBusy)void loadVideo();return;}
         if(action==='return-detail'){ $('[data-ve-detail]')?.scrollIntoView({block:'center',behavior:'smooth'});return;}
         if(action==='toggle-play'){const t=actualTime();if(player.getPlayerState()===1){player.pauseVideo();playLimit=null;playingTerm=null;pendingSeek=null;}else{hidePopup();player.playVideo();}return;}
         if(action==='shift-time'){const t=actualTime(true);player.seekTo(Math.max(0,Math.min(observedDuration||draft.duration||LIMIT,t+Number(b.dataset.delta))),true);hidePopup();return;}
@@ -370,7 +580,7 @@ window.BWVideoEditor=(()=>{
         if(action==='split-cue'){splitCue();return;}
         if(action==='capture'){
           const c=selectedCue(),t=actualTime(true),scope=b.dataset.scope,k=b.dataset.k,target=scope==='term'?c.term:c;
-          if(!target)throw Error('Chọn từ trước.');target[k]=t;const field=$('[data-ve-'+scope+'-field="'+k+'"]');if(field)field.value=t;changed('time');renderTimeline();renderWords();return;
+          if(!target)throw Error('Chọn từ trước.');target[k]=t;if(scope==='cue'){c.wordTimes=[];clearTermTiming(c);}else target.aiTiming=false;const field=$('[data-ve-'+scope+'-field="'+k+'"]');if(field)field.value=t;changed('time');renderTimeline();renderWords();return;
         }
         if(action==='play-cue'){const c=selectedCue();previewRange(c.start,c.end);return;}
         if(action==='preview-term'){const c=selectedCue();if(!c.term||!valid(c.term.end)||c.term.end>c.end||c.term.end<=c.start)throw Error('Nhập mốc kết thúc từ bên trong dòng.');previewRange(c.start,c.term.end,c.term);$('[data-ve-video]')?.scrollIntoView({block:'center',behavior:'smooth'});return;}
@@ -383,5 +593,5 @@ window.BWVideoEditor=(()=>{
       lessons=result.lessons;setList();
     }).catch(e=>message(e.message||String(e),true));
   }
-  return {mount,youtubeId,seconds,parseCaptions,importCaptions,toDraft,serialize,format};
+  return {mount,youtubeId,seconds,parseCaptions,importCaptions,toDraft,serialize,format,normalizeAutoCues,mapWordTimes,selectionTiming};
 })();
