@@ -23,8 +23,10 @@ function response(name,args){
   case 'bw_vocab_video':return {...learner,lessons:[{id:'movie',version:1,title:'Video',words}]};
   case 'bw_writing_home':return {assignments:[task],submissions:[]};
   case 'bw_writing_prompt':return task;
-  case 'bw_practice_home':return [{id:'unit',title:args.p_skill==='reading'?
-   'Vol 01 · Test 1 · Passage 1 · Q1–13 · Topic':'Vol 01 · Test 1 · Part 1 · Topic',question_count:args.p_skill==='reading'?13:10}];
+  case 'bw_practice_home':return Array.from({length:9},(_,i)=>({
+   id:'unit'+(9-i),title:'Vol 0'+(9-i)+' · Test 1 · '+(args.p_skill==='reading'?'Passage 1 · Q1–13':'Part 1')+' · Topic '+(9-i),
+   question_count:args.p_skill==='reading'?13:10
+  }));
   case 'bw_lis_start':return {part:1,topic:'Topic',vocab:words.slice(0,10),seen:[],passed:false};
   case 'bw_lis_study':return [0,1];
   default:throw Error('Unexpected RPC '+name);
@@ -90,7 +92,7 @@ async function study(browser,mobile){
   assert.equal(await p.inputValue('#essay'),'New draft');
   for(const skill of ['reading','listening']){
    files.length=0;
-   await goto('/ie11/'+skill+'/vol1test1'+(skill==='reading'?'passage':'part')+'1');
+   await goto('/ie11/'+skill+'/vol7test1'+(skill==='reading'?'passage':'part')+'1');
    await wait('#lis-flip');
    assert(files.includes('/flashcard-photos.js'));
    assert.equal(files.includes('/listening-sheet.css'),skill==='listening');
@@ -100,6 +102,18 @@ async function study(browser,mobile){
    await p.click('#lis-next');await p.click('#lis-flip');
    assert((await p.textContent('#lis-flip')).includes('meaning1'));
    assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+   await p.click('#lis-back');
+   await wait('#vol-books [data-volume="7"][aria-pressed=true]');
+   const books=p.locator('#vol-books button');
+   assert.deepEqual(await books.allTextContents(),Array.from({length:9},(_,i)=>'VOL '+(i+1)));
+   assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+   await books.last().click();await wait('#vol-tests [data-lis="unit9"]');
+   await p.fill('#bw-find','V2 T1 P1');await wait('#vol-tests [data-lis="unit2"]');
+   assert.equal(await p.locator('#vol-tests [data-lis]').count(),1);
+   await p.fill('#bw-find','');await wait('#vol-tests [data-lis="unit9"]');
+   await p.reload();await wait('#vol-books [data-volume="9"][aria-pressed=true]');
+   await p.click('#bw-all');
+   assert.equal(await p.locator('#vol-tests [data-lis]').count(),9);
   }
   files.length=0;
   await goto('/ie9/reading/vol1test1passage1');await wait('#bw-claim-form select:enabled');

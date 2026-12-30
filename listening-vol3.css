@@ -227,17 +227,27 @@
 
 
 #practice-app [hidden]{display:none!important}
-#practice-app .bw-filters{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:14px 0 22px}
-#practice-app .bw-filters>*{width:auto;min-width:0;font-size:15px}
-#practice-app .bw-filters input{flex:1 1 320px;background:white;min-height:44px;border-radius:10px;padding:8px 15px}
-#practice-app .bw-filters output{font-size:13px;color:#384862;font-weight:650}
-#practice-app .bw-volume{border:2px solid #192b41;border-radius:16px;overflow:hidden;background:#f8fafb;margin:0 0 15px;box-shadow:0 3px #223649}
-#practice-app .bw-volume>summary{list-style:none;display:flex;gap:16px;align-items:center;padding:13px 19px;color:#192b41;font-size:21px;font-weight:800;background:#ffce55;cursor:pointer}
-#practice-app .bw-volume>summary::-webkit-details-marker{display:none}
-#practice-app .bw-volume>summary span,#practice-app .bw-volume>summary small{font-size:14px;font-weight:650}
-#practice-app .bw-volume>summary span{margin-left:auto}
-.bw-volume>summary:after{content:'⌄';font-size:21px;line-height:1;transform:translateY(-3px)}
-.bw-volume[open]>summary:after{transform:rotate(180deg)}
+/* VOL shares the Cambridge toolbar. Filters stay outside the book picker. */
+#vol-books button{white-space:nowrap}
+#vol-tests{padding:0;gap:20px}
+#practice-app .bw-filters{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 16px}
+#practice-app .bw-filters :is(button,select),#bw-found{width:auto;min-width:0;font-size:14px;font-weight:600;line-height:1.4;border-radius:9px;border:2px solid var(--ink);padding:7px 12px;box-shadow:0 2px var(--ink);background:#fff9ed;color:var(--ink)}
+#practice-app .bw-filters button:hover{background:#ffe6a0}
+#practice-app .bw-filters button[aria-pressed=true]{background:#30477f;color:white}
+#bw-found{margin-right:auto;background:var(--navy);color:white;box-shadow:none}
+@media(min-width:741px) and (max-width:1080px){
+ #vol-panel #vol-books{display:grid;grid-template-columns:repeat(var(--vol-count),minmax(0,1fr));width:100%}
+ #vol-panel #vol-books button{padding-inline:2px}
+}
+@media(max-width:740px){
+ #vol-panel #vol-books{grid-template-columns:repeat(min(3,var(--vol-count)),minmax(0,1fr))}
+ #vol-panel #vol-books button{min-height:42px}
+ #vol-panel #bw-find{flex-basis:100%;min-height:44px}
+ #practice-app .bw-filters{gap:7px}
+ #practice-app .bw-filters :is(button,select),#bw-found{font-size:13px;padding:8px}
+ #practice-app .bw-filters select{flex:auto}
+ #vol-tests{gap:14px}
+}
 .bw-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:21px;padding:20px}
 #practice-app .bw-test{padding:18px;border-radius:22px;background:#fff7e6;border:2px solid #26352e;box-shadow:0 4px #26352e;min-width:0;align-self:stretch;content-visibility:auto;contain-intrinsic-size:auto 340px}
 #practice-app .bw-test header{position:static;display:flex;align-items:center;gap:9px;background:transparent;border:none;box-shadow:none;margin:0 0 14px;padding:0;justify-content:space-between;flex-wrap:wrap}
@@ -319,7 +329,6 @@ body.bk-mode #practice-app.bk-wide{position:fixed!important;inset:0!important;z-
 @media(max-width:1000px){.bw-grid{grid-template-columns:1fr}.bk-top{flex-wrap:wrap}.bk-numbers{order:5;flex-basis:100%}.bk-heading{flex:1}.bk-bar{gap:5px}.bk-colors{margin-left:0}}
 @media(max-width:680px){
 .bw-grid{padding:10px;gap:14px}#practice-app .bw-test{padding:12px;border-radius:14px}#practice-app .bw-unit{gap:8px;padding:10px}#practice-app .bw-name b{font-size:14px}.bw-enter{display:none}
-#practice-app .bw-filters input{flex-basis:100%}#practice-app .bw-filters select{flex:1}#practice-app .bw-volume>summary{gap:10px;padding:11px}#practice-app .bw-volume>summary small{display:none}
 #practice-app .bk-spread.bw-panes{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) minmax(0,1fr)}
 #practice-app .bk-content{padding:13px 16px}
 #practice-app .bk-questions{border-left:none;border-top:3px solid #d7dee6}

@@ -254,7 +254,7 @@
    workbenchClose=BWWorkbench.mount({...ctx,skill,db,onRoute:(section,mode)=>setTarget({assignment:a.id,section,mode},profile.class_id)},a,selected,mode);
    return true;
   }
-  library.bind(app,'student:'+skill+':'+profile.class_name+':'+profile.name,b=>run(async()=>{
+  library.bind(app,'student:'+skill+':'+profile.class_id+':'+profile.id,b=>run(async()=>{
    if(!await openTarget({assignment:b.dataset.lis,full:b.dataset.full},true))note('Bài tập không còn được mở cho lớp này.',true);
   }));
   BWWorkbench.bindCatalog(legacy,render,()=>{$('vol-panel').querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>run(async()=>{

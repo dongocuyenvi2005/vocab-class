@@ -200,78 +200,84 @@ window.BWListening=(()=>{
    if(!student)return renderTeacher(a);
    return '<button class="bw-unit'+(status==='1'?' done':status==='3'?' dictation-pending':'')+'" type="button" data-lis="'+esc(a.id)+'"><span class="bw-n bw-n'+p+'">'+p+'</span><span class="bw-name"><small>'+sectionName+' '+p+'</small><b>'+esc(title||sectionName+' '+p)+'</b></span><span class="bw-state">'+state(unit)+'</span><span class="bw-enter">→</span></button>';
   }
-  function renderTest(v,t,units){
+  function renderTest(v,t,units,hits){
    const complete=units.length===(reading?3:4)&&units.reduce((n,x)=>n+Number(x.a.question_count),0)===40;
-   return '<section class="bw-test"><header><h3><i aria-hidden="true">'+v+'</i>Vol '+v+' · '+esc(t)+'</h3>'+(student&&complete?'<button data-full="'+units.map(u=>esc(u.a.id)).join(',')+'" type="button">Làm full đề →</button>':!student&&complete&&units.every(u=>u.a.published)?'<button data-share-full="'+units.map(u=>esc(u.a.id)).join(',')+'" type="button">Sao chép link full đề</button>':!complete?'<small>Bài lẻ</small>':'')+'</header>'+units.map(u=>'<div data-find="'+esc(u.find.trim())+'" data-done="'+u.status+'">'+row(u)+'</div>').join('')+'</section>';
+   return '<section class="bw-test"><header><h3><i aria-hidden="true">'+v+'</i>Vol '+v+' · '+esc(t)+'</h3>'+(student&&complete?'<button data-full="'+units.map(u=>esc(u.a.id)).join(',')+'" type="button">Làm full đề →</button>':!student&&complete&&units.every(u=>u.a.published)?'<button data-share-full="'+units.map(u=>esc(u.a.id)).join(',')+'" type="button">Sao chép link full đề</button>':!complete?'<small>Bài lẻ</small>':'')+'</header>'+hits.map(u=>'<div data-find="'+esc(u.find.trim())+'" data-done="'+u.status+'">'+row(u)+'</div>').join('')+'</section>';
   }
   const volumes=[...all.keys()].sort((a,b)=>a-b);
-  const tools='<div class="bw-filters"><input type="search" id="bw-find" data-lis-search aria-label="Tìm đề" placeholder="Tìm tên bài hoặc gõ V2 T3 P1…"><select aria-label="Chọn tập" id="bw-vol"><option value="">Tất cả Vol</option>'+volumes.map(n=>'<option value="'+n+'">Vol '+n+'</option>').join('')+'</select>'+(student?'<select id="bw-state" aria-label="Trạng thái"><option value="">Tất cả bài</option><option value="fresh">Chưa gặp</option><option value="new">Chưa hoàn thành</option><option value="done">Đã làm</option></select>':'')+'<button type="button" id="bw-clear">Đặt lại</button><output id="bw-found" aria-live="polite"></output></div>';
-  const html=tools+'<div class="bw-library '+(student?'':'bw-admin')+'">'+volumes.map(v=>{
-   const tests=all.get(v),items=[...tests.values()].flat(),ct=items.filter(u=>student?u.status==='1':u.a.published).length;
-   return '<details class="bw-volume" data-volume="'+v+'"><summary>Vol '+v+'<small>'+tests.size+' Test</small><span>'+ct+'/'+items.length+(student?' đã làm':' đang mở')+'</span></summary><div class="bw-grid"></div></details>';
-  }).join('')+'</div>';
-  // Keep a small in-memory search index. Only expanded volumes need actual buttons.
+  const books=volumes.map(v=>{
+   const tests=[...all.get(v)].sort(([a],[b])=>sortTests.compare(a,b));
+   for(const [,units] of tests)units.sort((a,b)=>a.p-b.p);
+   const items=tests.flatMap(([,units])=>units);
+   const done=items.filter(u=>student?u.status==='1':u.a.published).length;
+   return {v,tests,progress:tests.length+' Test · '+done+'/'+items.length+' '+sectionName+(student?' đã làm':' đang mở')};
+  });
+  const html='<div class="cam-tools"><div id="vol-books" role="group" aria-label="Chọn quyển VOL" style="--vol-count:'+books.length+'">'+
+   books.map(({v,progress})=>'<button type="button" data-volume="'+v+'" aria-controls="vol-tests" title="'+progress+'">VOL '+v+'</button>').join('')+
+   '</div><input id="bw-find" type="search" data-lis-search aria-label="Tìm bài trong tất cả quyển VOL" placeholder="Tìm bài trong tất cả sách…"></div>'+
+   '<div class="bw-filters"><output id="bw-found" aria-live="polite"></output>'+
+   '<button type="button" id="bw-all" aria-controls="vol-tests">Tất cả VOL</button>'+
+   (student?'<select id="bw-state" aria-label="Trạng thái"><option value="">Tất cả bài</option><option value="fresh">Chưa gặp</option><option value="new">Chưa hoàn thành</option><option value="done">Đã làm</option></select>':'')+
+   '<button type="button" id="bw-clear" hidden>Đặt lại</button></div>'+
+   '<div class="bw-library'+(student?'':' bw-admin')+'"><div id="vol-tests" class="bw-grid"></div></div>';
   function bind(app,scope,onAction){
-   const library=app.querySelector('.bw-library'),search=app.querySelector('#bw-find'),vol=app.querySelector('#bw-vol'),state=app.querySelector('#bw-state'),out=app.querySelector('#bw-found');
-   const m=catMemory[scope]??={query:'',vol:'',state:'',open:String(volumes[0])};
-   const views=[...library.querySelectorAll('.bw-volume')].map(el=>{
-    const v=el.dataset.volume;
-    const tests=[...all.get(+v)].sort(([a],[b])=>sortTests.compare(a,b));
-    for(const [,units] of tests)units.sort((a,b)=>a.p-b.p);
-    const grid=el.querySelector('.bw-grid');
-    function draw(){
-     if(!el.open||grid.childElementCount)return;
-     grid.innerHTML=tests.map(([name,units])=>renderTest(v,name,units)).join('');
-     [...grid.children].forEach((section,i)=>{
-      const units=tests[i][1];
-      units.forEach((u,j)=>{u.node=section.children[j+1];u.node.hidden=!u.visible});
-      section.hidden=!units.some(u=>u.visible);
-     });
-    }
-    el.ontoggle=draw;
-    return {el,v,tests,draw};
-   });
-   search.value=m.query;vol.value=m.vol;if(state)state.value=m.state;
-   let searchTimer;
-   function filter(){
-    clearTimeout(searchTimer);
-    if(!library.isConnected)return;
-    m.query=search.value;m.vol=vol.value;m.state=state?.value||'';
+   const get=id=>app.querySelector('#'+id);
+   const picker=get('vol-books'),grid=get('vol-tests'),search=get('bw-find'),state=get('bw-state');
+   const clear=get('bw-clear'),showAll=get('bw-all'),out=get('bw-found');
+   const key='bw-volume:'+scope;
+   const link=window.BWShort?.params?.();
+   const slug=link?.get('lessonSlug')||link?.get('fullSlug')||'';
+   const linked=Number(/^vol(\d+)test/.exec(slug)?.[1]);
+   const m=catMemory[scope]??={query:'',state:'',book:null,all:false};
+   if(!all.has(m.book)){
+    let saved;
+    try{saved=Number(sessionStorage.getItem(key))}catch{}
+    m.book=all.has(linked)?linked:all.has(saved)?saved:volumes[0];
+   }
+   const remember=v=>{m.book=v;try{sessionStorage.setItem(key,String(v))}catch{}};
+   if(all.has(linked))remember(linked);
+   search.value=m.query;if(state)state.value=m.state;
+   let timer,previous;
+   function draw(){
+    clearTimeout(timer);
+    if(!grid.isConnected)return;
+    m.query=search.value;m.state=state?.value||'';
     const q=catalogueText(m.query),tokens=q.replace(/\b(vol|test|section) (\d+)\b/g,'$1:$2').split(' ').filter(Boolean).map(w=>w.includes(':')?' '+w.replace(':',' ')+' ':/^\d+$/.test(w)?' '+w+' ':w);
+    const across=!!q||m.all;
+    picker.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(!across&&Number(b.dataset.volume)===m.book)));
+    showAll.setAttribute('aria-pressed',String(!!m.all&&!q));
+    clear.hidden=!m.query&&!m.state&&!m.all;
+    const results=[];
     let total=0;
-    for(const {el,v,tests,draw} of views){
-     let matches=0;
-     for(const [,units] of tests){
-      let n=0;
-      for(const u of units){
-       const ok=(!m.vol||m.vol===v)&&(!m.state||(m.state==='fresh'?u.status==='0':m.state==='done'?u.status==='1':u.status!=='1'))&&tokens.every(w=>u.find.includes(w));
-       if(u.node&&u.visible!==ok)u.node.hidden=!ok;
-       u.visible=ok;if(ok)n++;
-      }
-      const test=units[0].node?.parentNode;
-      if(test&&test.hidden!==!n)test.hidden=!n;
-      matches+=n;
+    for(const {v,tests} of books){
+     if(!across&&v!==m.book)continue;
+     for(const [name,units] of tests){
+      const hits=units.filter(u=>(!m.state||(m.state==='fresh'?u.status==='0':m.state==='done'?u.status==='1':u.status!=='1'))&&tokens.every(w=>u.find.includes(w)));
+      if(hits.length)results.push({v,name,units,hits});
+      total+=hits.length;
      }
-     if(el.hidden!==!matches)el.hidden=!matches;
-     const open=!!matches&&(!!q||!!m.vol||!!m.state||v===m.open);
-     if(el.open!==open)el.open=open;
-     draw();total+=matches;
     }
-    out.textContent=total?total+' '+sectionName:'Không có bài phù hợp.';
+    out.textContent=!total?'Không có bài phù hợp.':across||m.state?total+' '+sectionName:books.find(b=>b.v===m.book).progress;
+    // Only render matching rows. Full-test links still use every part in order.
+    const next=results.flatMap(r=>r.hits);
+    if(previous?.length===next.length&&previous.every((u,i)=>u===next[i]))return;
+    previous=next;
+    grid.innerHTML=results.map(r=>renderTest(r.v,r.name,r.units,r.hits)).join('');
    }
-   views.forEach(({el,v})=>el.querySelector('summary').onclick=()=>{if(!m.vol&&!m.state&&!m.query){m.open=el.open?'':v;for(const other of views)if(other.el!==el)other.el.open=false}});
-   // A partial query such as "v" can expand and build every volume.
-   search.oninput=()=>{clearTimeout(searchTimer);if(!search.value)return filter();searchTimer=setTimeout(filter,120)};
-   vol.onchange=filter;if(state)state.onchange=filter;
-   app.querySelector('#bw-clear').onclick=()=>{search.value=vol.value='';if(state)state.value='';m.open=String(volumes[0]);filter();search.focus()};
-   filter();
+   function select(v){
+    m.last=null;m.all=false;remember(v);search.value='';draw();
+   }
+   picker.onclick=e=>{const button=e.target.closest('button[data-volume]');if(button)select(Number(button.dataset.volume))};
+   showAll.onclick=()=>{m.last=null;m.all=!m.all||!!search.value;search.value='';draw()};
+   search.oninput=()=>{clearTimeout(timer);m.last=null;if(!search.value)return draw();timer=setTimeout(draw,120)};
+   if(state)state.onchange=()=>{m.last=null;draw()};
+   clear.onclick=()=>{if(state)state.value='';select(volumes[0]);search.focus()};
+   draw();
    if(m.last){
-    for(const view of views){
-     const u=view.tests.flatMap(t=>t[1]).find(x=>x.a.id===m.last&&x.visible);
-     if(u){view.el.open=true;view.draw();requestAnimationFrame(()=>{if(u.node.isConnected)u.node.scrollIntoView({block:'center'})});break}
-    }
+    const target=[...grid.querySelectorAll('[data-lis]')].find(b=>b.dataset.lis===m.last);
+    if(target)requestAnimationFrame(()=>{if(target.isConnected&&target.getClientRects().length)target.scrollIntoView({block:'center'})});
    }
-   library.onclick=e=>{
+   grid.onclick=e=>{
     const b=e.target.closest('[data-lis],[data-full],[data-result],[data-publish],[data-share],[data-share-full]');if(!b)return;
     if(student)m.last=b.dataset.lis||b.dataset.full.split(',')[0];
     onAction(b);
