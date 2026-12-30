@@ -116,7 +116,22 @@ window.BWDictation=(()=>{
       answers.push(v);
      }
     }
-    drafts.set(n,{answers,text:typeof data?.text==='string'&&data?.answers?.length===answers.length?data.text:''});
+    let text=typeof data?.text==='string'&&data?.answers?.length===answers.length?data.text:'';
+    // A saved Cambridge answer may cover several newly separated listening lines.
+    // Reuse completed prefixes only if every learner word matches the new cues.
+    if(cambridge&&Array.isArray(data?.answers)&&answers.length<data.answers.length&&data.answers.every(v=>typeof v==='string')){
+     const saved=data.answers.slice(answers.length).join(' ').trim();
+     const entries=[...saved.matchAll(/[a-z0-9'’‘]+/gi)].filter(x=>plain(words(x[0])[0]||''));
+     let at=0;
+     while(answers.length<lines.length-1&&at<entries.length){
+      const line=lines[answers.length],count=words(line).filter(plain).length;
+      const chunk=entries.slice(at,at+count).map(x=>x[0]).join(' ');
+      if(!count||!matches(chunk,line))break;
+      answers.push(chunk);at+=count;
+     }
+     text=[at<entries.length?saved.slice(entries[at].index):'',typeof data.text==='string'?data.text:''].filter(Boolean).join(' ');
+    }
+    drafts.set(n,{answers,text});
    }
    return drafts.get(n);
   }

@@ -1157,7 +1157,7 @@ window.BWListening=(()=>{
   document.addEventListener('keydown',studyKeys);
   return ()=>{closeStudio?.();closed=true;document.removeEventListener('keydown',studyKeys);get('lis-player')?.pause();get('lis-review-player')?.pause();closeDictation?.();if('speechSynthesis' in window)speechSynthesis.cancel();if(!ctx.media)media.close()};
  }
- return {is,part,offset,displayReport,catalog,teacherProgress,mount,fullTest};
+ return {is,part,offset,displayReport,catalog,teacherProgress,mount,fullTest,evidenceScript};
 })();
 
 

@@ -226,12 +226,16 @@ window.BWCamCourse=(()=>{
     const mark=r.marks.find(v=>v.number===n),e=x.review.find(v=>v.number===n),lines=e.dictation_lines,ng=e.key==='NOT GIVEN';
     const audio=lines?.length?'<div class="w-actions">'+btn('cam-play','▶ Nghe dẫn chứng',true)+'<span>'+clock(lines[0][0])+' – '+clock(lines.at(-1)[1])+'</span><label>Tốc độ <select id="cam-speed"><option>0.75</option><option selected>1</option><option>1.25</option></select></label><audio id="cam-clip" preload="none"></audio></div>':'';
     const text=e.evidence||lines?.map(l=>l[2]).join(' ')||'';
+    // VOL and Cambridge render exactly the same escaped, marked transcript.
+    // The key is mapped per answer on the server, even for unordered pairs.
+    const focus=e.focus?.length?e.focus:String(e.key||'').split('|').map(x=>x.trim()).filter(x=>x&&!/^[A-Z]$/.test(x));
+    const transcript=reading?esc(text):BWListening.evidenceScript({evidence:text,focus});
     const matching=e.mapping?.length?'<h4>Keyword Mapping</h4><div class="cam-map">'+e.mapping.map(([q,v])=>'<div><strong>'+esc(q)+'</strong> <span aria-hidden="true">→</span> '+esc(v)+'</div>').join('')+'</div>':'';
     get('bw-explain').innerHTML='<div><h3>Câu '+n+(mark.group?' · Nhóm '+esc(mark.group):'')+'</h3><p lang="en">'+esc(e.question||'')+'</p>'+
      '<p>Bài làm <strong>'+esc(mark.answer||'Bỏ trống')+'</strong> · Đáp án <strong>'+esc((mark.expected||'').split('|').join(' / '))+'</strong></p>'+
      (e.choice?'<p lang="en"><b>'+esc(e.key)+'</b> · '+esc(e.choice)+'</p>':'')+
      '<h3>'+(reading?(ng||e.suggested?'Ngữ cảnh đối chiếu':'Dẫn chứng')+(e.para?' · Đoạn '+esc(String(e.para)):''):'Dẫn chứng trong bài nghe')+'</h3>'+audio+
-     '<blockquote class="lis-quote" lang="en">'+esc(text)+'</blockquote>'+matching+(e.explain?'<h4>Giải thích</h4><p>'+esc(e.explain)+'</p>':'')+'</div>';
+     '<blockquote class="lis-quote" lang="en">'+transcript+'</blockquote>'+matching+(e.explain?'<h4>Giải thích</h4><p>'+esc(e.explain)+'</p>':'')+'</div>';
     if(!reading)clip(n,lines);
    }
    app.querySelectorAll('[data-book-q]').forEach(b=>b.onclick=()=>choose(+b.dataset.bookQ));
