@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 280" preserveAspectRatio="none">
+ <defs>
+  <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#d3f1ff" stop-opacity="0"/><stop offset="1" stop-color="#9bdffa"/></linearGradient>
+  <linearGradient id="water" x2=".2" y2="1"><stop stop-color="#baf5ff"/><stop offset="1" stop-color="#70d6ee"/></linearGradient>
+  <linearGradient id="hill" x2=".18" y2="1"><stop stop-color="#96dcff"/><stop offset="1" stop-color="#e3faff"/></linearGradient>
+  <g id="mountain">
+    <path fill="url(#hill)" d="m0 131 75-57 48 18 61-69 132 113 43-15 85 102H0z"/>
+    <path fill="#f7fdff" d="M0 135 75 73l49 16 60-66 132 111-50-26-33-29-27 1-23-29-24 47-36 18-48-22Z"/>
+    <path fill="#74c3f5" d="m184 51 23 29 26-1 26 24-30-13-23 10-10-24-31 87L85 216l70-97z"/>
+    <path fill="white" d="m0 170 87-25 42 14 81 52 72 10H0Z"/>
+    <path fill="#8ad3f8" d="m0 193 88-46 21 34 21-4 30 15 45 28H0"/>
+    <path fill="#b8eaff" d="m0 195 89-46-32 31 33-3-30 43H0Z"/>
+  </g>
+ </defs>
+ <path fill="url(#sky)" d="M0 0h1440v240H0z"/>
+ <path fill="#d9f6ff" d="m0 180 233-57 123 57 70-22 175 59 204-18 235-63 70 9 184-109 148 39v157H0Z"/>
+ <use href="#mountain"/><use href="#mountain" transform="translate(1440 7) scale(-1.25 .97)"/>
+ <path fill="#fff" d="M0 212q530 13 1440 0v18H0Z"/>
+ <path fill="url(#water)" d="M0 222h1440v58H0Z"/>
+ <path d="m0 237 144 1m114 18h95m750-19h157m-284 31h109m-1062-8h140m337-26h46m766 26h182m-741-4h118" stroke="#fff" opacity=".72" stroke-width="4" stroke-linecap="round"/>
+ <path fill="#9de1f8" d="m257 239 20-15 34-4 48 12 5 7zm916 15 11-14 44-3 35 13-3 5z"/>
+ <path fill="white" d="m257 235 20-11 34-4 48 12-40-3-15 5zm916 17 11-12 44-3 35 13-52-3z"/>
+</svg>

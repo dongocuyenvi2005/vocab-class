@@ -32,16 +32,18 @@ window.BWTeacher=(()=>{
     rail.querySelectorAll('.nav,.sidebottom').forEach(x=>x.remove());
     document.body.classList.add('teacher-mode');
     const link=(href,title,key)=>'<a href="'+esc(href)+'"'+(key===area?' aria-current="page"':'')+'>'+esc(title)+'</a>';
+    // A voluntary teacher preview. The lesson does not read or modify class records.
+    const speakingPreview='<a href="/speaking/free-time" target="_blank" rel="noopener">Speaking · Thử nghiệm</a>';
     let nav;
     if(c){
       const url=links(c.id);
       nav=link('classes.html','← Đổi lớp','pick')+
         '<a class="t-current" href="'+esc(url.overview)+'"'+(area==='overview'?' aria-current="page"':'')+'>'+esc(c.name)+(c.active?'':' · Đã ẩn')+'</a>'+
-        link(url.vocab,'Học từ','vocab')+(videoTrackingAllowed(c)?link(url.videoTracking,'Theo dõi video','video-tracking'):'')+link(url.videoEditor,'Quản lý video','video-editor')+link(url.writing,'Writing','writing')+link(url.reading,'Reading','reading')+link(url.listening,'Listening','listening')+
+        link(url.vocab,'Học từ','vocab')+(videoTrackingAllowed(c)?link(url.videoTracking,'Theo dõi video','video-tracking'):'')+link(url.videoEditor,'Quản lý video','video-editor')+link(url.writing,'Writing','writing')+link(url.reading,'Reading','reading')+link(url.listening,'Listening','listening')+speakingPreview+
         (BWClass.foundationAllowed(c)?link(url.foundation,'Foundation','foundation'):'')+link(url.students,'Học sinh','students');
       document.title=c.name+' | '+({vocab:'Học từ',writing:'Writing',reading:'Reading',listening:'Listening',foundation:'Foundation',overview:'Lớp học','video-tracking':'Theo dõi video'}[area]||'Giáo viên')+' · Bandwing IELTS';
     }else{
-      nav=link('classes.html','Lớp học','pick')+link('classes.html?view=video-editor','Quản lý video','video-editor');
+      nav=link('classes.html','Lớp học','pick')+link('classes.html?view=video-editor','Quản lý video','video-editor')+speakingPreview;
       if(area==='video-editor')document.title='Quản lý video · Bandwing IELTS';
     }
     rail.insertAdjacentHTML('beforeend','<nav class="nav t-nav" aria-label="Quản lý lớp">'+nav+'</nav><div class="sidebottom"><button id="t-logout" type="button">Đăng xuất giáo viên</button></div>');

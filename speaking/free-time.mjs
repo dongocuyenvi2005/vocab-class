@@ -1,0 +1,522 @@
+import { Voice } from './voice.mjs';
+import { nextFollowup, analyze } from './coach.mjs';
+import { challenges, used } from './words.mjs';
+
+const rounds = [
+  { id:'after', name:'Sau giờ học', question:'What do you usually do after school?',
+    hint:'Nêu một hoạt động thường làm sau giờ học, rồi nói vì sao em thích nó.',
+    seedText:'I usually play badminton with my friends.' },
+  { id:'weekend', name:'Cuối tuần', question:'How do you usually spend your weekends?',
+    hint:'Nói về một thói quen cuối tuần và kể một lần gần đây.',
+    seedText:'I usually watch films at home.' },
+  { id:'company', name:'Một mình hay cùng bạn', question:'Do you prefer spending your free time alone or with other people?',
+    hint:'Chọn một trong hai, rồi giải thích khi nào em thích như vậy.',
+    seedText:'I prefer spending my free time on my own.' },
+  { id:'childhood', name:'Sở thích hồi nhỏ', question:'What did you enjoy doing in your free time as a child?',
+    hint:'Dùng thì quá khứ hoặc “used to” để kể về một trò chơi hồi nhỏ.',
+    seedText:'I used to ride my bike around the neighbourhood.' },
+  { id:'try', name:'Điều muốn thử', question:'What new activity would you like to try in your free time?',
+    hint:'Thử mở đầu bằng “I’d love to…”, rồi giải thích điều gì thu hút em.',
+    seedText:'I’d like to learn to play the guitar.' }
+];
+const steps = ['Quick Response','Follow-up','Vocabulary'];
+const details = ['Nghe và trả lời ngay','Hỏi tiếp dựa trên câu vừa nói','Nói lại với từ gợi ý'];
+const slots = {what:'Hoạt động', who:'Cùng ai', when:'Thời điểm', frequency:'Tần suất', why:'Lý do', where:'Địa điểm', detail:'Chi tiết'};
+const $ = selector => document.querySelector(selector);
+const stage = $('#stage');
+const esc = str => String(str ?? '').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = ms => (ms / 1000).toFixed(1).replace('.',',')+' s';
+const clean = s => s.trim().replace(/\s+/g,' ');
+const paths = {
+  mic:'<rect x="8" y="2" width="8" height="13" rx="4"/><path d="M5 10v1a7 7 0 0 0 14 0v-1M12 18v4M9 22h6"/>',
+  sound:'<path fill="currentColor" d="m3 9 4 0 5-5v16l-5-5H3z"/><path d="M16 8q4 4 0 8m3-11q7 7 0 14"/>',
+  next:'<path d="M4 12h16m-7-7 7 7-7 7"/>',
+  back:'<path d="M20 12H4m7-7-7 7 7 7"/>',
+  replay:'<path d="M3 11a9 9 0 1 1 2 7M3 4v7h7"/>',
+  play:'<path d="M7 4 20 12 7 20z" fill="currentColor"/>',
+  stop:'<rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor"/>',
+  link:'<path d="m9 15 6-6m-5-3 2-2a5.66 5.66 0 0 1 8 8l-3 3M7 9l-3 3a5.66 5.66 0 1 0 8 8l2-2"/>',
+  check:'<path d="m4 12 5 5L20 6"/>'
+};
+const icon = name => `<svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${paths[name]}</svg>`;
+const btn = (action, label, cls='outline', attrs='')=>`<button class="${cls}" data-do="${action}" ${attrs}>${label}</button>`;
+const speaker = (text,label='Nghe lại',cls='sound')=>btn('speak',icon('sound'),cls,`aria-label="${esc(label)}" title="${esc(label)}" data-say="${esc(text)}"`);
+const wave = (live=false) => `<span class="wave" aria-hidden="true">${[8,13,24,19,36,23,12,7,14,25,38,29,16,9,6,9,18,26,16,10,14,29,38,28,13,8,11,21,13,7].map(n=>`<i style="height:${live?4:n}px"></i>`).join('')}</span>`;
+let mode='guided', focus=0, selected=0, screen='home', index=0, step=0;
+let session=[], current, prompt, draft, target, options, typing=false;
+let epoch=0, toastTimer, stopAudio, recordingStatus='', previewButton;
+const urls = new Set();
+const voice = new Voice({
+  onLevel: level, onLimit: finish,
+  onText: text => {if ($('#interim')) $('#interim').textContent=text;},
+  onStatus: text => {recordingStatus=text; if ($('#record-status')) $('#record-status').textContent=text;}
+});
+let autoText = voice.supportsSTT;
+const round = ()=>rounds[index];
+const turns = ()=>current.turns;
+const solo = ()=>mode==='solo';
+const done = ()=>solo() || index===rounds.length-1;
+const nextLabel = ()=>done()?'Xem tổng kết':'Lượt tiếp theo';
+
+function message(text) {
+  const toast=$('#toast');
+  toast.textContent=text;
+  toast.hidden=false;
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>toast.hidden=true,3900);
+}
+function hush(){
+  stopAudio?.();
+  document.querySelectorAll('audio').forEach(a=>a.pause());
+}
+function speak(text,button) {
+  hush();
+  if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) return Promise.resolve(false);
+  return new Promise(resolve=>{
+    const synth=window.speechSynthesis, u=new SpeechSynthesisUtterance(text);
+    let ended=false, timer;
+    const stop=(ok=false)=>{
+      if(ended) return;
+      ended=true;
+      clearTimeout(timer);
+      u.onend=u.onerror=null;
+      if(!ok) synth.cancel();
+      button?.classList.remove('playing');
+      stopAudio=null;
+      previewButton=null;
+      resolve(ok);
+    };
+    stopAudio=()=>stop(null);
+    previewButton=button;
+    button?.classList.add('playing');
+    try {
+      const voices=synth.getVoices().filter(v=>/^en([-_]|$)/i.test(v.lang));
+      const chosen=voices.find(v=>v.localService && /^en[-_]GB/i.test(v.lang)) ||
+        voices.find(v=>v.localService) || voices.find(v=>/^en[-_]GB/i.test(v.lang)) || voices[0];
+      if(chosen) u.voice=chosen;
+      u.lang=chosen?.lang || 'en-GB';
+      u.rate=0.94;
+      u.onend=()=>stop(true);
+      u.onerror=()=>stop(false);
+      timer=setTimeout(()=>stop(false),Math.max(7500,text.length*135));
+      if(synth.paused) synth.resume();
+      synth.speak(u);
+    } catch {stop(false);}
+  });
+}
+async function preview(b){
+  if (previewButton===b) return hush();
+  const token=epoch;
+  const ok=await speak(b.dataset.say,b);
+  if(ok===false && token===epoch && b.isConnected && !stopAudio) {
+    message('Máy chưa phát được giọng tiếng Anh. Em vẫn có thể đọc câu trên màn hình.');
+  }
+}
+function setView(name,html,scroll=true) {
+  hush();
+  screen=name;
+  const home=name==='home';
+  $('.modes').hidden=!home;
+  $('#leave').hidden=home || name==='results';
+  stage.innerHTML=html;
+  stage.className=name;
+  if(scroll){
+    window.scrollTo(0,0);
+    stage.focus({preventScroll:true});
+  }
+}
+function discard(){
+  ++epoch;
+  hush();
+  voice.release();
+  urls.forEach(url=>URL.revokeObjectURL(url));
+  urls.clear();
+  current=prompt=draft=target=options=null;
+  session=[];
+}
+function landing() {
+  discard();
+  for(const b of document.querySelectorAll('.modes button')) b.setAttribute('aria-pressed',String(b.dataset.do===mode));
+  const examples=[
+    ['What do you do after school?', 'I usually <b>play badminton</b>.'],
+    ['Why do you like playing badminton?', 'It helps me <b>relax</b> after class.'],
+    ['unwind','It helps me <b>unwind</b> after class.']
+  ];
+  const cards=examples.map(([q,answer],i)=>`
+    <article class="demo s${i} ${solo()&&focus===i?'chosen':''}">
+      <div class="heading"><span class="number">0${i+1}</span><div>
+        <h2 lang="en">${steps[i]}</h2>
+        <p>${details[i]}${i===2&&!solo()?' · Tùy chọn':''}</p>
+      </div></div>
+      <div class="quote">${speaker(q,i===2?'Nghe từ gợi ý':'Nghe câu hỏi '+(i+1))}
+        ${i===2?'<span><strong lang="en">unwind</strong><small>thư giãn</small></span>':`<span lang="en">${q}</span>`}
+      </div>
+      ${btn('speak',`<span class="play">${icon('play')}</span>${wave()}${i===0?'<span class="pill">3 giây</span>':''}`,'listen',`aria-label="Nghe câu trả lời mẫu ${i+1}" data-say="${esc(answer.replace(/<\/?b>/g,''))}"`)}
+      <div class="utter"><span class="bubble">${icon('mic')}</span><span lang="en">${answer}</span></div>
+      ${solo()?btn('focus',focus===i?icon('check')+' Đã chọn':'Chọn phần này',focus===i?'solid':'outline',`data-index="${i}" aria-pressed="${i===focus}"`):i<2?`<span class="flow">${icon('next')}</span>`:''}
+    </article>`).join('');
+  setView('home',`
+    <section class="hero">
+      <div><div class="eyebrow">IELTS Speaking Part 1</div>
+        <h1>Speaking <em>·</em> Free Time</h1>
+        <div class="meta">${solo()?'Chọn một phần để luyện tập':'5 lượt · Bắt đầu nói trong 3 giây'} ${btn('share',icon('link')+' Sao chép link','text')}</div>
+      </div>
+      <div class="mascot" aria-hidden="true"><img src="/retro-penguin.svg#listening" alt=""></div>
+    </section>
+    <section class="demos" aria-label="Ba phần luyện nói">${cards}</section>
+    <section class="start ${solo()?'separate':'guided'}">
+      ${solo()?`<label class="choose">Câu luyện <select id="topic">${rounds.map((r,i)=>`<option value="${i}" ${selected===i?'selected':''}>${i+1}. ${r.name}</option>`).join('')}</select></label>`:''}
+      <div class="actions">${btn('start','Bắt đầu luyện '+icon('next'),'solid big')}${btn('type-start','Thử bằng chữ','outline')}</div>
+      <div class="notice">
+        ${voice.supportsSTT?`<label><input type="checkbox" id="autotext" ${autoText?'checked':''}> Tự chép lời tiếng Anh</label><span>Trình duyệt có thể gửi giọng nói tới dịch vụ nhận dạng của hãng.</span>`:'<span>Máy chưa hỗ trợ tự chép lời. Em có thể ghi âm rồi nhập lại câu trả lời.</span>'}
+        <span>Bandwing chỉ giữ bản ghi trong buổi luyện này.</span>
+      </div>
+    </section>`,false);
+}
+function begin(asText) {
+  discard();
+  typing=asText;
+  voice.transcribe=autoText;
+  index=solo()?selected:0;
+  newRound();
+}
+function newRound(){
+  current={round:round(),turns:[], vocab:null};
+  session.push(current);
+  if(solo() && focus===2) return vocabulary();
+  if(solo() && focus===1) {
+    step=1;
+    setView('seed',frame(`<h2 lang="en">${round().question}</h2>
+      <p>Dùng câu mẫu hoặc nhập câu của em để nhận câu hỏi tiếp theo.</p>
+      <label class="field">Câu trả lời ban đầu<textarea id="seed" lang="en" maxlength="1200" rows="3">${esc(round().seedText)}</textarea></label>
+      <p id="seed-error" class="feedback" role="status"></p>
+      <div class="actions">${btn('start-follow','Nghe câu hỏi tiếp '+icon('next'),'solid')}</div>`));
+    return;
+  }
+  ask(0,round());
+}
+function startFollow() {
+  const answer=clean($('#seed').value);
+  if(!answer) return $('#seed').focus();
+  const seed={...round(),answer,seed:true};
+  const follow=nextFollowup(round(),[seed]);
+  if(!follow) {
+    const info=$('#seed-error');
+    info.innerHTML='Câu này đã có nhiều ý. Em có thể đổi câu để luyện hỏi tiếp hoặc '+btn('reset-seed','dùng lại câu mẫu','text')+'.';
+    return;
+  }
+  turns().push(seed);
+  ask(1,follow);
+}
+function frame(body) {
+  const n=solo()?'Luyện riêng':`Lượt ${index+1}/${rounds.length}`;
+  return `<div class="work s${step}">
+    <div class="progress"><span>${n} · ${round().name}</span>${solo()?'':`<div class="track" aria-hidden="true">${rounds.map((_,j)=>`<i class="${j<=index?'filled':''}"></i>`).join('')}</div>`}</div>
+    <section class="panel">
+      <div class="badges">${steps.map((s,j)=>solo()&&focus!==j?'':`<span ${j===step?'aria-current="step"':''}>${j+1}. ${s}</span>`).join('')}</div>
+      ${body}
+    </section>
+  </div>`;
+}
+function contextLine() {
+  if(!turns().length) return '';
+  return `<div class="context"><span>${turns().at(-1).seed?'Câu ban đầu':'Câu vừa trả lời'}</span> <q lang="en">${esc(turns().at(-1).answer)}</q></div>`;
+}
+function question(controls=true) {
+  return `${step===1?contextLine():''}
+    <div class="question"><h2 lang="en">${esc(prompt.question)}</h2>${controls?speaker(prompt.question,'Nghe lại câu hỏi'):''}</div>
+    ${step===2?`<div class="word"><strong lang="en">${esc(target.term)}</strong> <span>${esc(target.meaning)}</span></div>`:''}
+    <details class="hint"><summary>Gợi ý trả lời</summary><p>${esc(prompt.hint)}</p></details>`;
+}
+function forgetDraft(){
+  if(draft?.url) { URL.revokeObjectURL(draft.url); urls.delete(draft.url); }
+  draft=null;
+}
+async function ask(phase,questionData,repeat=false){
+  const token=++epoch;
+  step=phase;
+  prompt=questionData;
+  forgetDraft();
+  recordingStatus='';
+  if(typing) {
+    review();
+    if(!repeat) {
+      const ok=await speak(prompt.question);
+      if(ok===false && token===epoch && screen==='review' && !stopAudio) $('#record-status').textContent='Đọc câu hỏi trên màn hình để trả lời.';
+    }
+    return;
+  }
+  setView('listen',frame(`<div class="listening">${icon('sound')} <span id="listen-status">Đang mở mic…</span></div>
+    ${question(false)}
+    <p class="muted">Mic sẽ tự ghi ngay khi câu hỏi kết thúc. Em có tối đa 60 giây để trả lời.</p>
+    <div class="actions">${btn('switch-type','Nhập bằng chữ','quiet')}${btn('pause','Tạm dừng','outline')}</div>`));
+  try {
+    await voice.prepare();
+    if(token!==epoch) return;
+    $('#listen-status').textContent='Nghe câu hỏi…';
+    const played=await speak(prompt.question);
+    if(token!==epoch) return;
+    if(document.hidden) return paused();
+    if(!played) return paused('Máy chưa phát được giọng tiếng Anh. Đọc câu hỏi rồi bấm ghi âm khi em sẵn sàng.');
+    await startMic(token);
+  } catch(e){if(token===epoch) paused(e.message);}
+}
+function paused(reason='Đã tạm dừng. Em có thể nghe lại câu hỏi hoặc ghi âm ngay.') {
+  ++epoch;
+  voice.release();
+  setView('paused',frame(`${question()}<p class="feedback">${esc(reason)}</p>
+    <div class="actions">${btn('record',icon('mic')+' Ghi âm ngay','solid')}${btn('switch-type','Nhập bằng chữ')}</div>`));
+}
+async function startMic(token){
+  hush();
+  try {
+    await voice.start();
+    if(token!==epoch) return;
+    if(document.hidden) return paused();
+    const countdown=step===0?'Bắt đầu nói trong 3 giây':'Mời em trả lời';
+    setView('live',frame(`${question(false)}
+      <div class="recording"><div class="rec-dot"></div> Đang ghi <time id="clock">0:00 / 1:00</time></div>
+      <div class="meter">${wave(true)}</div><b id="count" aria-live="polite">${countdown}</b>
+      <p id="interim" lang="en"></p><small id="record-status">${esc(recordingStatus)}</small>
+      <div class="actions">${btn('stop',icon('stop')+' Trả lời xong','solid')}${btn('pause','Hủy bản ghi','quiet')}</div>`));
+  } catch(e) { if(token===epoch) paused(e.message); }
+}
+function level(value,ms,detected){
+  if(screen!=='live')return;
+  const seconds=Math.floor(ms/1000);
+  $('#clock').textContent=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')+' / 1:00';
+  const count=detected?'Đang nghe em nói…':step!==0?'Mời em trả lời':ms<3000?'Bắt đầu nói trong '+Math.ceil((3000-ms)/1000)+' giây':'Hết 3 giây, em vẫn có thể trả lời.';
+  if($('#count').textContent!==count) $('#count').textContent=count;
+  const meter=$('.meter .wave');
+  const bar=meter.firstElementChild;
+  bar.style.height=Math.round(4+value*65)+'px';
+  meter.append(bar);
+}
+async function finish(){
+  if(screen!=='live')return;
+  const token=++epoch;
+  screen='stopping';
+  $('#count').textContent='Đang hoàn tất bản ghi…';
+  $('.recording').hidden=true;
+  $('.actions').querySelectorAll('button').forEach(b=>b.disabled=true);
+  try {
+    const {blob,...metrics}=await voice.stop();
+    if(token!==epoch)return;
+    voice.release();
+    draft=metrics;
+    if(blob){draft.url=URL.createObjectURL(blob); urls.add(draft.url);}
+    review();
+  } catch(e){if(token===epoch) paused('Chưa đọc được bản ghi. Em hãy thử lại.');}
+}
+
+function playback(item){
+  return item?.url?`<audio aria-label="Nghe lại câu trả lời" controls preload="metadata" src="${esc(item.url)}"></audio>`:'';
+}
+function stats(item){
+  if(!item?.durationMs) return '';
+  const measured=item.latencyMs!=null;
+  return `<div class="metrics">
+    <span>Phản xạ <b>${measured?fmt(item.latencyMs):'—'}</b></span>
+    <span>Bản ghi <b>${fmt(item.durationMs)}</b></span>
+    <span>Ngắt ≥ 1 s <b>${measured?item.pauses:'—'}</b></span>
+  </div>`;
+}
+function review() {
+  const label=typing?'Câu trả lời của em':'Lời vừa nói';
+  const hint=typing?'Nhập câu trả lời bằng tiếng Anh.':'Nghe lại và chỉnh lời nếu máy chép sai.';
+  const warning=recordingStatus || (!typing && !draft?.text?'Nhập lại điều em vừa nói để Bandwing chọn câu tiếp theo.':'');
+  setView('review',frame(`
+    ${question()}
+    ${playback(draft)}${stats(draft)}
+    <label class="field">${label}<span>${hint}</span>
+      <textarea id="answer" rows="3" lang="en" maxlength="1200" spellcheck="false" placeholder="Type your answer here…">${esc(draft?.text)}</textarea>
+    </label>
+    <small id="record-status" role="status">${esc(warning)}</small>
+    <p class="feedback" id="insight" role="status" hidden></p>
+    <div class="actions">
+      ${btn('accept',(step===2?nextLabel():'Tiếp tục')+' '+icon('next'),'solid','disabled')}
+      ${btn('retry',icon(typing?'mic':'replay')+(typing?' Trả lời bằng mic':' Ghi lại'))}
+      ${step===1 && (!solo() || turns().length>1)?btn('skip-follow','Em đã nói ý này','quiet'):''}
+      ${step===2 && !solo()?btn('skip-word','Bỏ qua','quiet'):''}
+    </div>`));
+  inspectAnswer();
+  if(typing) $('#answer').focus({preventScroll:true});
+}
+function inspectAnswer(){
+  const value=clean($('#answer').value);
+  const valid=/[a-z]/i.test(value);
+  const insight=$('#insight');
+  $('[data-do="accept"]').disabled=!valid;
+  insight.hidden=!value || (valid && step!==2);
+  if(!valid) insight.textContent='Em nhập câu trả lời bằng tiếng Anh nhé.';
+  else if(step===2) {
+    const match=used(target,value);
+    insight.classList.toggle('success',match);
+    insight.textContent=match?'Đã nhận ra “'+target.term+'” trong câu của em.':'Chưa thấy “'+target.term+'”. Em có thể thử lại hoặc tiếp tục.';
+  }
+}
+function accept() {
+  const answer=clean($('#answer').value);
+  if(!/[a-z]/i.test(answer))return;
+  const item={...prompt,...draft,answer};
+  delete item.text;
+  draft=null;
+  if(step===2){
+    current.vocab={...item,target,hit:used(target,answer)};
+    return advance();
+  }
+  turns().push(item);
+  if(solo() && focus===0) return advance();
+  const follow=nextFollowup(round(),turns());
+  if(follow) return ask(1,follow);
+  finishConversation();
+}
+function finishConversation(){
+  if(solo()) advance();
+  else vocabulary();
+}
+function vocabCard(){
+  return `<div class="word-main"><div><strong lang="en">${esc(target.term)}</strong> ${speaker(target.term,'Nghe từ gợi ý')}</div>
+    <span lang="en" class="ipa">${esc(target.ipa)}</span><p>${esc(target.meaning)}</p></div>
+    <div class="example"><span lang="en">${esc(target.example)}</span>${speaker(target.example,'Nghe câu ví dụ')}</div>
+    <p class="muted">${esc(target.tip)}</p>`;
+}
+function vocabulary(position=0){
+  ++epoch;
+  step=2;
+  options=challenges(round(),turns());
+  target=options[position];
+  const info=analyze(round(),turns());
+  const entering=screen!=='vocabulary';
+  setView('vocabulary',frame(`
+    <h2>${solo()?'Trả lời với từ gợi ý':'Nói lại với từ gợi ý'}</h2>
+    ${!solo() && turns().length===1 && info.relevant && info.covered.length>=4?'<p class="success">Em đã nêu nhiều ý nên lượt này không cần hỏi thêm.</p>':''}
+    <p class="original" lang="en">${esc(round().question)}</p>
+    ${!solo()?`<details class="prior"><summary>Xem lại câu trả lời của em</summary>${turns().map(t=>`<p lang="en">${esc(t.answer)}</p>${playback(t)}`).join('')}</details>`:''}
+    <div class="choices" role="group" aria-label="Chọn một từ để nói lại">${options.map((w,j)=>btn('word',esc(w.term),'chip',`lang="en" data-index="${j}" aria-pressed="${j===position}"`)).join('')}</div>
+    ${vocabCard()}
+    <div class="actions">
+      ${btn('challenge',(typing?'Viết câu mới':icon('mic')+' '+(solo()?'Bắt đầu nói':'Nói lại')),'solid')}
+      ${solo()?'':btn('skip-word','Bỏ qua '+icon('next'))}
+    </div>`),false);
+  if(entering){ window.scrollTo(0,0); stage.focus({preventScroll:true}); }
+}
+function advance() {
+  ++epoch;
+  forgetDraft();
+  if(done()) return results();
+  index++;
+  newRound();
+}
+function advice(item){
+  const data=analyze(item.round,item.turns);
+  if(item.vocab && !item.vocab.hit) return 'Thử đặt một câu khác với “'+item.vocab.target.term+'” rồi đối chiếu với ví dụ.';
+  if(!item.turns.length) return 'Dùng lại cụm này với một trải nghiệm thật của em.';
+  if(!data.relevant) return 'Thử trả lời trực tiếp bằng một hoạt động hoặc một lựa chọn cụ thể.';
+  if(!data.covered.includes('why')) return 'Thử thêm một lý do ngắn để người nghe hiểu lựa chọn của em.';
+  if(item.round.id==='childhood') return 'Nghe lại các động từ kể chuyện hồi nhỏ và kiểm tra thì quá khứ.';
+  if(!data.covered.includes('detail')) return 'Em đã nêu lý do. Lần tới, thử minh họa bằng một chi tiết cụ thể.';
+  return 'Em đã có lý do và chi tiết. Thử gộp các ý thành một câu trả lời liền mạch.';
+}
+function recap(item,i) {
+  const data=analyze(item.round,item.turns);
+  const all=[...item.turns,...(item.vocab?[item.vocab]:[])];
+  return `<details class="recap" ${i===0?'open':''}>
+    <summary>${i+1}. ${esc(item.round.name)} <small>${all.filter(t=>!t.seed).length} câu trả lời</small></summary>
+    <div class="tags">${data.covered.map(key=>`<span>${slots[key]}</span>`).join('')}</div>
+    ${all.map(t=>`<article>
+      <b lang="en">${esc(t.question)}</b>
+      ${t.target?`<p class="target">${t.hit?'Đã dùng':'Chưa nhận ra'} “${esc(t.target.term)}”</p>`:''}
+      <p lang="en">${t.seed?'(Câu ban đầu) ':''}${esc(t.answer)}</p>
+      ${playback(t)}${stats(t)}
+    </article>`).join('')}
+    <p class="feedback">${esc(advice(item))}</p></details>`;
+}
+function results(){
+  voice.release();
+  const answers=session.flatMap(s=>[...s.turns,...(s.vocab?[s.vocab]:[])]).filter(t=>!t.seed);
+  const timed=answers.filter(t=>t.latencyMs!=null);
+  const fast=timed.filter(t=>t.latencyMs<=3000).length;
+  const attempts=session.filter(s=>s.vocab);
+  const hits=attempts.filter(s=>s.vocab.hit).length;
+  setView('results',`<div class="work s0"><section class="panel">
+    <div class="eyebrow">Speaking · Free Time</div><h1>Hoàn thành ${session.length} lượt</h1>
+    <div class="metrics">
+      <span>Câu trả lời <b>${answers.length}</b></span>
+      ${timed.length?`<span>Phản xạ ≤ 3 s <b>${fast}/${timed.length}</b></span>`:''}
+      ${attempts.length?`<span>Dùng từ gợi ý <b>${hits}/${attempts.length}</b></span>`:''}
+    </div>
+    <p class="muted">${timed.length?'Thời gian tính từ khi mic bắt đầu ghi. Tiếng ồn có thể ảnh hưởng đến kết quả. ':''}Các gợi ý dựa trên lời chép và từ khóa, không dùng để chấm band IELTS.</p>
+    ${session.map(recap).join('')}
+    <p class="muted">Nghe lại trước khi thoát. Bandwing sẽ xóa bản ghi khi em rời buổi luyện.</p>
+    <div class="actions">${btn('again',icon('replay')+' Luyện lại','solid')}${btn('home','Về Free Time')}</div>
+  </section></div>`);
+}
+async function share(){
+  const url=location.origin+'/speaking/free-time';
+  try{await navigator.clipboard.writeText(url);message('Đã sao chép link Free Time.');}
+  catch{window.prompt('Sao chép link Free Time',url);}
+}
+function leave(){
+  if(['listen','live'].includes(screen)) paused();
+  if(screen==='stopping') return message('Chờ bản ghi hoàn tất rồi thoát nhé.');
+  hush();
+  $('#exit').returnValue='stay';
+  $('#exit').showModal();
+}
+$('#exit').addEventListener('close',()=>{if($('#exit').returnValue==='exit')landing();});
+document.addEventListener('click',event=>{
+  const b=event.target.closest('[data-do]');
+  if(!b||b.disabled)return;
+  switch(b.dataset.do) {
+    case 'guided': case 'solo': mode=b.dataset.do;landing();break;
+    case 'focus': focus=Number(b.dataset.index);landing();$('.start').scrollIntoView({block:'nearest'});break;
+    case 'share':share();break;
+    case 'speak':preview(b);break;
+    case 'start':case 'type-start':begin(b.dataset.do==='type-start');break;
+    case 'start-follow':startFollow();break;
+    case 'reset-seed':$('#seed').value=round().seedText;startFollow();break;
+    case 'pause':paused();break;
+    case 'record':
+      setView('listen',frame(`<p>Đang mở mic…</p><div class="actions">${btn('pause','Hủy')}</div>`));
+      startMic(++epoch);
+      break;
+    case 'stop':finish();break;
+    case 'retry':typing=false;ask(step,prompt,true);break;
+    case 'switch-type':voice.release();typing=true;ask(step,prompt,true);break;
+    case 'accept':accept();break;
+    case 'skip-follow':forgetDraft();finishConversation();break;
+    case 'word':vocabulary(Number(b.dataset.index));break;
+    case 'challenge':ask(2,{...round(),hint:target.tip});break;
+    case 'skip-word':advance();break;
+    case 'again':begin(typing);break;
+    case 'leave':leave();break;
+    case 'home':window.scrollTo(0,0);landing();break;
+  }
+});
+document.addEventListener('change',e=>{
+  if(e.target.id==='topic') selected=Number(e.target.value);
+  if(e.target.id==='autotext') autoText=e.target.checked;
+});
+document.addEventListener('input',e=>{if(e.target.id==='answer')inspectAnswer();});
+document.addEventListener('keydown',e=>{
+  if(e.target.id==='answer' && e.key==='Enter' && !e.shiftKey && !e.isComposing){
+    e.preventDefault();
+    $('[data-do="accept"]').click();
+  }
+});
+document.addEventListener('play',event=>{
+  if(event.target.tagName!=='AUDIO')return;
+  stopAudio?.();
+  document.querySelectorAll('audio').forEach(a=>{if(a!==event.target)a.pause();});
+},true);
+document.addEventListener('visibilitychange',()=>{
+  if(!document.hidden)return;
+  if(screen==='live') finish();
+  else if(screen==='listen') paused();
+  else hush();
+});
+window.addEventListener('pagehide',()=>{discard();stage.replaceChildren();});
+window.addEventListener('pageshow',e=>{if(e.persisted)landing();});
+window.speechSynthesis?.getVoices();
+landing();
