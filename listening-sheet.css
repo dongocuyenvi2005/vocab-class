@@ -1,6 +1,6 @@
 /* Student Listening only */
 body.bk-mode #practice-app.bk-wide.sheet-mode{
- --ink:#0c1936;--gold:#ffc420;--panel:#fff2d6;--paper:#fffefa;--muted:#435368;
+ --ink:#102c40;--gold:#ffca70;--panel:#fff5e1;--paper:#fffdf7;--muted:#435f6c;
  --edge:#d9d9ca;--pad:clamp(10px,1.3vw,24px);--inset:clamp(13px,1.4vw,24px);
  background-color:#0975b5!important;
  background-image:linear-gradient(#ffffff20 1px,transparent 1px),linear-gradient(90deg,#ffffff20 1px,transparent 1px)!important;
@@ -8,7 +8,7 @@ body.bk-mode #practice-app.bk-wide.sheet-mode{
  font:500 15px/1.45 Lexend,Arial,sans-serif;-webkit-text-size-adjust:100%
 }
 #practice-app.sheet-mode [hidden],.sheet-mode .paper-play audio{display:none!important}
-.sheet-mode .paper-main,.sheet-mode .paper-controls{background:var(--panel);border:2.5px solid var(--ink);border-radius:20px;box-shadow:0 3px 0 #0c1936;min-width:0}
+.sheet-mode .paper-main,.sheet-mode .paper-controls{background:var(--panel);border:2.5px solid var(--ink);border-radius:20px;box-shadow:0 3px 0 #102c40;min-width:0}
 .sheet-mode .paper-controls{flex:none}
 .sheet-mode .paper-top,.sheet-mode .paper-play,.sheet-mode .paper-tools,.sheet-mode .paper-label,.sheet-mode .paper-stats,.sheet-mode .paper-stats>*,.sheet-mode .paper-status{display:flex;align-items:center;gap:10px}
 .sheet-mode .paper-top,.sheet-mode .paper-play{padding:11px var(--inset);gap:14px;font-variant-numeric:tabular-nums}
@@ -16,7 +16,7 @@ body.bk-mode #practice-app.bk-wide.sheet-mode{
 .paper-icon{vertical-align:-.16em;flex:none;pointer-events:none;display:inline-block}
 #practice-app.sheet-mode :is(.paper-controls,.paper-label) button{
  display:inline-flex;align-items:center;justify-content:center;gap:7px;flex-shrink:0;
- border:1.5px solid #c9ccbc;padding:6px 12px;min-height:38px;width:auto;background:#fffefa;
+ border:1.5px solid #b2c0bb;padding:6px 12px;min-height:38px;width:auto;background:#fffdf7;
  font:600 14px/1.25 Lexend,Arial,sans-serif;color:var(--ink);border-radius:10px;white-space:nowrap;
  touch-action:manipulation;-webkit-tap-highlight-color:transparent;box-shadow:none!important
 }
@@ -28,9 +28,9 @@ body.bk-mode #practice-app.bk-wide.sheet-mode{
 #practice-app.sheet-mode .paper-controls :is(#lis-send,#paper-play):active:not(:disabled){transform:translateY(2px);box-shadow:none!important}
 @media(hover:hover){
  #practice-app.sheet-mode :is(.paper-label,.paper-controls) button:hover:not(:disabled){background:#fff3ca;border-color:#848774;color:var(--ink)}
- #practice-app.sheet-mode .paper-controls :is(#lis-send,#paper-play):hover:not(:disabled){background:#ffda74;border-color:var(--ink)}
+ #practice-app.sheet-mode .paper-controls :is(#lis-send,#paper-play):hover:not(:disabled){background:#ffde9c;border-color:var(--ink)}
 }
-.sheet-mode .paper-part{display:flex;align-items:center;gap:8px;flex:none;position:relative;background:var(--ink);color:#fffefa;padding:0 12px;height:38px;font-size:13px;border-radius:10px;white-space:nowrap;letter-spacing:.06em;text-transform:uppercase;font-weight:600}
+.sheet-mode .paper-part{display:flex;align-items:center;gap:8px;flex:none;position:relative;background:var(--ink);color:#fffdf7;padding:0 12px;height:38px;font-size:13px;border-radius:10px;white-space:nowrap;letter-spacing:.06em;text-transform:uppercase;font-weight:600}
 .sheet-mode .paper-part .icon-headphones{color:var(--gold)}
 .sheet-mode .paper-part select{position:absolute;inset:0;cursor:pointer;width:100%;height:100%;padding:0;opacity:0;font-size:16px}
 .sheet-mode .paper-part:has(select){display:none}
@@ -42,8 +42,8 @@ body.bk-mode #practice-app.bk-wide.sheet-mode{
 .sheet-mode .bk-numbers{--space:6px;min-width:68px;gap:var(--space);scrollbar-width:thin;overscroll-behavior-x:contain;padding:3px 0;scroll-snap-type:x proximity}
 #practice-app.sheet-mode .bk-numbers button{min-width:0;min-height:33px;width:33px;border-radius:9px;padding:0;font-size:13px;border-color:#d0d2c6}
 #practice-app.sheet-mode .bk-numbers button[data-lis-nav="0"]{scroll-snap-align:start}
-#practice-app.sheet-mode .bk-numbers button:not(.here){color:#6b7162;background:#f1f0e9}
-#practice-app.sheet-mode .bk-numbers button.filled{background:#d9edce;border-color:#86ad71;color:#294b20}
+#practice-app.sheet-mode .bk-numbers button:not(.here){color:#53696b;background:#edf1ee}
+#practice-app.sheet-mode .bk-numbers button.filled{background:#d2efe1;border-color:#78aa93;color:#134f41}
 #practice-app.sheet-mode .bk-numbers button.now{background:var(--gold);color:var(--ink);border:2px solid var(--ink)}
 #practice-app.sheet-mode .bk-tabs{gap:4px}
 #practice-app.sheet-mode .bk-tabs button.active{background:var(--ink);color:white;border-color:var(--ink)}
@@ -98,7 +98,7 @@ body.bk-mode #practice-app.bk-wide.sheet-mode{
 #practice-app.sheet-mode .lis-text-document .lis-text-table :is(th,td){color:inherit;background:transparent!important;padding:.8em 1em;overflow-wrap:normal;word-break:normal}
 #practice-app.sheet-mode .lis-text-document .lis-text-table thead th{text-decoration:underline var(--gold) 3px;text-underline-offset:7px;padding-bottom:1em}
 #practice-app.sheet-mode .lis-text-document .lis-text-form th{width:30%;background:#80786408!important}
-#practice-app.sheet-mode .lis-text-document .lis-q-badge{border:2px solid var(--ink);background:#fffefa;border-radius:7px;color:inherit;padding:1px 5px;font-size:.78em}
+#practice-app.sheet-mode .lis-text-document .lis-q-badge{border:2px solid var(--ink);background:#fffdf7;border-radius:7px;color:inherit;padding:1px 5px;font-size:.78em}
 #practice-app.sheet-mode .lis-text-gap .lis-text-field{background:transparent!important;color:var(--ink)!important;padding:1px 4px!important;border:0!important;border-bottom:2px solid var(--ink)!important;border-radius:0!important;font:.97em/1.35 var(--face)!important;scroll-margin:48px}
 #practice-app.sheet-mode .lis-text-gap .lis-text-field:focus{border-bottom-color:#bc8000!important;outline:none!important;background:#f7c44818!important}
 #practice-app.sheet-mode .lis-text-gap:focus-within .lis-q-badge{background:var(--gold)}
@@ -237,5 +237,5 @@ body.bk-mode #practice-app.bk-wide.sheet-mode{background:repeating-conic-gradien
 #practice-app .lis-review-paper .sheet-page{position:relative;overflow:hidden}
 #practice-app .lis-review-paper .sheet-page>img{position:absolute;left:3.017241%;width:93.965517%;max-width:none}
 #practice-app .lis-review-paper .sheet-box{position:absolute;transform:translateY(-75%);display:flex}
-#practice-app .lis-review-paper .sheet-box input{font-size:12px;padding:0;background:#fff2d6}
+#practice-app .lis-review-paper .sheet-box input{font-size:12px;padding:0;background:#fff5e1}
 @media(max-width:800px){#practice-app .lis-review-paper,#practice-app .lis-review-pane{max-height:none;border-left:0}#practice-app .lis-review-paper{border-top:2px solid var(--ink)}}

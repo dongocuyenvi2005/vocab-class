@@ -28,21 +28,21 @@ button,.muted,.flag{overflow-wrap:anywhere}
 .focus p{margin:9px 0 17px;max-width:60ch}
 .meta{font-size:13px;color:#174562;text-transform:uppercase;letter-spacing:.065em;margin-bottom:7px}
 .side{border-left:2px solid var(--ink);padding:6px 0 6px 24px}
-.track{background:#d3ddeb;height:10px;overflow:hidden;border-radius:10px;margin:6px 0}
-.track i{background:#087baa;height:100%;display:block}
+.track{background:#cadae0;height:10px;overflow:hidden;border-radius:10px;margin:6px 0}
+.track i{background:#11746f;height:100%;display:block}
 .path{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 22px}
 .tile{display:flex;gap:12px;align-items:center;background:white;border:2px solid var(--ink);padding:13px;text-align:left;box-shadow:2px 2px var(--ink);width:100%;min-height:84px;color:var(--ink)}
 .tile.active{background:var(--yellow)}
-.tile:disabled{background:#f3efdf;opacity:1;color:#52575f;box-shadow:none;border-color:#afb3ad}
+.tile:disabled{background:#eef1eb;opacity:1;color:#50616a;box-shadow:none;border-color:#a3b5b8}
 .tile strong,.tile small{display:block}
 .tile strong{font-size:16px;font-weight:500}
 .tile small{font-size:13px;line-height:1.45;margin-top:4px}
 .tile .digit{font:400 21px/1 var(--display);align-self:center}
 .tile.done .digit{color:#00664a}
 .tile .step{margin-left:auto;flex:none}
-.flag,.hint,.answerline{background:#dcedff;padding:6px 11px;color:#153b64;display:inline-block;font-size:14px}
-.good{background:#d7f5e8;color:#105437}
-.pending{background:#ffeaa5;color:#693c09}
+.flag,.hint,.answerline{background:#d4eee9;padding:6px 11px;color:#0c5056;display:inline-block;font-size:14px}
+.good{background:#d4f3e5;color:#105437}
+.pending{background:#ffe2ae;color:#693c09}
 .wrong{background:#ffe4dc;color:#84271c}
 .plain{background:#fff;border:2px solid var(--ink);padding:16px;min-width:0;overflow-wrap:anywhere}
 details{padding:14px 18px}
@@ -60,7 +60,7 @@ details[open]>summary{margin-bottom:14px}
 .tokens button{font-size:17px;padding:8px 11px}
 .tokens button[aria-pressed=true],.navgrid .current,.chosen{background:#133959;color:white}
 .parts button{background:#d6efff;box-shadow:none}
-.parts button:nth-child(2){background:#ffe0ca}
+.parts button:nth-child(2){background:#ffebcc}
 .parts button:nth-child(3){background:#dbf5d6}
 .parts button:nth-child(4){background:#eddefe}
 .parts button[aria-pressed=true]{background:var(--ink);color:white}

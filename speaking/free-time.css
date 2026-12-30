@@ -16,7 +16,7 @@ button.playing,button.playing:hover:not(:disabled){background:var(--navy);color:
 #menu-toggle{min-height:0}
 body:has(#leave:not([hidden])) #menu-toggle{display:none}
 .sidebar .nav a{display:flex;align-items:center;padding:.4em .75em;min-height:44px;font-size:clamp(16px,1.12vw,20px)}
-.sidebar .nav a:hover{background:#284062}
+.sidebar .nav a:hover{background:#14516a}
 .sidebar .nav [aria-current]{background:var(--yellow);color:var(--ink)}
 /* Keep the lesson's large mascot outside the paper at all zoom levels. */
 main{--penguin:url(/mascots/speaking.webp);padding-bottom:clamp(34px,4vw,72px)}
@@ -29,7 +29,7 @@ main:has(.results){--penguin:url(/mascots/results.webp)}
 .modes,.meta,.heading,.quote,button.listen,.actions,.word,.choices,.progress,.track,.badges,.question,.listening,.recording,.tags,.metrics,.choose,.notice label,.word-main>div,.model-line{display:flex;align-items:center}
 .modes{gap:10px}
 .top:has(.modes:not([hidden])){right:auto;left:calc(100vw - max(72px,var(--edge)) - var(--edge));transform:translateX(-100%);width:max-content}
-.hero h1,.progress>span,#stage:not([class]) h1{color:var(--yellow);font:400 clamp(32px,4vw,76px)/1.22 var(--display);letter-spacing:.015em;-webkit-text-stroke:.074em var(--ink);paint-order:stroke fill;text-shadow:.08em .08em #f5371d}
+.hero h1,.progress>span,#stage:not([class]) h1{color:#ffdd96;font:400 clamp(32px,4vw,76px)/1.22 var(--display);letter-spacing:.015em;-webkit-text-stroke:.074em var(--ink);paint-order:stroke fill;text-shadow:.08em .08em #a65c31}
 .hero em{font-style:normal}
 .hero .eyebrow{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .meta{gap:12px;flex-wrap:wrap;margin-top:12px;font-size:clamp(14px,1.05vw,18px);padding-left:14px;border:2px solid var(--ink);width:fit-content;background:var(--cream)}
@@ -38,8 +38,8 @@ main:has(.results){--penguin:url(/mascots/results.webp)}
 .hero{margin-bottom:clamp(20px,2.2vw,34px)}
 .demos,.work .panel,.start{background:var(--cream);border:var(--outline);box-shadow:var(--shade)}
 .demos{padding:0 clamp(15px,1.65vw,30px)}
-.demo{--step:#ff91b1;display:grid;grid-template-columns:minmax(205px,41%) 44px minmax(0,1fr);grid-template-rows:auto auto;gap:6px 13px;align-items:center;padding:clamp(13px,1.05vw,21px) 0;position:relative}
-.demo.s1{--step:#5ddcd2}
+.demo{--step:#a4d8e7;display:grid;grid-template-columns:minmax(205px,41%) 44px minmax(0,1fr);grid-template-rows:auto auto;gap:6px 13px;align-items:center;padding:clamp(13px,1.05vw,21px) 0;position:relative}
+.demo.s1{--step:#8fdcc9}
 .demo.s2{--step:var(--yellow)}
 .demo+.demo{border-top:2px solid var(--ink)}
 .heading{grid-area:1/1/3/2;gap:clamp(10px,1.12vw,20px)}
@@ -51,7 +51,7 @@ main:has(.results){--penguin:url(/mascots/results.webp)}
 .quote strong{display:inline-block;font-size:1.15em;margin-right:.65em}
 .quote small{font-size:.9em}
 .utter{grid-area:2/3/3/-1}
-.utter b,.model-line mark{color:var(--ink);background:#ffdc6d;padding:0 3px;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+.utter b,.model-line mark{color:var(--ink);background:#ffdd93;padding:0 3px;box-decoration-break:clone;-webkit-box-decoration-break:clone}
 .sound,button.listen{flex:none;padding:0;width:44px;height:44px;font-size:18px;box-shadow:2px 2px var(--ink);border-radius:50%}
 .demo .listen{grid-area:2/2/3/3;background:var(--step)}
 .demo .listen:hover,.demo .listen.playing{background:var(--navy);color:white}
@@ -113,9 +113,9 @@ summary{list-style-position:inside;color:var(--accent)}
 #count{font-size:18px}
 audio{display:block;width:min(100%,510px);height:44px;margin:14px auto}
 .metrics{justify-content:center;gap:10px;flex-wrap:wrap;margin:16px auto}
-.metrics span{flex:1 0 105px;padding:8px 5px;color:var(--ink);background:#ff91b1;border:2px solid var(--ink);font-size:14px}
+.metrics span{flex:1 0 105px;padding:8px 5px;color:var(--ink);background:#a4d8e7;border:2px solid var(--ink);font-size:14px}
 .metrics span:nth-child(2){background:var(--yellow)}
-.metrics span:nth-child(3){background:#5ddcd2}
+.metrics span:nth-child(3){background:#8fdcc9}
 .metrics b{display:block;font:400 21px/1.4 var(--display)}
 .word{justify-content:center;gap:7px 16px;flex-wrap:wrap}
 .word strong,.word-main strong,.target{color:var(--accent)}

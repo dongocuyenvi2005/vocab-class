@@ -1,23 +1,23 @@
-#access{width:min(440px,92vw);background:radial-gradient(ellipse at 50% 0,#16405a,#081f34 68%);padding:30px 34px;overscroll-behavior:contain}
+#access{width:min(440px,92vw);background:radial-gradient(ellipse at 50% 0,#17465b,#082237 68%);padding:30px 34px;overscroll-behavior:contain}
 #access::backdrop{background:#010e20a6;backdrop-filter:blur(4px)}
 #access .welcome{text-align:center}
 #access .welcome img{display:block;margin:0 auto 12px}
 #access h2{font:700 26px/1.24 var(--brand);margin:0 0 20px;overflow-wrap:anywhere;outline:none}
-#access .roles{display:flex;gap:4px;background:#041728;border:1px solid #aacce237;border-radius:16px;padding:5px;margin-bottom:20px}
+#access .roles{display:flex;gap:4px;background:#051d2e;border:1px solid #aacce237;border-radius:16px;padding:5px;margin-bottom:20px}
 #access .roles button{flex:1;padding:8px 0;border-radius:11px;font:700 17px var(--brand);color:var(--grey)}
-#access .roles [aria-pressed=true]{background:#244966;color:var(--gold);box-shadow:0 1px 4px #0004}
+#access .roles [aria-pressed=true]{background:#145765;color:var(--gold);box-shadow:0 1px 4px #0004}
 #access #student-form :is(.head,h2,small){display:none}
 #access form,#access label{display:grid;min-width:0;gap:16px}
 #access label{gap:6px;font-size:15px;color:var(--cream)}
 #access :is(input,select){font:16px/1.3 var(--base);border:1px solid #7593aa9e;border-radius:12px;background:#041a2c;color:#fff;min-width:0;width:100%;padding:0 14px;height:49px}
 #access :is(input,select):focus{border-color:var(--gold);outline:2px solid #ffcc7040}
-#access :is(.primary,.sun){display:flex;align-items:center;justify-content:center;background:linear-gradient(112deg,#ffe2a6,#ffbf59);border-radius:42px;color:var(--ink);margin-top:7px;font:700 18px var(--brand);width:100%;min-height:52px}
+#access :is(.primary,.sun){display:flex;align-items:center;justify-content:center;background:linear-gradient(112deg,#ffe2ad,#ffc365);border-radius:42px;color:var(--ink);margin-top:7px;font:700 18px var(--brand);width:100%;min-height:52px}
 #access button:disabled{opacity:.65;cursor:wait}
 #access-error:not(:empty){margin-top:14px;font-size:14px;color:#ffbeaa}
 #checking,#leave{width:100%;text-align:center;color:var(--grey);overflow-wrap:anywhere}
 #leave{margin-top:18px;color:var(--gold);min-height:42px;border:1px solid #ffdb914f;border-radius:22px}
 #account>span{max-width:174px;text-overflow:ellipsis;overflow:hidden}
-#account.online::before{content:'';width:8px;height:8px;border-radius:50%;background:#84eac7;box-shadow:0 0 8px #87fdda80;flex:none}
+#account.online::before{content:'';width:8px;height:8px;border-radius:50%;background:#8de1cc;box-shadow:0 0 8px #87fdda80;flex:none}
 #account.online svg{display:none}
 #class-choice .entry{display:block;text-align:center;overflow-wrap:anywhere;font-size:17px}
 @media(max-width:1102px){#account .group{display:none}#account span{max-width:86px}}

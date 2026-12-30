@@ -2,8 +2,8 @@
 @font-face{font-family:Lexend;src:url(lexend.woff2) format("woff2");font-display:swap;font-weight:400}
 @font-face{font-family:Bungee;src:url(bungee.woff2) format("woff2");font-display:swap;font-weight:400}
 :root{
- --ink:#0c1936;--navy:#0d1b38;--muted:#435368;--cream:#fff2d6;--yellow:#ffc420;--red:#f33722;
- --line:#192840;--soft:#fff6e0;--accent:#124774;--accent-soft:#fff0bc;--gold:var(--yellow);
+ --ink:#102c40;--navy:#092438;--muted:#435f6c;--cream:#fff5e1;--yellow:#ffca70;--red:#ae3e32;
+ --line:#1c4257;--soft:#fffaef;--accent:#09646b;--accent-soft:#ffebc5;--gold:var(--yellow);
  --bandwing-hand:Lexend,Arial,sans-serif;--display:Bungee,"Arial Black",sans-serif;
  --edge:clamp(22px,3.22vw,76px);
  --weight:clamp(2px,.29vw,5px);--outline:var(--weight) solid var(--ink);
@@ -80,7 +80,7 @@ html:has(.sidebar[open]){overflow:hidden}
 }
 .sidebar .nav .icon,.sidebar .sidebottom .icon{display:none}
 .sidebar .sidebottom button{font-size:clamp(14px,.9vw,16px);padding:10px 5px;justify-content:center;color:var(--cream);border:1px solid #8390a4;text-align:center}
-.sidebar :is(.nav,.sidebottom) button:hover:not(:disabled){color:white;background:#284062;border-color:#fff;box-shadow:none;transform:none}
+.sidebar :is(.nav,.sidebottom) button:hover:not(:disabled){color:white;background:#14516a;border-color:#fff;box-shadow:none;transform:none}
 .sidebar .nav button.active,.sidebar .nav button.active:hover:not(:disabled){background:var(--yellow);color:var(--ink);font-weight:400}
 .sidebar :is(a,button):focus-visible{outline:3px solid white;outline-offset:2px}
 /* Controls shared by the student apps, dialogs and teacher tools. */
@@ -89,20 +89,20 @@ button,input,select,textarea,dialog{border:2px solid var(--ink);border-radius:2p
 input:not([type=checkbox],[type=radio]),select,textarea{max-width:100%;min-width:0}
 button{padding:9px 14px;box-shadow:2px 2px var(--ink);font-weight:400;transition:background-color .12s,color .12s;line-height:1.35}
 button.primary,button.primary:hover:not(:disabled){background:var(--yellow);border:2px solid var(--ink);color:var(--ink);font-weight:400;box-shadow:3px 3px var(--ink)}
-button:hover:not(:disabled),button.primary:hover:not(:disabled){color:var(--ink);background:#ffda68;border-color:var(--ink);transform:none;box-shadow:2px 2px var(--ink)}
+button:hover:not(:disabled),button.primary:hover:not(:disabled){color:var(--ink);background:#ffdc97;border-color:var(--ink);transform:none;box-shadow:2px 2px var(--ink)}
 button:active:not(:disabled){transform:translate(1px,1px);box-shadow:none}
 button:disabled{box-shadow:none}
-input:focus,textarea:focus,select:focus{border-color:#075e90;box-shadow:0 0 0 3px #6bdbff}
+input:focus,textarea:focus,select:focus{border-color:#08716e;box-shadow:0 0 0 3px #83d8c9}
 button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #0a476c;outline-offset:3px}
-input[type=checkbox],input[type=radio]{accent-color:#005d91}
+input[type=checkbox],input[type=radio]{accent-color:#096568}
 dialog{background:var(--cream);color:var(--ink);box-shadow:var(--shade);max-width:calc(100vw - 36px)}
 dialog::backdrop{background:#09193799}
 .error,.w-notice,.w-notice.bad{border:2px solid var(--ink);border-radius:0;background:#fff5e0;color:#98212a;overflow-wrap:anywhere}
 .w-notice:not(.bad){color:#164e51;background:#e5fff7}
 .head,.w-head{padding-right:123px;gap:15px;min-height:106px;align-items:center;margin-bottom:24px}
-.head h1,.w-head h1{color:var(--yellow);font:400 clamp(27px,2.65vw,55px)/1.22 var(--display);letter-spacing:0;margin:0;-webkit-text-stroke:.074em var(--ink);paint-order:stroke fill;text-shadow:.08em .08em #f5371d}
+.head h1,.w-head h1{color:#ffdd96;font:400 clamp(27px,2.65vw,55px)/1.22 var(--display);letter-spacing:0;margin:0;-webkit-text-stroke:.074em var(--ink);paint-order:stroke fill;text-shadow:.08em .08em #a65c31}
 .head small,.w-head p,.head>strong,.study-actions>small,.study-actions strong{
- display:inline-block;background:var(--cream);border:2px solid var(--ink);padding:5px 12px;color:var(--ink);
+ display:inline-block;background:#deefee;border:2px solid var(--ink);padding:5px 12px;color:var(--ink);
  margin:5px 0 0;font-weight:400;font-size:14px;border-radius:30px;line-height:1.4;overflow-wrap:anywhere
 }
 .head .row,.w-head .w-actions{gap:10px}
@@ -122,17 +122,17 @@ dialog::backdrop{background:#09193799}
 .w-list,.w-item,.w-layout,.w-head,.w-page,.w-inline,.w-form,.w-actions,.w-panel,.w-section{min-width:0}
 .w-panel .w-editor,.w-original,.w-marked{background:white;border:2px solid var(--ink);border-radius:1px}
 .w-toolbar button.active,.w-nav-link.active,button.deckbtn.active,.option.selected,.option.selected:hover:not(:disabled){background:var(--yellow);color:var(--ink);border:2px solid var(--ink);box-shadow:3px 3px var(--ink)}
-.w-scoreboard div,.w-grade-box{background:#def6f4;color:var(--ink);border-radius:0}
+.w-scoreboard div,.w-grade-box{background:#def2ef;color:var(--ink);border-radius:0}
 .w-scoreboard strong{color:var(--ink)}
 .w-image-paste{background:white;color:var(--muted);border-color:var(--ink);border-radius:0}
 .w-image-paste:focus,.w-image-paste.dragging{background:#fff9ec;outline-color:var(--ink)}
-.w-prompt-title,.w-link{color:#005f89}
+.w-prompt-title,.w-link{color:#006065}
 #w-app>h2,#practice-app>h2,#class-app>h2{font:400 21px/1.35 var(--display);color:var(--cream);text-shadow:2px 2px var(--ink);letter-spacing:0}
 .filters{margin-bottom:22px}
 .tablewrap{overflow-x:auto;max-width:100%;background:white}
-th{background:var(--yellow);color:var(--ink)}
+th{background:#cedeeb;color:var(--ink)}
 td,th,.reviewrow,.word{border-color:#cbd2db}
-.word:hover,tbody tr:hover{background:#fff6dc}
+.word:hover,tbody tr:hover{background:#fff0d3}
 #app>.tablewrap+small,.report-completion-context{padding:10px 14px;background:var(--cream);color:var(--ink)}
 details{padding:14px}
 .deckbtn,.deckbtn:hover:not(:disabled){border-radius:0;border:2px solid var(--ink);color:var(--ink);box-shadow:2px 2px var(--ink)}
@@ -175,7 +175,7 @@ details{padding:14px}
 .polar-study-form button:hover:not(:disabled),#bw-claim-form button:hover:not(:disabled){color:white;background:#bd2514;border:var(--outline);box-shadow:.27em .27em var(--ink)}
 .polar-saved{display:grid;gap:9px;padding:16px;background:white;border:2px solid var(--ink);overflow-wrap:anywhere}
 .retro-stats{display:flex;gap:2.2%;margin-top:clamp(46px,7vw,150px)}
-.retro-stats>div{display:grid;place-items:center;gap:.25em;min-width:17.75%;padding:.77em .6em;border:var(--outline);background:#f67ba2;font-size:clamp(16px,1.3vw,28px);color:var(--ink)}
+.retro-stats>div{display:grid;place-items:center;gap:.25em;min-width:17.75%;padding:.77em .6em;border:var(--outline);background:#9adecf;font-size:clamp(16px,1.3vw,28px);color:var(--ink)}
 .retro-stats>div+div{background:var(--yellow)}
 .retro-stats strong{font:400 2em/1.13 var(--display)}
 .panel:has(>#bw-claim-form) h2{font-size:clamp(23px,2.2vw,48px)}
@@ -189,7 +189,7 @@ details{padding:14px}
 body:has(#new-assignment,#grade-form,#writing-class-filter,#assignment-form,#deadline-form,#back-assignment) .sidebar #go-writing:not(:hover){color:white;background:none}
 body:has(#new-assignment,#grade-form,#writing-class-filter,#assignment-form,#deadline-form,#back-assignment) .sidebar #go-teacher{background:var(--yellow);color:var(--ink)}
 .w-counts>div{border-radius:0;border:2px solid var(--ink);background:var(--cream);box-shadow:3px 3px var(--ink)}
-.w-counts>div:first-child{background:#f98ab0}
+.w-counts>div:first-child{background:#9adecf}
 .w-counts>div:last-child{background:var(--yellow)}
 .w-counts small{color:var(--ink)}
 .w-counts strong{font:400 26px var(--display)}
@@ -205,7 +205,7 @@ body:has(#new-assignment,#grade-form,#writing-class-filter,#assignment-form,#dea
  display:flex;margin:20px auto;width:100%;background:var(--cream);box-shadow:6px 6px var(--ink);
  border:var(--paper);border-radius:2px;color:var(--ink);padding:30px 18px;transform:none;overflow-wrap:anywhere
 }
-:is(#app,#practice-app) .cardflip.card-back{background:#e1fff8}
+:is(#app,#practice-app) .cardflip.card-back{background:#e1f6f0}
 .cardflip .term{font:400 clamp(25px,3.2vw,46px)/1.4 var(--bandwing-hand);letter-spacing:0}
 .cardflip.card-back .term{font-size:clamp(22px,2.55vw,34px)}
 .cardflip :is(.ipa,.lis-study-ipa){font:400 18px/1.5 Arial,sans-serif;color:var(--muted)}

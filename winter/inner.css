@@ -6,7 +6,7 @@ body[data-page] main > .retro-art{visibility:hidden!important;background:none!im
 #bw-night{position:absolute;inset:0;z-index:-1;overflow:clip;isolation:isolate}
 #bw-night::before{content:"";position:fixed;inset:0;background:
  linear-gradient(100deg,rgba(1,16,36,.6),rgba(2,16,32,.17) 47%,rgba(4,16,42,.05)),
- linear-gradient(to bottom,#020d217d,#03142933 21%,#04152c73 44%,#06193254 74%,#0113263b),
+ linear-gradient(to bottom,#03172889,#041b2c47 21%,#03172a8c 44%,#061b3078 74%,#01152655),
  url('/winter/coast.webp?v=9fba83fd1ce0') right bottom / max(200vw,300vh) auto no-repeat}
 #bw-night .bw-flurry{position:fixed;inset:0;height:100%;width:100%;z-index:2}
 #readingScene{position:absolute;isolation:isolate;aspect-ratio:1881/836;
@@ -28,7 +28,7 @@ body[data-page] main > .retro-art{visibility:hidden!important;background:none!im
 /* An offset cream shadow on the outer paper only, never on nested fields or rows. */
 @media screen{
  body[data-page]{
-  --night-paper:0 3px 0 #18272b,7px 9px 0 #ffedc4,7px 9px 0 2px #0c1936,5px 14px 24px #02091a58;
+  --night-paper:0 3px 0 #102939,7px 9px 0 #ebd3a6,7px 9px 0 2px #102c40,5px 14px 24px #02091a58;
  }
  body[data-page] main :is(#app,#class-app,#w-app,#practice-app) :is(.panel:has(>#bw-claim-form),.polar-single,.t-card,.t-skill,.t-roster,.wb-mode-wrap,.wr-page,.vc-mode,.vc-item,.vc-list-head,.vv-stage,.vv-term,.vv-notes,.vv-test,.study>.cardflip,.study>.panel):not(button:active),
  body[data-page] main :is(#app,#class-app,#w-app,#practice-app) > :is(.panel,.w-panel,.layout,.tablewrap,.wordlist,.filters,.wr-overview),
@@ -41,14 +41,14 @@ body[data-page] main > .retro-art{visibility:hidden!important;background:none!im
  body[data-page] main :is(#practice-app,#class-app,#w-app,#app):not(:has(*)):not(:empty){background:var(--cream)}
 }
 @media screen and (max-width:780px){
- body[data-page]{--night-paper:0 2px 0 #18272b,4px 6px 0 #ffedc4,4px 6px 0 1.5px #0c1936,3px 9px 16px #02091a55}
+ body[data-page]{--night-paper:0 2px 0 #102939,4px 6px 0 #ebd3a6,4px 6px 0 1.5px #102c40,3px 9px 16px #02091a55}
 }
 /* Keep the switch control's original dimensions, labels, focus and events. */
 body[data-page] main :is(#app,#practice-app,#w-app) :is(#switch,#switch-student,#change-class-profile,button[data-act="switch"]){
- background:#fff7e6;color:var(--ink);border-color:var(--ink);border-radius:12px;
- box-shadow:0 3px 0 var(--ink),3px 5px 0 #ffedc4,3px 5px 0 1.5px var(--ink)
+ background:#fff6e5;color:var(--ink);border-color:var(--ink);border-radius:12px;
+ box-shadow:0 3px 0 var(--ink),3px 5px 0 #ebd3a6,3px 5px 0 1.5px var(--ink)
 }
-body[data-page] main :is(#app,#practice-app,#w-app) :is(#switch,#switch-student,#change-class-profile,button[data-act="switch"]):hover:not(:disabled){background:#ffda68}
+body[data-page] main :is(#app,#practice-app,#w-app) :is(#switch,#switch-student,#change-class-profile,button[data-act="switch"]):hover:not(:disabled){background:#ffdc97}
 body[data-page] main :is(#app,#practice-app,#w-app) :is(#switch,#switch-student,#change-class-profile,button[data-act="switch"]):active{box-shadow:0 1px var(--ink)}
 body[data-page] #app .vv-shell #change-class-profile{box-shadow:0 2px var(--ink)}
 
@@ -78,4 +78,4 @@ body[data-page] #app .vv-shell #change-class-profile{box-shadow:0 2px var(--ink)
 @media(prefers-reduced-motion:reduce){#readingScene .rdLayer{transition:none}}
 body[data-page] > main.bw-over-mascot{cursor:pointer}
 #bw-mascot-home{position:absolute;inset:19% 2% 11% 56%;border-radius:30%;background:none;border:0;box-shadow:none}
-#bw-mascot-home:focus-visible{outline:3px solid #ffda86;outline-offset:2px;box-shadow:0 0 18px #ffca68aa}
+#bw-mascot-home:focus-visible{outline:3px solid #ffd78d;outline-offset:2px;box-shadow:0 0 18px #ffca68aa}

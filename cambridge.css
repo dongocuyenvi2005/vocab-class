@@ -1,21 +1,21 @@
 /* The two collections use the same book and unit styles as the Bandwing VOL library. */
-#practice-app .cam-tabs{display:inline-flex;max-width:100%;border:3px solid var(--ink);background:#fff8e7;box-shadow:4px 4px var(--ink);padding:4px;gap:4px;border-radius:14px;margin-bottom:18px}
+#practice-app .cam-tabs{display:inline-flex;max-width:100%;border:3px solid var(--ink);background:#fff6e5;box-shadow:4px 4px var(--ink);padding:4px;gap:4px;border-radius:14px;margin-bottom:18px}
 #practice-app .cam-tabs button,:is(#cam-books,#vol-books) button{border-radius:9px;box-shadow:none;transform:none;border:2px solid transparent;background:transparent;color:var(--ink);padding:9px 17px;line-height:1.35;font-weight:700;font-size:clamp(14px,1.15vw,18px)}
 #practice-app .cam-tabs button[aria-pressed=true]{background:var(--yellow);border-color:var(--ink)}
-#practice-app .cam-tabs button:hover,:is(#cam-books,#vol-books) button:hover{background:#ffe6a0}
+#practice-app .cam-tabs button:hover,:is(#cam-books,#vol-books) button:hover{background:#ffdf9d}
 .cam-tools{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:12px;background:#fff9ed;border:2px solid var(--ink);border-radius:15px;box-shadow:0 3px var(--ink);margin-bottom:16px}
 :is(#cam-books,#vol-books){display:flex;flex-wrap:wrap;gap:6px}
-:is(#cam-books,#vol-books) button{padding:8px 13px;font-size:15px;border-color:#cad4d7;background:white}
-:is(#cam-books,#vol-books) button[aria-pressed=true],#practice-app .cam-full{background:#30477f;border-color:var(--ink);color:white}
-#practice-app .cam-full:hover{background:#203664}
-:is(#cam-search,#bw-find){flex:1 1 235px;min-width:0;padding:9px 14px;border-radius:10px;font-size:15px;line-height:1.4;background:white;border:1.6px solid #344358}
+:is(#cam-books,#vol-books) button{padding:8px 13px;font-size:15px;border-color:#9fbcc8;background:white}
+:is(#cam-books,#vol-books) button[aria-pressed=true],#practice-app .cam-full{background:#105b66;border-color:var(--ink);color:white}
+#practice-app .cam-full:hover{background:#094451}
+:is(#cam-search,#bw-find){flex:1 1 235px;min-width:0;padding:9px 14px;border-radius:10px;font-size:15px;line-height:1.4;background:white;border:1.6px solid #385666}
 #cam-tests{padding:0;gap:20px}
 #cam-tests .bw-test{content-visibility:visible}
 #cam-tests header button,#cam-tests .cam-actions button{font-size:14px;min-height:38px;border-width:2px;box-shadow:0 2px var(--ink);border-radius:9px;padding:7px 12px}
 #cam-tests .cam-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:15px}
 .cam-preview{width:min(1080px,96vw);padding:0;max-height:94dvh;border:2px solid var(--ink);border-radius:12px;overflow:hidden}
 .cam-preview[open]{display:flex;flex-direction:column}
-.cam-preview header,.cam-audio{display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--cream);border-bottom:1px solid #8ca3b5}
+.cam-preview header,.cam-audio{display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--cream);border-bottom:1px solid #729aa7}
 .cam-preview header{flex-wrap:wrap}
 .cam-preview header strong{margin-right:auto}
 .cam-preview header button{font-size:14px;box-shadow:none;padding:8px 12px}
@@ -25,11 +25,11 @@
 .cam-shell .wb-flag{min-width:28px;padding:5px}
 .cam-shell .wb-audio.cam-audio{padding:5px 14px}
 .cam-audio audio{display:block;height:39px;width:min(100%,680px);min-width:0;flex:auto}
-.cam-audio a{white-space:nowrap;font-size:13px;color:#123956}
+.cam-audio a{white-space:nowrap;font-size:13px;color:#163d50}
 .cam-shell .wb-question-nav{padding-block:5px}
 .cam-shell .wb-tools,.cam-shell .wb-toolbar{gap:6px}
 .cam-shell .wb-questions .wb-feedback{padding:6px;font-size:14px;overflow-wrap:anywhere}
-.wb-mode-intro .wb-kicker{color:#21405a}
+.wb-mode-intro .wb-kicker{color:#1b4558}
 #practice-app .wr-page>.wr-report-head{background:var(--cream);padding:18px;border:2px solid var(--ink);border-radius:14px}
 #practice-app .wr-page>.wr-actions{background:white;padding:12px;border:2px solid var(--ink);border-radius:12px}
 @media(max-width:740px){
@@ -56,7 +56,7 @@
 }
 
 /* Text worksheets. Listening has one continuous sheet, including on phones. */
-.ct-sheet{--ct-size:19px;--ct-line:#c0ced9;--ct-blue:#125b82;--ct-text:#18283d}
+.ct-sheet{--ct-size:19px;--ct-line:#b8cdce;--ct-blue:#125b82;--ct-text:#18283d}
 .ct-sheet .wb-columns{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
 .ct-sheet.ct-listening .wb-columns{grid-template-columns:minmax(0,1fr)}
 .ct-sheet #wb-questions,.ct-sheet .ct-prose{min-height:0;padding:clamp(14px,2vw,32px);background:white}
@@ -70,7 +70,7 @@
 .ct-sheet .ct-prose p{margin:0 0 1.05em;white-space:pre-line}
 .ct-sheet .ct-body p{margin:.48em 0;white-space:pre-line}
 .ct-sheet .ct-body p.ct-instruction{margin:.17em 0;font-style:italic}
-.ct-sheet .ct-guide{display:grid;grid-template-columns:max-content 1fr;gap:.35em .85em;margin:.8em 0 1.2em;padding:.75em;border-left:3px solid var(--ct-blue);background:#f3f9fd;font-size:.89em;line-height:1.45}
+.ct-sheet .ct-guide{display:grid;grid-template-columns:max-content 1fr;gap:.35em .85em;margin:.8em 0 1.2em;padding:.75em;border-left:3px solid var(--ct-blue);background:#edf6f6;font-size:.89em;line-height:1.45}
 .ct-sheet .ct-guide dt{font-weight:700;color:var(--ct-blue)}
 .ct-sheet .ct-guide dd{margin:0}
 .ct-sheet p.ct-item{position:relative;padding-left:1.2em}
@@ -93,7 +93,7 @@
 .ct-sheet .ct-table td:first-child{font-weight:600;background:#f5f9fc}
 .ct-sheet .ct-table .ct-fill{width:7.7em}
 .ct-sheet .ct-table .ct-slot{min-width:min(8.5em,100%)}
-.ct-sheet .ct-bank{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,12em),1fr));gap:.25em .8em;border:1px solid var(--ct-line);background:#f3f9fd;border-radius:8px;padding:.75em 1em;margin:.75em 0;font-size:.95em}
+.ct-sheet .ct-bank{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,12em),1fr));gap:.25em .8em;border:1px solid var(--ct-line);background:#edf6f6;border-radius:8px;padding:.75em 1em;margin:.75em 0;font-size:.95em}
 .ct-bank b,.ct-choice label b{color:var(--ct-blue);padding-right:.25em}
 .ct-sheet .ct-choice{min-width:0;border:none;padding:0;margin:1.4em 0 1.8em}
 .ct-sheet .ct-choice legend{padding:0;font-weight:600;width:100%;line-height:1.55}

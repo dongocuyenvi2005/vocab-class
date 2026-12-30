@@ -1,8 +1,8 @@
 /* Class selection and teacher workspace, using the existing Bandwing art and type. */
 .teacher-mode .t-nav a,.t-card,.t-skill{color:inherit;text-decoration:none;overflow-wrap:anywhere}
 .teacher-mode .t-nav a{display:flex;align-items:center;min-height:44px;padding:8px 12px;line-height:1.3;font-size:clamp(16px,1.12vw,20px);color:#fff}
-.teacher-mode .t-nav a:hover{background:#284062}
-.teacher-mode .t-nav .t-current{border-block:1px solid #5b708b;color:var(--yellow);font-size:clamp(18px,1.4vw,26px);min-height:52px}
+.teacher-mode .t-nav a:hover{background:#14516a}
+.teacher-mode .t-nav .t-current{border-block:1px solid #52818d;color:var(--yellow);font-size:clamp(18px,1.4vw,26px);min-height:52px}
 .teacher-mode .t-nav a[aria-current]{color:var(--ink);background:var(--yellow)}
 .teacher-mode .sidebottom{order:2}
 .t-picker{width:63%;max-width:1000px}
@@ -11,10 +11,10 @@
 .t-picker .w-head>div:first-child{flex-basis:175px}
 .t-classes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(16px,1.8vw,34px)}
 .t-card,.t-skill{position:relative;display:flex;align-items:center;justify-content:space-between;background:var(--cream);color:var(--ink);border:var(--paper);box-shadow:5px 5px var(--ink);padding:clamp(16px,1.6vw,32px);gap:12px;min-width:0;transition:background-color .15s}
-.t-card:hover,.t-skill:hover{background:#ffdf81;color:var(--ink)}
+.t-card:hover,.t-skill:hover{background:#ffe1a7;color:var(--ink)}
 .t-card:focus-visible,.t-skill:focus-visible{outline:3px solid white;outline-offset:5px}
 .t-card strong,.t-skill strong{font:400 clamp(21px,1.75vw,34px)/1.25 var(--bandwing-hand);display:block;letter-spacing:-.02em}
-.t-card small,.t-skill small{display:block;margin-top:6px;font-size:clamp(13px,1vw,18px);color:#364257}
+.t-card small,.t-skill small{display:block;margin-top:6px;font-size:clamp(13px,1vw,18px);color:#385665}
 .t-arrow{display:grid;flex:none;place-items:center;background:var(--yellow);border:2px solid var(--ink);height:36px;width:36px;box-shadow:2px 2px var(--ink);font:400 24px/1 Arial,sans-serif}
 .t-card:hover .t-arrow,.t-skill:hover .t-arrow{background:white}
 .t-picker .w-panel{grid-column:1/-1}
@@ -31,10 +31,10 @@
 .t-roster :is(th,td):last-child{text-align:right}
 .t-roster td:first-child{overflow-wrap:anywhere}
 .t-roster td:last-child button{padding:5px 12px}
-.t-library label{display:flex;align-items:center;gap:12px;padding:13px 0;cursor:pointer;border-top:1px solid #cfc4a8;overflow-wrap:anywhere}
+.t-library label{display:flex;align-items:center;gap:12px;padding:13px 0;cursor:pointer;border-top:1px solid #c1bdac;overflow-wrap:anywhere}
 .t-library input{flex:none;width:20px;height:20px;margin:0}
 .t-library .w-note{margin:0 0 18px}
-.t-writing-row{display:flex;align-items:center;gap:12px;border-top:1px solid #cfc4a8}
+.t-writing-row{display:flex;align-items:center;gap:12px;border-top:1px solid #c1bdac}
 .t-writing-row label{flex:1;min-width:0;border:0}
 button.w-remove{color:#a31e32;background:#fff4f4;white-space:nowrap}
 button.w-remove:hover:not(:disabled){color:#811023;background:#ffdedf}
@@ -97,7 +97,7 @@ button.w-remove:hover:not(:disabled){color:#811023;background:#ffdedf}
 }
 .t-roster td[colspan]{text-align:left}
 .teacher-mode .t-nav a:focus-visible,.teacher-mode .t-nav a:hover{outline-offset:1px}
-.teacher-mode .t-nav a[aria-current]:hover{background:#ffda68}
+.teacher-mode .t-nav a[aria-current]:hover{background:#ffdc97}
 @media(max-width:540px){
  .teacher-mode #app .head>div:first-child{min-height:98px}
 }
