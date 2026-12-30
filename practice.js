@@ -212,9 +212,9 @@
    const a=await rpc('bw_practice_material',{p_code:profile.code,p_assignment:row.id});
    if(a.submitted_at){const info=await rpc('bw_practice_get_report',{p_code:profile.code,p_assignment:a.id});a.report=info.report;a.duration_seconds=info.duration_seconds;}
    let mode=t.mode||'';if(mode==='exam'||mode==='result')mode=a.submitted_at?'result':'exam';
+   if(Cam.is(a))await Cam.prepare(a,db,profile);
    // Update after validation, before mounting; the workbench then keeps the part/mode current.
    setTarget({assignment:a.id,section:selected,mode},profile.class_id,push);
-   if(Cam.is(a))Cam.prepare(a);
    workbenchClose=BWWorkbench.mount({...ctx,skill,db,onRoute:(section,mode)=>setTarget({assignment:a.id,section,mode},profile.class_id)},a,selected,mode);
    return true;
   }

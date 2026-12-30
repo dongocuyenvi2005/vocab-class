@@ -54,8 +54,8 @@ window.BWWorkbench=(()=>{
  }
  function mount(ctx,a,initial,mode){
   const {app,profile,skill,rpc,back,note,run,onRoute=()=>{}}=ctx;
-  reportSections(a.sections,a.question_count);
   const cam=window.BWCambridge, paper=cam?.is(a)?cam.reader(ctx.db,a,profile):null;
+  if(!paper)reportSections(a.sections,a.question_count);
   let autoplay=false;
   const base='bw-wb:'+profile.id+':'+a.id;
   let stopped=false,timer=null,section=initial??0,state=null,key='',currentMode='',currentReview=null,highlights=[],size=read('bw-wb-font',19),highlightMode=false,processing=false;
@@ -135,25 +135,28 @@ window.BWWorkbench=(()=>{
    '<div class="wb-subbar"><div class="wb-parts">'+(full?a.sections.map((x,i)=>'<button type="button" data-part="'+i+'" class="'+(i===section?'wb-current':'')+'">'+esc(labelFor(x,i,skill))+'</button>').join(''):'<strong>'+esc(labelFor(s,section,skill))+'</strong>')+'</div><span id="wb-progress"></span></div>'+
    '<nav class="wb-question-nav" aria-label="Đi đến câu hỏi">'+range(s.start,s.end).map(n=>'<button type="button" data-jump="'+n+'">'+n+'</button>').join('')+'</nav>'+
    (skill==='listening'?audio():'')+'<div id="wb-review-banner">'+(currentReview?reviewBanner():currentMode==='result'?'<div class="wb-result-banner">'+(a.score==null?'Đã nộp · Chờ chấm':'Điểm: '+a.score+'/'+a.question_count)+'</div>':'')+'</div>'+
-   '<div class="wb-columns"><section class="wb-passage" id="wb-passage"><div class="wb-kicker">'+esc(labelFor(s,section,skill))+' · Questions '+s.start+'–'+s.end+'</div><h1>'+esc(s.title)+'</h1><div class="wb-reading" style="font-size:'+size+'px">'+s.paragraphs.map(paragraph).join('')+'</div></section><section class="wb-questions" id="wb-questions">'+s.groups.map(g=>group(g,locked)).join('')+'</section></div>'+
+   '<div class="wb-columns"><section class="wb-passage" id="wb-passage"><div class="wb-kicker">'+esc(labelFor(s,section,skill))+' · Questions '+s.start+'–'+s.end+'</div><h1>'+esc(s.title)+'</h1><div class="wb-reading" style="font-size:'+size+'px">'+(paper?'':s.paragraphs.map(paragraph).join(''))+'</div></section><section class="wb-questions" id="wb-questions">'+s.groups.map(g=>group(g,locked)).join('')+'</section></div>'+
    '<footer class="wb-footer"><span>✓ Đã trả lời&nbsp;&nbsp; ⚑ Đánh dấu</span><span id="wb-save-note">Tự lưu trên thiết bị</span>'+(full?'<button type="button" id="wb-next">'+(section<a.sections.length-1?'Phần tiếp theo →':'Về phần đầu ↑')+'</button>':'')+'</footer></div>';
    if(paper){
-     const shell=app.querySelector('.wb-shell');shell.classList.add('cam-shell');
-     const pane=$('wb-passage'),answers=$('wb-questions');
-     pane.innerHTML='<div class="cam-scroll"></div>';
-     const inkKey=section+':ink';
-     const ink=state.highlights[inkKey]??=[];
-     paper.controls(shell,section,ink,persist);
-     const groups=(a.unordered_groups||[]).filter(g=>g[0]>=s.start&&g[1]<=s.end);
-     answers.innerHTML='<div class="cam-answer-head"><strong>'+esc(s.title)+'</strong>'+(groups.length?'<small>Câu '+groups.map(g=>g.join('–')).join(', ')+'. Điền mỗi ô một đáp án, không cần theo thứ tự.</small>':'')+'</div>'+s.groups.map(g=>question(g.questions[0],g,locked)).join('');
+     const shell=app.querySelector('.wb-shell'),pane=$('wb-passage'),answers=$('wb-questions');
+     shell.classList.add('cam-shell','ct-sheet','ct-'+skill);
+     const page=cam.sheet(s,{answers:state.answers,locked,flag,feedback});
+     pane.lang=answers.lang='en';
+     if(skill==='listening')pane.remove();
+     else{pane.classList.add('ct-prose');pane.innerHTML=page.passage}
+     answers.innerHTML=page.questions;
      $('wb-font').outerHTML=cam.zoomBar;
+     paper.resize(shell);
      shell.querySelectorAll('[data-zoom]').forEach(b=>b.onclick=()=>paper.resize(shell,Number(b.dataset.zoom)));
-     $('wb-highlight').onclick=()=>{highlightMode=!highlightMode;pane.classList.toggle('cam-mark',highlightMode);$('wb-highlight').setAttribute('aria-pressed',String(highlightMode))};
-     pane.classList.toggle('cam-mark',highlightMode);
-     $('wb-clear').onclick=()=>{if(!ink.length||!confirm('Xóa các nét tô ở phần này?'))return;ink.length=0;pane.querySelectorAll('polyline').forEach(el=>el.remove());persist()};
+     const toggle=cam.markers(shell,page.chunks,state.highlights[section+':text']??={},persist,highlightMode);
+     $('wb-highlight').onclick=()=>{highlightMode=!highlightMode;toggle(highlightMode)};
      answers.addEventListener('keydown',e=>{
-       if(e.key!=='Enter'||e.isComposing||!e.target.matches('input[data-answer]'))return;
-       e.preventDefault();answers.querySelector('[data-answer="'+(Number(e.target.dataset.answer)+1)+'"]')?.focus();
+       if(e.key!=='Enter'||e.isComposing||!e.target.matches('input.ct-fill'))return;
+       e.preventDefault();cam.jump(shell,Number(e.target.dataset.answer)+1);
+     });
+     answers.addEventListener('focusin',e=>{
+       const n=Number(e.target.dataset.answer||e.target.closest('[data-multi]')?.dataset.multi);
+       shell.querySelectorAll('[data-jump]').forEach(b=>b.classList.toggle('ct-current',+b.dataset.jump===n));
      });
      paper.play(shell,section,currentMode==='exam'&&section<a.sections.length-1?()=>{if(!isLocked()&&!processing){autoplay=true;section++;render();tick()}}:null,autoplay);
      autoplay=false;
@@ -169,7 +172,7 @@ window.BWWorkbench=(()=>{
    $('wb-finish').onclick=()=>{if(currentMode==='result')return showReport();if(currentMode==='timed'&&currentReview){if(confirm('Làm lại phần này?')){remove(key);start('timed',section)}return;}finish(false)};
    app.querySelectorAll('[data-part]').forEach(b=>b.onclick=()=>{section=Number(b.dataset.part);render();tick()});
    if($('wb-next'))$('wb-next').onclick=()=>{section=(section+1)%a.sections.length;render();tick()};
-   app.querySelectorAll('[data-jump]').forEach(b=>b.onclick=()=>{let n=Number(b.dataset.jump);if(paper){const field=app.querySelector('[data-answer="'+n+'"]');field?.focus();field?.scrollIntoView({block:'center'});return}const g=s.groups.find(g=>g.type==='multi'&&n>=g.start&&n<=g.end);$('wb-q-'+(g?g.start:n))?.scrollIntoView({behavior:'smooth',block:'center'})});
+   app.querySelectorAll('[data-jump]').forEach(b=>b.onclick=()=>{let n=Number(b.dataset.jump);if(paper){cam.jump(app,n);return}const g=s.groups.find(g=>g.type==='multi'&&n>=g.start&&n<=g.end);$('wb-q-'+(g?g.start:n))?.scrollIntoView({behavior:'smooth',block:'center'})});
    app.querySelectorAll('[data-answer]').forEach(el=>el.addEventListener(el.tagName==='INPUT'&&el.type==='text'?'input':el.tagName==='INPUT'&&el.classList.contains('wb-fill')?'input':'change',()=>update(Number(el.dataset.answer),el.value)));
    app.querySelectorAll('[data-flag]').forEach(b=>b.onclick=()=>{const n=Number(b.dataset.flag),i=state.flags.indexOf(n);if(i>=0)state.flags.splice(i,1);else state.flags.push(n);persist();b.classList.toggle('wb-flag-on',i<0);b.setAttribute('aria-pressed',String(i<0));paintStatus()});
    app.querySelectorAll('[data-multi]').forEach(g=>g.querySelectorAll('[data-multi-value]').forEach(c=>c.onchange=()=>{if(isLocked())return;const from=Number(g.dataset.multi),to=Number(g.dataset.end),values=[...g.querySelectorAll('[data-multi-value]:checked')].map(x=>x.value),n=to-from+1;if(values.length>n){c.checked=false;note('Chỉ chọn tối đa '+n+' đáp án.',true);return}for(let i=0;i<n;i++)update(from+i,values[i]||'');g.querySelector('.wb-multi-count').textContent=values.length+'/'+n+' lựa chọn'}));

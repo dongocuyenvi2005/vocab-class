@@ -92,21 +92,149 @@ window.BWCambridge=(()=>{
    return {html,bind,activate};
  }
 
- // The database sends only the format of each response, never the answer key.
- function prepare(a){
-   for(const s of a.sections){
-     if(!s.pages?.length||s.formats?.length!==s.end-s.start+1)throw Error('Thiếu dữ liệu trang đề.');
-     s.paragraphs=[];s.groups=[];
-     for(let i=0;i<s.formats.length;i++){
-       const f=s.formats[i],n=s.start+i;
-       const g={start:n,end:n,type:f==='-'?'fill':'matching',instructions:'',questions:[{n,text:'____'}]};
-       if(g.type==='matching'){
-         g.questions[0].text='';
-         g.options=(f==='T'?['TRUE','FALSE','NOT GIVEN']:['YES','NO','NOT GIVEN']).map(value=>({value,label:value}));
+ // Only load the selected test after checking the class and assignment.
+ async function prepare(a,db,profile){
+   const {data,error}=await db.rpc('bw_cambridge_text',{p_assignment:a.id,p_code:profile?.code||null});
+   if(error||!Array.isArray(data)||data.length!==a.sections.length)throw Error('Không tải được nội dung đề. Vui lòng mở lại bài.');
+   let next=1;
+   a.sections=a.sections.map((s,i)=>{
+     const v=data[i],numbers=[];
+     if(!v?.blocks?.length||s.start!==next||a.skill==='reading'&&!v.paragraphs?.length)throw Error('Thiếu nội dung phần '+(i+1));
+     for(const b of v.blocks){
+       if(b.choice)numbers.push(...b.choice);
+       else for(const t of (typeof b==='string'?[b]:b.rows?.flat()||[])){
+         for(const m of t.matchAll(/\[\[(\d+)\]\]/g))numbers.push(+m[1]);
        }
-       s.groups.push(g);
      }
+     if(numbers.length!==s.end-s.start+1||numbers.some((n,j)=>n!==s.start+j))throw Error('Không khớp số câu trong phần '+(i+1));
+     next=s.end+1;
+     return {...s,blocks:v.blocks,options:v.options||{},paragraphs:v.paragraphs||[],groups:[]};
+   });
+   if(next!==a.question_count+1)throw Error('Thiếu câu hỏi trong đề.');
+ }
+ const letter=i=>String.fromCharCode(65+i);
+ // Each [[n]] is replaced in situ. The same fields back practice, exam and review.
+ function sheet(s,view={}){
+   const {answers=[],flag=()=>'',feedback=()=>'',locked=true,preview=false}=view;
+   const value=n=>String(answers[n-1]??'');
+   const result=n=>feedback(n).replace('<div ','<span ').replace('</div>','</span>');
+   const active=locked?' disabled':'';
+   const chunks=[];
+   function words(t){
+     if(!t.trim())return t;
+     const i=chunks.push(t)-1;
+     return '<span data-wording="'+i+'">'+esc(t)+'</span>';
    }
+   function field(n){
+     const opts=s.options[n],v=value(n);
+     let input;
+     const attrs='data-answer="'+n+'" aria-label="Câu '+n+'" autocomplete="off"';
+     if(opts){
+       const items=Array.from(opts);
+       const selected=items.find(o=>o.toUpperCase()===v.trim().toUpperCase());
+       input='<select class="ct-select'+(items.some(x=>x.length>3)?' ct-long':'')+'" '+attrs+active+'><option value="">—</option>'+
+         (v&&!selected?'<option selected value="'+esc(v)+'">'+esc(v)+'</option>':'')+
+         items.map(o=>'<option value="'+esc(o)+'"'+(o===selected?' selected':'')+'>'+esc(o)+'</option>').join('')+'</select>';
+     }else{
+       input='<input class="ct-fill" type="text" '+attrs+' value="'+esc(v)+'" maxlength="300" spellcheck="false" autocapitalize="off" autocorrect="off" enterkeyhint="next"'+(locked?' readonly':'')+'>';
+     }
+     return '<span class="ct-slot" id="wb-q-'+n+'"><b class="ct-index">'+n+'</b>'+input+flag(n)+'</span>'+result(n);
+   }
+   const inline=str=>str.split(/(\[\[\d+\]\])/).map(t=>/^\[\[\d+\]\]$/.test(t)?field(+t.slice(2,-2)):words(t)).join('');
+   function block(b){
+     if(typeof b==='string'){
+       if(b.startsWith('# '))return '<h2>'+inline(b.slice(2))+'</h2>';
+       if(b.startsWith('## '))return '<h3>'+inline(b.slice(3))+'</h3>';
+       if(b==='↓')return '<div class="ct-arrow">↓</div>';
+       const item=/^[•-] /.test(b),cls=item?(b.startsWith('-')?'ct-item ct-sub':'ct-item'):
+         /^(Write |Choose |Label |Complete |Do the following|Look at the |Which (section|paragraph)|Reading Passage )/.test(b)?'ct-instruction':'';
+       return '<p class="'+cls+'">'+inline(item?b.slice(2):b)+'</p>';
+     }
+     if(b.image){
+       const pins=b.image==='16-4-R-1-1'?[[1,23,6],[2,92,5],[3,72,95]]:b.image==='16-4-R-1-2'?[[4,86,5],[5,79,95],[6,17,94]]:[];
+       return '<figure class="ct-figure"><img alt="'+esc(b.alt)+'" src="data:image/webp;base64,'+esc(b.src)+'">'+pins.map(([n,x,y])=>'<b style="left:'+x+'%;top:'+y+'%">'+n+'</b>').join('')+'</figure>';
+     }
+     if(b.bank)return '<div class="ct-bank">'+b.bank.map((s,i)=>'<span><b>'+letter(i)+'</b> '+words(s)+'</span>').join('')+'</div>';
+     if(b.rows){
+       const labels=b.header?b.rows[0]:[];
+       return '<table class="ct-table'+(b.rows[0].length>=3?' ct-wide':'')+'">'+b.rows.map((r,i)=>{
+         const head=!i&&b.header;
+         return '<tr>'+r.map((x,j)=>head?'<th scope="col">'+inline(x)+'</th>':
+           '<td'+(labels[j]?' data-col="'+esc(labels[j])+'"':'')+(x?'':' class="ct-empty"')+'>'+inline(x)+'</td>').join('')+'</tr>';
+       }).join('')+'</table>';
+     }
+     const ns=b.choice,n=ns[0],multi=ns.length>1,selected=ns.map(q=>value(q).trim().toUpperCase()).filter(Boolean);
+     return '<fieldset class="ct-choice" id="wb-q-'+n+'"'+(multi?' data-multi="'+n+'" data-end="'+ns.at(-1)+'"':'')+'>'+
+       '<legend><b class="ct-index">'+ns.join('–')+'</b> '+words(b.prompt)+'</legend>'+
+       (preview?'':'<div class="ct-choice-tools">'+(multi?'<span class="wb-multi-count">'+selected.length+'/'+ns.length+' lựa chọn</span>':'')+ns.map(flag).join('')+'</div>')+
+       b.items.map((s,i)=>'<label><input '+(multi?'type="checkbox" data-multi-value':'type="radio" name="wb-q-'+n+'" data-answer="'+n+'"')+' value="'+letter(i)+'"'+(selected.includes(letter(i))?' checked':'')+active+'><b>'+letter(i)+'</b><span>'+words(s)+'</span></label>').join('')+
+       ns.map(feedback).join('')+'</fieldset>';
+   }
+   const passage=s.paragraphs.map(t=>t.startsWith('## ')?'<h3>'+words(t.slice(3))+'</h3>':'<p>'+words(t)+'</p>').join('');
+   const questions=s.blocks.map(block).join('');
+   const title='<h1>'+esc(s.title)+'</h1>';
+   return {passage:passage?title+passage:'',questions:'<div class="ct-body">'+(passage?'':title)+questions+'</div>',chunks};
+ }
+ function jump(root,n){
+   const target=root.querySelector('#wb-q-'+n+', [data-multi][data-end="'+n+'"]');
+   if(!target)return;
+   const field=target.querySelector('input:checked')||target.querySelector('input,select');
+   field?.focus({preventScroll:true});
+   target.scrollIntoView({block:'center',inline:'nearest'});
+ }
+ // Selection marks are saved as text offsets, so they survive zoom and reflow.
+ function markers(shell,chunks,marks,save,enabled){
+   const container=shell.querySelector('.wb-columns');
+   const words=Array.from(container.querySelectorAll('[data-wording]'));
+   function draw(el){
+     const i=el.dataset.wording,str=chunks[i];
+     let offset=0,html='';
+     for(const [a,b] of marks[i]||[]){
+       if(a<offset||b>str.length||a>=b)continue;
+       html+=esc(str.slice(offset,a))+'<mark>'+esc(str.slice(a,b))+'</mark>';offset=b;
+     }
+     el.innerHTML=html+esc(str.slice(offset));
+   }
+   words.forEach(el=>{if(marks[el.dataset.wording])draw(el)});
+   function apply(){
+     const selection=getSelection();
+     if(!enabled||!selection?.rangeCount||selection.isCollapsed)return;
+     const r=selection.getRangeAt(0);
+     if(!container.contains(r.commonAncestorContainer))return;
+     const changed=[];
+     for(const el of words){
+       if(!r.intersectsNode(el))continue;
+       const cut=r.cloneRange();
+       if(!el.contains(r.startContainer))cut.setStart(el,0);
+       if(!el.contains(r.endContainer))cut.setEnd(el,el.childNodes.length);
+       if(!cut.toString().trim())continue;
+       const prefix=document.createRange();prefix.selectNodeContents(el);prefix.setEnd(cut.startContainer,cut.startOffset);
+       const a=prefix.toString().length,b=a+cut.toString().length,i=el.dataset.wording;
+       const spans=[...(marks[i]||[]),[a,b]].sort((x,y)=>x[0]-y[0]);
+       marks[i]=[];
+       for(const span of spans){
+         const prev=marks[i].at(-1);
+         if(prev&&prev[1]>=span[0])prev[1]=Math.max(prev[1],span[1]);
+         else marks[i].push(span);
+       }
+       changed.push(el);
+     }
+     if(changed.length){selection.removeAllRanges();changed.forEach(draw);save()}
+   }
+   function toggle(active){
+     enabled=active;
+     container.classList.toggle('ct-mark',active);
+     shell.querySelector('#wb-highlight').setAttribute('aria-pressed',String(active));
+     if(active)apply();
+   }
+   toggle(enabled);
+   container.addEventListener('pointerup',()=>setTimeout(()=>{if(container.isConnected)apply()},20));
+   shell.querySelector('#wb-clear').onclick=()=>{
+     if(!Object.keys(marks).length||!confirm('Xóa phần đã tô ở mục này?'))return;
+     for(const i of Object.keys(marks))delete marks[i];
+     words.forEach(draw);save();
+   };
+   return toggle;
  }
  const playerHTML=s=>{
    if(!s.audio)return '';
@@ -114,110 +242,12 @@ window.BWCambridge=(()=>{
    if(u.protocol!=='https:'||u.hostname!=='ieltsxuanphi.edu.vn')return '';
    return '<div class="wb-audio cam-audio"><audio aria-label="Audio bài nghe" controls preload="metadata" src="'+esc(u.href)+'"></audio><a target="_blank" rel="noopener noreferrer" href="'+esc(u.href)+'">Mở audio ↗</a></div>';
  };
- // Each private file contains a sequence of big-endian lengths followed by WebP pages.
  function reader(db,a,profile){
-   const pending=new Map(),blobs=[],audioAt=new Map();
-   let closed=false,zoom=100,player=null;
-   async function fetchPaper(i){
-     const s=a.sections[i];
-     const {data,error}=await db.functions.invoke('bw-cambridge',{body:{assignment:a.id,section:i,code:profile?.code}});
-     if(error||!data?.url)throw Error('Không tải được đề.');
-     const r=await fetch(data.url,{referrerPolicy:'no-referrer'});
-     if(!r.ok)throw Error('Không tải được trang.');
-     const bytes=await r.arrayBuffer(),view=new DataView(bytes);
-     let pos=0;
-     if(closed)return [];
-     const pages=s.pages.map(([w,h])=>{
-       const size=view.getUint32(pos);pos+=4;
-       if(!size||pos+size>bytes.byteLength)throw Error('Tệp không đầy đủ.');
-       const src=URL.createObjectURL(new Blob([new Uint8Array(bytes,pos,size)],{type:'image/webp'}));
-       blobs.push(src);pos+=size;return {src,w,h};
-     });
-     if(pos!==bytes.byteLength)throw Error('Số trang không khớp.');
-     return pages;
-   }
-   async function display(container,i,ink=[],save=()=>{}){
-     if(closed)return;
-     container.innerHTML='<p role="status" class="cam-loading">Đang tải đề…</p>';
-     if(!pending.has(i))pending.set(i,fetchPaper(i));
-     try{
-       const pages=await pending.get(i);
-       if(closed||!container.isConnected)return;
-       container.innerHTML=pages.map(({src,w,h},j)=>'<div class="cam-page" style="width:'+zoom+'%"><img draggable="false" width="'+w+'" height="'+h+'" src="'+esc(src)+'" alt="'+esc(a.sections[i].title)+' · Trang '+(j+1)+'"><svg viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true"></svg></div>').join('');
-       // Offer a jump to the first printed line on scans with a tall blank margin.
-       const first=container.querySelector('img');
-       first.onload=()=>{
-         if(closed||!first.isConnected||container.scrollTop||container.classList.contains('cam-second'))return;
-         const canvas=document.createElement('canvas');canvas.width=240;canvas.height=320;
-         const ctx=canvas.getContext('2d');ctx.drawImage(first,0,0,240,320);
-         const pixels=ctx.getImageData(0,0,240,90).data;
-         for(let y=0;y<90;y++){
-           let ink=0;
-           for(let x=0;x<240;x++)if(pixels[4*(240*y+x)]<190)ink++;
-           if(ink>4){if(y>18)container.scrollTop=first.height*(y-8)/320;break}
-         }
-       };
-       container.querySelectorAll('svg').forEach((svg,j)=>{
-         const draw=points=>{
-           const line=document.createElementNS('http://www.w3.org/2000/svg','polyline');
-           line.setAttribute('points',points.join(' '));svg.append(line);return line;
-         };
-         for(const mark of ink)if(mark.page===j)draw(mark.points);
-         let stroke=null,line=null;
-         const point=e=>{const box=svg.getBoundingClientRect();return [Math.round(1000*(e.clientX-box.left)/box.width),Math.round(1000*(e.clientY-box.top)/box.height)]};
-         svg.onpointerdown=e=>{
-           if(!e.isPrimary||e.button!==0||ink.length>=500)return;
-           svg.setPointerCapture(e.pointerId);stroke=[point(e)];line=draw(stroke);
-         };
-         svg.onpointermove=e=>{
-           if(!stroke||!svg.hasPointerCapture(e.pointerId)||stroke.length>=800)return;
-           const p=point(e),last=stroke.at(-1);
-           if(Math.abs(last[0]-p[0])+Math.abs(last[1]-p[1])<2)return;
-           stroke.push(p);line.setAttribute('points',stroke.join(' '));
-         };
-         svg.onlostpointercapture=()=>{if(stroke?.length>1){
-           ink.push({page:j,points:stroke});save();
-           const pane=container.parentElement;
-           for(const other of pane.querySelectorAll('.cam-scroll'))if(other!==container)other.querySelectorAll('svg')[j]?.append(line.cloneNode(true));
-         }stroke=null};
-       });
-     }catch{
-       if(closed||!container.isConnected)return;
-       pending.delete(i);
-       container.innerHTML='<p class="cam-loading">Chưa tải được đề. <button type="button">Thử lại</button></p>';
-       container.querySelector('button').onclick=()=>display(container,i,ink,save);
-     }
-   }
-   function controls(shell,i,ink,save){
-     const pane=shell.querySelector('#wb-passage'),first=pane.firstElementChild;
-     const count=a.sections[i].pages.length;
-     const bar=document.createElement('div');bar.className='cam-jumps';
-     const jump=(container,n)=>{
-       const page=container.children[n];
-       if(page?.classList.contains('cam-page'))container.scrollTop+=page.getBoundingClientRect().top-container.getBoundingClientRect().top;
-     };
-     if(count>1){
-       bar.innerHTML='<span>Trang</span>'+Array.from({length:count},(_,j)=>'<button type="button" data-page-index="'+j+'">'+(j+1)+'</button>').join('')+
-         (a.skill==='reading'?'<button class="cam-split" type="button" aria-pressed="false">Xem song song</button>':'');
-       shell.querySelector('.wb-question-nav').append(bar);
-       bar.querySelectorAll('[data-page-index]').forEach(b=>b.onclick=()=>jump(pane.lastElementChild,+b.dataset.pageIndex));
-       const split=bar.querySelector('.cam-split');
-       if(split)split.onclick=async()=>{
-         if(pane.children.length>1){
-           pane.lastElementChild.remove();split.setAttribute('aria-pressed','false');return;
-         }
-         const other=document.createElement('div');
-         other.className='cam-scroll cam-second';pane.append(other);
-         split.setAttribute('aria-pressed','true');
-         await display(other,i,ink,save);
-         if(other.isConnected)jump(other,Math.floor(count/2));
-       };
-     }
-     display(first,i,ink,save);
-   }
+   const audioAt=new Map();
+   let closed=false,player=null,zoom=get('bw-cam-text-zoom',100);
    function resize(root,step){
-     zoom=step?Math.min(250,Math.max(75,zoom+step)):100;
-     root.querySelectorAll('.cam-page').forEach(el=>el.style.width=zoom+'%');
+     if(step!==undefined){zoom=step?Math.min(160,Math.max(80,zoom+step)):100;try{localStorage.setItem('bw-cam-text-zoom',zoom)}catch{}}
+     root.style.setProperty('--ct-size',Math.round(19*zoom/100)+'px');
      root.querySelector('[data-zoom="0"]').textContent=zoom+'%';
    }
    function stopAudio(){
@@ -232,22 +262,27 @@ window.BWCambridge=(()=>{
      el.onended=()=>{if(!closed&&next)next()};
      if(autoplay)el.play().catch(()=>{});
    }
-   function close(){
-     closed=true;stopAudio();blobs.forEach(src=>URL.revokeObjectURL(src));pending.clear();
-   }
-   return {display,controls,resize,play,stopAudio,close};
+   return {resize,play,stopAudio,close(){closed=true;stopAudio()}};
  }
- const zoomBar='<span class="cam-zoom"><button type="button" data-zoom="-25" aria-label="Thu nhỏ">−</button><button type="button" data-zoom="0" title="Đặt lại kích thước">100%</button><button type="button" data-zoom="25" aria-label="Phóng to">+</button></span>';
- function preview(db,a,i,copy){
-   const paper=reader(db,a),s=a.sections[i],d=document.createElement('dialog');
-   d.className='cam-preview';
-   d.innerHTML='<header><strong>'+esc(a.title)+' · '+name(a.skill)+' '+(i+1)+'</strong>'+zoomBar+(a.published?'<button data-copy>Sao chép link</button>':'')+'<button data-close>Đóng</button></header>'+playerHTML(s)+'<div class="cam-scroll"></div>';
+ const zoomBar='<span class="cam-zoom"><button type="button" data-zoom="-10" aria-label="Thu nhỏ">−</button><button type="button" data-zoom="0" title="Đặt lại kích thước">100%</button><button type="button" data-zoom="10" aria-label="Phóng to">+</button></span>';
+ async function preview(db,a,i,copy){
+   const paper=reader(db,a),d=document.createElement('dialog');
+   d.className='cam-preview ct-sheet';
+   d.innerHTML='<header><strong>'+esc(a.title)+' · '+name(a.skill)+' '+(i+1)+'</strong>'+zoomBar+(a.published?'<button data-copy>Sao chép link</button>':'')+'<button data-close>Đóng</button></header>'+playerHTML(a.sections[i])+'<div class="ct-preview-body" lang="en">Đang tải đề…</div>';
    d.onclose=()=>{paper.close();d.remove()};
    d.querySelector('[data-close]').onclick=()=>d.close();
    d.querySelectorAll('[data-zoom]').forEach(b=>b.onclick=()=>paper.resize(d,+b.dataset.zoom));
    if(a.published)d.querySelector('[data-copy]').onclick=async e=>{const b=e.currentTarget;await copy({assignment:a.id,section:i});b.textContent='Đã sao chép'};
    document.body.append(d);d.showModal();
-   paper.display(d.querySelector('.cam-scroll'),i);paper.play(d,i);
+   const body=d.querySelector('.ct-preview-body');
+   try{
+     const test={...a,question_count:a.question_count||40};
+     await prepare(test,db);
+     if(!d.open)return;
+     const page=sheet(test.sections[i],{preview:true});
+     body.innerHTML=(page.passage?'<div class="ct-prose">'+page.passage+'</div>':'')+page.questions;
+     paper.resize(d);paper.play(d,i);
+   }catch(e){body.textContent=e.message}
  }
- return {is,link,route,catalog,prepare,reader,playerHTML,zoomBar,preview};
+ return {is,link,route,catalog,prepare,reader,sheet,jump,markers,playerHTML,zoomBar,preview};
 })();
