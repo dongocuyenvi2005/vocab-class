@@ -17,7 +17,7 @@
 <script defer src="teacher-nav.js?v=speaking-trial-1"></script>
 <script defer src="flashcard-photos.js?v=local-photo-3"></script>
 <script defer src="vocab-video.js?v=lesson-window-1"></script>
-<script defer src="app.js?v=short-links-1"></script>
+<script defer src="app.js?v=vocab-penguins-1"></script>
 <style>
 *{box-sizing:border-box} :root{--ink:#111;--muted:#686868;--line:#141414;--soft:#f4f4f4}
 body{margin:0;background:#fff;color:var(--ink);font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
@@ -103,11 +103,7 @@ main{margin-left:244px;padding:48px clamp(24px,5vw,72px) 64px}
 .study{max-width:860px}
 .progress{height:8px;background:#e4e8f4;border-radius:20px;overflow:hidden;margin:14px 0 26px}
 .progress>div{background:linear-gradient(90deg,#8c75fa,#5d4ae0,#21a7a0);border-radius:20px;transition:width .35s cubic-bezier(.2,.7,.2,1)}
-.cardflip{position:relative;isolation:isolate;overflow:hidden;min-height:335px;border:1px solid #d9d4ff;border-radius:26px;background:linear-gradient(135deg,#ffffff 12%,#f6f3ff 68%,#e9edff);color:#27234f;box-shadow:0 14px 32px #5143a818,0 4px 0 #e0dcfb;perspective:800px}
-.cardflip::before,.cardflip::after{content:"";position:absolute;z-index:-1;pointer-events:none;border-radius:50%;opacity:.75}
-.cardflip::before{width:240px;height:240px;top:-145px;right:-70px;background:radial-gradient(circle,#c9baff,transparent 70%)}
-.cardflip::after{width:210px;height:210px;bottom:-135px;left:-55px;background:radial-gradient(circle,#b4e9e0,transparent 70%)}
-.cardflip:hover:not(:disabled){background:linear-gradient(135deg,#fff 12%,#f2eeff 68%,#e7eaff);color:#27234f;transform:translateY(-3px) scale(1.012);box-shadow:0 19px 40px #5143a823,0 4px 0 #dcd7fb}
+.cardflip{position:relative;isolation:isolate;overflow:hidden;min-height:335px;perspective:800px}
 .cardflip:active:not(:disabled){transform:scale(.985)}
 .cardflip .term{letter-spacing:-1.1px;animation:card-reveal .32s cubic-bezier(.18,.8,.25,1) both;transform-origin:center}
 .cardflip .ipa{color:#77749a;animation:soft-in .3s ease both}
@@ -179,8 +175,6 @@ h2,.wordtext strong,.cardflip .term{font-weight:700}
 .cardflip{touch-action:pan-y pinch-zoom;-webkit-tap-highlight-color:transparent}
 
 /* Directional flashcard motion: whole-card turnover and slide, not just text. */
-.cardflip.card-back,.cardflip.card-back:hover:not(:disabled){background:linear-gradient(145deg,#fff 5%,#e8f9f3 72%,#dcefe9);border-color:#bfe5d7;color:#164d42;box-shadow:0 14px 32px #237c6218,0 4px 0 #cfe7dd}
-.cardflip.card-back .hint{background:#ffffffb8;border-color:#cce8db;color:#49776d}
 .cardflip .term,.cardflip .ipa{animation:none}
 .cardflip.motion-next{animation:card-enter-next 250ms cubic-bezier(.18,.75,.25,1) both}
 .cardflip.motion-prev{animation:card-enter-prev 250ms cubic-bezier(.18,.75,.25,1) both}
@@ -221,10 +215,10 @@ button.primary,.nav button.active,.w-nav-link.active{font-weight:700}
 </style>
 
 
-<link rel="stylesheet" href="retro.css?v=6">
+<link rel="stylesheet" href="retro.css?v=shared-flashcards-1">
 <link rel="stylesheet" href="flashcard-photos.css?v=local-photo-2">
 <link rel="stylesheet" href="teacher.css?v=4">
-<link rel="stylesheet" href="vocab-video.css?v=flashcard-pass-video-popup-1">
+<link rel="stylesheet" href="vocab-video.css?v=vocab-penguins-1">
 <style>
 .study .quiz-head>div{flex:1 1 250px}
 .study .quiz-head>strong{margin:0}

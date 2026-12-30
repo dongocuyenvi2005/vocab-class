@@ -184,7 +184,7 @@ function chronologicalVocab(items){
 }
 const vocabNumber=i=>String(i+1).padStart(2,'0');
 function vocabGlyph(video=false){
-  return '<span class="vc-glyph '+(video?'vc-glyph-video':'vc-glyph-cards')+'" aria-hidden="true"><span>'+(video?'':'Aa')+'</span></span>';
+  return `<span class="vc-glyph vc-glyph-${video?"video":"cards"}" aria-hidden="true"></span>`;
 }
 function vocabHead(){
   return `<div class="head vc-head"><h1>Học từ!</h1><div class="vc-head-right"><small>${esc(classProfile.name)}, ${esc(classProfile.class_name)}</small>${button('change-class-profile','Đổi học sinh')}</div></div>`;

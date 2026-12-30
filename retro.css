@@ -195,15 +195,15 @@ body:has(#new-assignment,#grade-form,#writing-class-filter,#assignment-form,#dea
 .study .head>div{min-width:0}
 .study .progress{height:13px;background:white;border:2px solid var(--ink);border-radius:0}
 .progress>div{background:var(--yellow)}
-#app .cardflip,#app .cardflip:hover:not(:disabled){
+/* Shared by Học từ and the Reading/Listening vocabulary step. */
+:is(#app,#practice-app) .cardflip{
  display:flex;margin:20px auto;width:100%;background:var(--cream);box-shadow:6px 6px var(--ink);
  border:var(--paper);border-radius:2px;color:var(--ink);padding:30px 18px;transform:none;overflow-wrap:anywhere
 }
-#app .cardflip.card-back{background:#e1fff8}
-.cardflip::before,.cardflip::after{content:none}
+:is(#app,#practice-app) .cardflip.card-back{background:#e1fff8}
 .cardflip .term{font:400 clamp(25px,3.2vw,46px)/1.4 var(--bandwing-hand);letter-spacing:0}
 .cardflip.card-back .term{font-size:clamp(22px,2.55vw,34px)}
-.cardflip .ipa{font:400 18px/1.5 Arial,sans-serif;color:var(--muted)}
+.cardflip :is(.ipa,.lis-study-ipa){font:400 18px/1.5 Arial,sans-serif;color:var(--muted)}
 .cardflip .hint,.cardflip.card-back .hint{color:var(--ink);background:var(--yellow);border:1px solid var(--ink);border-radius:0}
 .study>.panel:not(.resultbox),.panel.resultbox,.panel.resultbox:has(.pill.pass){background:var(--cream);border:var(--paper);box-shadow:5px 5px var(--ink)}
 .study>.panel:not(.resultbox)>h2{font-size:clamp(22px,3vw,32px)!important;line-height:1.42;font-weight:400}
@@ -258,7 +258,7 @@ body.wb-active .w-page{max-width:none}
  }
  main:has(.polar-single) #notice{grid-area:1/1}
  #app:has(.polar-single){display:contents}
- #app:has(#change-class-profile) .head{grid-area:2/1;margin-bottom:0}
+ #app:has(.polar-single) .head{grid-area:2/1;margin-bottom:0}
  .polar-single{grid-area:3/1;margin-top:clamp(40px,5.2vw,105px)}
  .retro-stats{grid-area:4/1}
  main:has(.polar-single) .retro-art{
