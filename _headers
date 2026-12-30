@@ -9,6 +9,8 @@
   Cache-Control: public, max-age=86400
 /bandwing-winter.webp
   Cache-Control: public, max-age=86400
+/mascots/*
+  Cache-Control: public, max-age=86400
 /retro-penguin.svg
   Cache-Control: public, max-age=86400
 /retro-snow.svg

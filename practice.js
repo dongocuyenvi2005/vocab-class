@@ -17,6 +17,7 @@
  }
  const S=window.BWShort, routeParams=()=>S?.params?.()||new URLSearchParams(location.search);
  const params=routeParams(),skill=params.get('skill')==='reading'?'reading':'listening',label=skill==='reading'?'Reading':'Listening';
+ document.body.dataset.page=skill;
  document.title='Bandwing IELTS | '+label;
  // Retain the previous full-test records and scores. The new books use one gated lesson per passage.
  const visible=a=>skill!=='reading'||!/^Vol (?:0[1-9]|10) · /i.test(a.title)||BWListening.is(a);

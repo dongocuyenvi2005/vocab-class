@@ -11,17 +11,22 @@
  --paper:3px solid var(--ink);--penguin:url(bandwing-winter.webp);
 }
 body{margin:0;background:#0975b5;color:var(--ink);font:400 15px/1.55 var(--bandwing-hand)}
-body[data-page=writing]{--penguin:url(retro-penguin.svg#writing)}
-body[data-page=listening]{--penguin:url(retro-penguin.svg#listening)}
-body:has(#nav-manage.active){--penguin:url(retro-penguin.svg#manage)}
-body:has(#nav-results.active,.resultbox,.wr-overview){--penguin:url(retro-penguin.svg#results)}
+/* Keep the small report/lesson badges separate from the page mascot. */
+body:is([data-page=reading],[data-page=listening]){--penguin:url(retro-penguin.svg#listening)}
+body:has(.wr-overview){--penguin:url(retro-penguin.svg#results)}
+body[data-page=practice] .retro-art{--penguin:none}
+body[data-page=writing] .retro-art{--penguin:url(mascots/writing.webp)}
+body[data-page=reading] .retro-art{--penguin:url(mascots/reading.webp)}
+body[data-page=listening] .retro-art{--penguin:url(mascots/listening.webp)}
+body:has(#nav-manage.active,#deck-results) .retro-art{--penguin:url(mascots/vocabulary.webp)}
+body:has(#nav-results.active,#report-deck,.resultbox,.wr-overview) .retro-art{--penguin:url(mascots/results.webp)}
 main{
  margin-left:0;padding:clamp(22px,3vw,54px) var(--edge) 64px max(72px,var(--edge));max-width:none;
  position:relative;isolation:isolate;overflow-x:clip;min-height:100vh;min-height:100svh;
  background:repeating-conic-gradient(from 0deg at 75% 46%,#1797bc 0deg 5.9deg,#0674b4 6deg 11.9deg,#1797bc 12deg);
 }
 main::before{content:"";position:absolute;pointer-events:none;z-index:-2;inset:auto 0 0;height:min(42vw,68svh);background:url(retro-snow.svg) bottom / 100% 100% no-repeat}
-.retro-art{position:absolute;pointer-events:none;z-index:-1;top:14px;right:var(--edge);width:108px;aspect-ratio:54/62;background:var(--penguin) center /contain no-repeat}
+.retro-art{position:absolute;pointer-events:none;z-index:-1;top:14px;right:var(--edge);width:108px;aspect-ratio:54/62;transform:scaleX(-1);background:var(--penguin) center /contain no-repeat}
 main:has(#bw-claim-form,.polar-single,#switch-student,#new-class,#switch,.resultbox){
  min-height:max(100svh,55vw);
 }
@@ -267,7 +272,7 @@ body.wb-active .w-page{max-width:none}
   font:400 clamp(17px,1.7vw,33px)/1.1 var(--display)
  }
  main:has(.polar-single) .retro-art::before{
-  content:"ĐI THÔI!";position:absolute;right:1%;bottom:calc(100% + 1.1em);transform:rotate(8deg);
+  content:"ĐI THÔI!";position:absolute;right:1%;bottom:calc(100% + 1.1em);transform:scaleX(-1) rotate(8deg);
   padding:.55em .73em;color:white;background:var(--red);border:var(--outline);white-space:nowrap
  }
  main:has(.polar-single) .retro-art::after{

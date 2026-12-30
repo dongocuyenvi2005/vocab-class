@@ -5,7 +5,7 @@ button,summary{cursor:pointer}
 button:disabled{cursor:default;opacity:.62}
 input:not([type=radio]),textarea,select{width:100%}
 textarea{resize:vertical;min-height:88px;line-height:1.55;font-size:17px}
-main{--penguin:url(../retro-penguin.svg#classes)}
+main{--penguin:url(../mascots/foundation.webp)}
 #notice{position:sticky;top:8px;z-index:4;padding:12px;max-width:900px;margin:0 auto 16px}
 #app{max-width:1180px}
 #app:has(.exercise,.lesson){max-width:1000px}
