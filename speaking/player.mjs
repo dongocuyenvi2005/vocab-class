@@ -58,6 +58,7 @@ export function playLine(text,button) {
         const voices=synth.getVoices().filter(v=>/^en([-_]|$)/i.test(v.lang));
         const chosen=voices.find(v=>v.localService && /^en[-_]GB/i.test(v.lang)) ||
           voices.find(v=>v.localService) || voices.find(v=>/^en[-_]GB/i.test(v.lang)) || voices[0];
+        if(button?.dataset?.local==='true' && !chosen?.localService)return finish(false);
         if(chosen)u.voice=chosen;
         u.lang=chosen?.lang||'en-GB';
         u.rate=.94;

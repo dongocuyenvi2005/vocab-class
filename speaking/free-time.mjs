@@ -1,3 +1,6 @@
+import {ideas, markedExample} from './develop.mjs';
+import {refine} from './refine.mjs';
+import {recording} from './clips.mjs';
 import { playLine, stopVoice, isPlaying, hasVoice, audiblePrompt } from './player.mjs';
 import { checkMeaning } from './meaning.mjs';
 import { Voice } from './voice.mjs';
@@ -53,7 +56,7 @@ const voice = new Voice({
   onText: text => {if ($('#interim')) $('#interim').textContent=text;},
   onStatus: text => {recordingStatus=text; if ($('#record-status')) $('#record-status').textContent=text;}
 });
-let autoText = voice.supportsSTT, pendingCheck;
+let autoText = voice.supportsSTT, pendingCheck, rewrite, ideaTimer;
 const round = ()=>rounds[index];
 const turns = ()=>current.turns;
 const solo = ()=>mode==='solo';
@@ -83,7 +86,13 @@ async function preview(b){
     message('Máy chưa phát được giọng tiếng Anh. Em vẫn có thể đọc câu trên màn hình.');
   }
 }
+function clearSuggestions() {
+  clearTimeout(ideaTimer);
+  rewrite?.abort();
+  rewrite=null;
+}
 function setView(name,html,scroll=true) {
+  clearSuggestions();
   hush();
   screen=name;
   const home=name==='home';
@@ -98,6 +107,7 @@ function setView(name,html,scroll=true) {
 }
 function discard(){
   ++epoch;
+  clearSuggestions();
   pendingCheck?.abort();
   hush();
   voice.release();
@@ -194,11 +204,47 @@ function contextLine() {
   if(!turns().length) return '';
   return `<div class="context"><span>${turns().at(-1).seed?'Câu ban đầu':'Câu vừa trả lời'}</span> <q lang="en">${esc(turns().at(-1).answer)}</q></div>`;
 }
+// A suggestion is a separate, read-only model. The learner's transcript
+// remains editable and is the only thing counted as their answer.
+function modelAudio(line) {
+  if(recording(line))return speaker(line,'Nghe câu gợi ý');
+  try {
+    if(window.speechSynthesis?.getVoices().some(v=>v.localService && /^en([-_]|$)/i.test(v.lang))) {
+      return btn('speak',icon('sound'),'sound',`aria-label="Nghe câu gợi ý" data-local="true" data-say="${esc(line)}"`);
+    }
+  }catch{}
+  return '';
+}
+function modelLine(item,canPlay=true) {
+  const text=markedExample(item).map(part=>part.bold?'<mark>'+esc(part.text)+'</mark>':esc(part.text)).join('');
+  return `<div class="model-line"><span lang="en">${text}</span>${canPlay?modelAudio(item.example):''}</div>`;
+}
+function coaching(item,canPlay=true){
+  if(!item)return '';
+  return `<div class="idea">
+    <div class="idea-heading">${item.continuation?'Gợi ý nối thêm':'Phát triển từ ý của em'}</div>
+    <p class="idea-cue">${esc(item.cue)}</p>
+    ${modelLine(item,canPlay)}
+    <div class="idea-phrase"><b lang="en">${esc(item.term)}</b> · ${esc(item.meaning)}</div>
+  </div>`;
+}
+function showIdeas(value) {
+  const box=$('#development');
+  if(!box)return;
+  const history=value?[...turns(),{id:prompt.id,question:prompt.question,answer:value}]:turns();
+  const list=ideas(round(),history);
+  const item=list[0];
+  box.hidden=!item;
+  box.innerHTML=item?coaching(item):'';
+}
 function question(controls=true) {
   return `${step===1?contextLine():''}
     <div class="question"><h2 lang="en">${esc(prompt.question)}</h2>${controls?speaker(prompt.question,'Nghe lại câu hỏi'):''}</div>
     ${step===2?`<div class="word"><strong lang="en">${esc(target.term)}</strong> <span>${esc(target.meaning)}</span></div>`:''}
-    <details class="hint"><summary>Gợi ý trả lời</summary><p>${esc(prompt.hint)}</p></details>`;
+    <details class="hint"><summary>Gợi ý trả lời</summary><p>${esc(prompt.hint)}</p>
+      ${step===1&&!controls?coaching(ideas(round(),turns())[0],false):''}
+      ${step===2&&target.cue?coaching(target,false):''}
+    </details>`;
 }
 function forgetDraft(){
   if(draft?.url) { URL.revokeObjectURL(draft.url); urls.delete(draft.url); }
@@ -305,6 +351,7 @@ function review() {
     </label>
     <small id="record-status" role="status">${esc(warning)}</small>
     <p class="feedback" id="insight" role="status" hidden></p>
+    ${step!==2?'<aside id="development" hidden></aside>':''}
     <div class="actions">
       ${btn('accept',(step===2?nextLabel():'Tiếp tục')+' '+icon('next'),'solid','disabled')}
       ${btn('retry',icon(typing?'mic':'replay')+(typing?' Trả lời bằng mic':' Ghi lại'))}
@@ -314,10 +361,18 @@ function review() {
   inspectAnswer();
   if(typing) $('#answer').focus({preventScroll:true});
 }
-function inspectAnswer(){
+function inspectAnswer(editing=false){
   const value=clean($('#answer').value);
   const valid=/[a-z]/i.test(value);
   const insight=$('#insight');
+  if(step!==2){
+    clearTimeout(ideaTimer);
+    if(editing && value){
+      const panel=$('#development');
+      panel.hidden=true;
+      ideaTimer=setTimeout(()=>showIdeas(value),350);
+    } else showIdeas(value);
+  }
   $('[data-do="accept"]').disabled=!valid;
   insight.hidden=!value || (valid && step!==2);
   if(!valid) insight.textContent='Em nhập câu trả lời bằng tiếng Anh nhé.';
@@ -360,16 +415,43 @@ function finishConversation(){
   if(solo()) advance();
   else vocabulary();
 }
+async function enableLocalRewrite(){
+  const b=$('[data-do="rephrase"]');
+  if(!b || !globalThis.LanguageModel?.availability)return;
+  try {
+    const state=await globalThis.LanguageModel.availability({expectedInputs:[{type:'text',languages:['en']}],expectedOutputs:[{type:'text',languages:['en']}]});
+    if(b.isConnected && state==='available')b.hidden=false;
+  }catch{}
+}
+async function rephrase(b) {
+  const controller=rewrite=new AbortController();
+  b.disabled=true;
+  b.textContent='Đang thử cách diễn đạt khác…';
+  const line=await refine(round(),turns(),target.term,controller.signal);
+  if(controller.signal.aborted || !b.isConnected)return;
+  rewrite=null;
+  b.hidden=true;
+  if(!line || line===target.example) return message('Em thử chọn cụm từ khác để xem thêm cách mở rộng nhé.');
+  $('#alternative').innerHTML='<div class="idea-heading">Một cách nói khác</div>'+modelLine({...target,example:line});
+}
 function vocabCard(){
   return `<div class="word-main"><div><strong lang="en">${esc(target.term)}</strong> ${speaker(target.term,'Nghe từ gợi ý')}</div>
     <span lang="en" class="ipa">${esc(target.ipa)}</span><p>${esc(target.meaning)}</p></div>
-    <div class="example"><span lang="en">${esc(target.example)}</span>${hasVoice(target.example)?speaker(target.example,'Nghe câu ví dụ'):''}</div>
+    ${target.cue?`<div class="example personal">
+      <div class="idea-heading">${target.continuation?'Gợi ý nối thêm':'Phát triển từ ý của em'}</div>
+      <p class="idea-cue">${esc(target.cue)}</p>
+      ${modelLine(target)}
+      <div id="alternative"></div>
+      ${btn('rephrase','Thử cách diễn đạt khác','text','hidden')}
+    </div>`:turns().length?'<p class="muted">Hãy nêu rõ một hoạt động em thích để nhận gợi ý sát ý hơn.</p>':`
+    <div class="example"><span lang="en">${esc(target.example)}</span>${hasVoice(target.example)?speaker(target.example,'Nghe câu ví dụ'):''}</div>`}
     <p class="muted">${esc(target.tip)}</p>`;
 }
 function vocabulary(position=0){
   ++epoch;
   step=2;
-  options=challenges(round(),turns());
+  const tailored=ideas(round(),turns());
+  options=tailored.length?tailored:challenges(round(),turns());
   target=options[position];
   const info=analyze(round(),turns());
   const entering=screen!=='vocabulary';
@@ -384,6 +466,7 @@ function vocabulary(position=0){
       ${btn('challenge',(typing?'Viết câu mới':icon('mic')+' '+(solo()?'Bắt đầu nói':'Nói lại')),'solid')}
       ${solo()?'':btn('skip-word','Bỏ qua '+icon('next'))}
     </div>`),false);
+  enableLocalRewrite();
   if(entering){ window.scrollTo(0,0); stage.focus({preventScroll:true}); }
 }
 function advance() {
@@ -415,6 +498,7 @@ function recap(item,i) {
       <p lang="en">${t.seed?'(Câu ban đầu) ':''}${esc(t.answer)}</p>
       ${playback(t)}${stats(t)}
     </article>`).join('')}
+    ${coaching(item.vocab?.target?.cue?item.vocab.target:ideas(item.round,item.turns)[0])}
     <p class="feedback">${esc(advice(item))}</p></details>`;
 }
 function results(){
@@ -472,6 +556,7 @@ document.addEventListener('click',event=>{
     case 'accept':accept();break;
     case 'skip-follow':forgetDraft();finishConversation();break;
     case 'word':vocabulary(Number(b.dataset.index));break;
+    case 'rephrase':rephrase(b);break;
     case 'challenge':ask(2,{...round(),hint:target.tip});break;
     case 'skip-word':advance();break;
     case 'again':begin(typing);break;
@@ -483,7 +568,7 @@ document.addEventListener('change',e=>{
   if(e.target.id==='topic') selected=Number(e.target.value);
   if(e.target.id==='autotext') autoText=e.target.checked;
 });
-document.addEventListener('input',e=>{if(e.target.id==='answer')inspectAnswer();});
+document.addEventListener('input',e=>{if(e.target.id==='answer')inspectAnswer(true);});
 document.addEventListener('keydown',e=>{
   if(e.target.id==='answer' && e.key==='Enter' && !e.shiftKey && !e.isComposing){
     e.preventDefault();

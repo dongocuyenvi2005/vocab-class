@@ -262,3 +262,28 @@ test('solo Quick Response includes measured mic timing and replay, hides transcr
   await click('home');
   delete globalThis.AudioContext;
 });
+
+test('editable replies change the coaching, with no suggested text inserted as a student answer',async()=>{
+  await click('guided');await click('type-start');screen('review');
+  const text='I just want to go home and rest.';
+  enter('I play football.');enter(text);
+  await new Promise(done=>setTimeout(done,390));
+  assert.equal($('#answer').value,text);
+  assert.equal($('#development mark').textContent,'let my hair down');
+  assert.ok($('#development [data-do="speak"]'));
+  await click('accept');screen('review');
+  assert.match($('.question').textContent,/What makes you want to rest/);
+  assert.equal($('#answer').value,'');
+  await answer('Because I’m exhausted after six classes.');screen('review');
+  assert.match($('.question').textContent,/How long/);
+  await answer('For 20 minutes before my evening class.');screen('vocabulary');
+  assert.match($('.model-line').textContent,/20 minutes before my evening class/);
+  assert.equal($('.model-line mark').textContent,'recharge my batteries');
+  assert.ok($('.prior').textContent.includes(text));
+  assert.doesNotMatch($('.prior').textContent,/recharge my batteries/);
+  await click('word',1);
+  assert.match($('.model-line').textContent,/exhausted after six classes/);
+  await click('challenge');screen('review');
+  assert.equal($('#answer').value,'');
+  await exit();
+});

@@ -144,6 +144,78 @@ add('sign up for', '/saɪn ʌp fɔː/', 'đăng ký tham gia',
   /sign(?:s|ed|ing)? up for/,
   /join|lessons?|classes|class|course|club|teacher|workshop|training/);
 
+// Additional phrases are available on demand, outside the ranked sets and
+// their bundled audio. Keep lookup and transcript matching common to both.
+function addExtra(term, ipa, meaning, example, tip, forms) {
+  bank.set(term, {word: {term, ipa, meaning, example, tip}, forms: bounded(forms)});
+}
+addExtra('let my hair down', '/let maɪ heə daʊn/', 'thoải mái vui chơi, không còn giữ ý',
+  'I can really let my hair down when I’m out with my friends.',
+  'Đổi “my” theo người nói, chẳng hạn “she lets her hair down”.',
+  /let(?:s|ting)? (?:my|your|his|her|our|their) hair down/);
+addExtra('my comfort zone', '/maɪ ˈkʌmfət zəʊn/', 'vùng an toàn, nơi mình thấy thoải mái',
+  'I love trying new recipes, but baking is outside my comfort zone.',
+  'Dùng “in” cho điều quen thuộc và “outside” cho điều khiến em thấy bỡ ngỡ.',
+  /(?:my|your|his|her|our|their) (?:own )?comfort zones?/);
+addExtra('recharge my batteries', '/ˌriːˈtʃɑːdʒ maɪ ˈbætəriz/', 'lấy lại năng lượng',
+  'A quiet Sunday at home helps me recharge my batteries.',
+  'Khi nói về việc lấy lại sức, dùng “batteries” ở số nhiều.',
+  /recharg(?:e|es|ed|ing) (?:my|your|his|her|our|their) batteries/);
+addExtra('switch off', '/swɪtʃ ɒf/', 'tạm gác mọi lo nghĩ để thư giãn',
+  'Listening to music helps me switch off after school.',
+  'Với nghĩa thư giãn, dùng “switch off” mà không cần tân ngữ.',
+  /switch(?:es|ed|ing)? off(?! (?:(?:a|an|the|my|your|his|her|our|their|all|all the) )?(?:phones?|tv|televisions?|lights?|computers?|laptops?|screens?|notifications?|alarms?|devices?)\b)/);
+addExtra('take a breather', '/teɪk ə ˈbriːðə/', 'nghỉ một lát để lấy lại sức',
+  'I usually take a breather between games of badminton.',
+  'Dùng “between” để nói em nghỉ giữa hai hoạt động nào.',
+  /(?:take|takes|taking|took|taken) a (?:(?:quick|short|little|brief) )?breather/);
+addExtra('take a power nap', '/teɪk ə ˈpaʊə næp/', 'chợp mắt một lát để tỉnh táo hơn',
+  'I sometimes take a power nap before I start my homework.',
+  'Có thể thêm thời lượng, chẳng hạn “a 20-minute power nap”.',
+  /(?:take|takes|taking|took|taken) (?:an? (?:(?:quick|short|little|brief|(?:\d+|ten|fifteen|twenty|thirty) minute) )?power ?nap|power ?naps)/);
+addExtra('wind down', '/waɪnd daʊn/', 'thư giãn dần sau khi bận rộn',
+  'I wind down by reading for a while before bed.',
+  'Dùng “wind down by” rồi thêm hoạt động ở dạng V-ing.',
+  /(?:wind|winds|winding|wound) down/);
+addExtra('clear my head', '/klɪə maɪ hed/', 'giúp đầu óc thư thái, sáng suốt hơn',
+  'I go for a walk to clear my head after a long day.',
+  'Dùng “to clear my head” để giải thích vì sao em muốn nghỉ một chút.',
+  /clear(?:s|ed|ing)? (?:my|your|his|her|our|their) heads?/);
+addExtra('lose myself in', '/luːz maɪˈself ɪn/', 'chìm đắm vào một việc mình thích',
+  'I can lose myself in a good book for hours.',
+  'Sau “in”, dùng danh từ hoặc V-ing, chẳng hạn “in painting”.',
+  /(?:lose|loses|lost|losing) (?:myself|yourself|himself|herself|ourselves|yourselves|themselves) in/);
+addExtra('keep active', '/kiːp ˈæktɪv/', 'duy trì việc vận động',
+  'I cycle to school because it’s an easy way to keep active.',
+  'Có thể đặt người được nhắc tới ở giữa, như “it keeps me active”.',
+  /(?:keep|keeps|keeping|kept) (?:(?:me|us|you|him|her|them|myself|yourself|himself|herself|ourselves|yourselves|themselves) )?(?:physically )?active/);
+addExtra('get some rest', '/ɡet səm rest/', 'nghỉ ngơi một chút',
+  'When I get home, I try to get some rest before dinner.',
+  '“Rest” trong cụm này không đếm được. Giữ nguyên “rest” sau “some”.',
+  /(?:get|gets|getting|got|gotten) some (?:(?:much needed|extra|more|proper) )?rest/);
+addExtra('get stuck into', '/ɡet stʌk ˈɪntuː/', 'hăng hái bắt tay vào làm gì',
+  'On Saturdays, I finally have time to get stuck into a new project.',
+  'Cách nói thân mật của Anh. Sau “into”, nêu hoạt động hoặc công việc.',
+  /(?:get|gets|getting|got|gotten) (?:really )?stuck into/);
+addExtra('spare time', '/speə taɪm/', 'thời gian rảnh',
+  'I make short videos in my spare time.',
+  'Dùng “in my spare time” để nói em thường làm gì khi rảnh.',
+  /spare time/);
+addExtra('give it a try', '/ɡɪv ɪt ə traɪ/', 'thử làm xem sao',
+  'I’ve never played squash, but I’d like to give it a try.',
+  'Nếu vừa nhắc đến hoạt động muốn thử, dùng “it” để khỏi lặp lại tên hoạt động.',
+  /(?:give|gives|gave|given|giving) (?:it|that|this) a try/);
+addExtra('make the most of', '/meɪk ðə məʊst əv/', 'tận dụng tối đa',
+  'I make the most of my weekends by going on short trips.',
+  'Sau “of”, nêu thời gian hoặc cơ hội. Thêm “by” và V-ing để nói cách tận dụng.',
+  /(?:make|makes|making|made) the (?:very )?most of/);
+
+export function wordFor(term) {
+  if (typeof term !== 'string') return null;
+  const entry = bank.get(term.trim().replace(/\s+/g, ' ').toLowerCase());
+  return entry ? {...entry.word} : null;
+}
+
 const everyday = ['unwind', 'make time for', 'get some fresh air', 'take my mind off',
   'work up a sweat', 'get lost in a book', 'binge-watch', 'lose track of time'];
 const social = ['catch up with', 'spend quality time with', 'bond over', 'have a lot in common'];

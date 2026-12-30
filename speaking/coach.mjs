@@ -1,7 +1,8 @@
 // Free Time, Part 1. This is a local conversation planner, not a band scorer.
 // Only phrases from this catalogue enter a question. Never echo raw transcripts.
 const slots = ['what', 'who', 'when', 'frequency', 'why', 'where', 'detail'];
-const words = s => String(s ?? '').toLowerCase()
+const words = s => String(s ?? '').toLowerCase().normalize('NFC')
+  .replaceAll('nghĩ', 'think').replaceAll('đ', 'd').normalize('NFD').replace(/\p{M}/gu, '')
   .replace(/[’']/g, '').replace(/[^a-z0-9]+/g, ' ')
   .replace(/\bbad minton\b/g, 'badminton').trim();
 
@@ -60,15 +61,20 @@ add('social media|scroll(?:ing)? (?:through |on )?(?:instagram|facebook)', 'usin
 add('homework|schoolwork', 'doing homework', 'do homework', 'duty');
 add('stud(?:y|ying|ied)|revis(?:e|ing)|extra classes', 'studying', 'study', 'duty');
 add('chores|housework|clean(?:ing)? (?:my room|the house)', 'doing chores', 'do chores', 'duty');
-add('nap(?:ping|s)?|sleep(?:ing)?|slept', 'getting some sleep', 'get some sleep');
 add('(?:(?:hang(?:ing)?|hung) out with |meet(?:ing)? (?:up )?(?:with )?|(?:catch|catching|caught) up with )(?:my |a |some )?(?:best |close )?friends?', 'hanging out with friends', 'hang out with friends', 'social');
 add('(?:hang(?:ing)?|hung) out', 'hanging out', 'hang out', 'social');
 add('(?:spend|spent|spending) (?:some |my )?(?:free )?time outdoors', 'spending time outdoors', 'spend time outdoors');
 add('(?:play|playing|played) with (?:my |our |the )?dog', 'playing with your dog', 'play with your dog', 'pet');
 add('(?:play|playing|played) with (?:my |our |the )?cat', 'playing with your cat', 'play with your cat', 'pet');
 add('(?:spend|spent|spending) (?:some |my )?(?:quality |free )?time with (?:my )?family', 'spending time with family', 'spend time with family', 'social');
-add('stay(?:ing|ed)? (?:at )?home', 'staying at home', 'stay at home');
-add('relax(?:ing|ed)?|unwind(?:ing)?|chill(?:ing)?|take it easy|taking it easy', 'relaxing', 'relax');
+add('choi cau long', 'playing badminton', 'play badminton', 'game');
+add('da bong|choi bong da', 'playing football', 'play football', 'game');
+add('choi (?:games?|dien tu)', 'playing games', 'play games', 'games');
+add('doc (?:sach|truyen)', 'reading', 'read', 'books');
+add('nghe nhac', 'listening to music', 'listen to music', 'music');
+add('xem (?:tivi|ti vi)', 'watching TV', 'watch TV', 'shows');
+add('xem phim', 'watching films', 'watch films', 'films');
+add('lam bai tap', 'doing homework', 'do homework', 'duty');
 
 function identify(text) {
   let first;
@@ -82,12 +88,63 @@ function identify(text) {
       if (activity.phrase === 'reading' && /^read(?:ing)? (?:for|about) (?:school|work)/.test(text.slice(match.index))) continue;
       // Prefer the hobby to introductory phrases such as "I stay home and read".
       let rank = match.index;
-      if (['duty', 'social', 'sports'].includes(activity.kind) || ['staying at home', 'relaxing'].includes(activity.phrase)) rank += text.length;
+      if (['duty', 'social', 'sports'].includes(activity.kind)) rank += text.length;
       if (!first || rank < first.rank) first = { ...activity, rank };
       break;
     }
   }
   return first;
+}
+
+// The specific action takes precedence over a location or a purpose.
+// “I go home and rest” and “I go home and play chess to relax” take different paths.
+const arrival = /\b(?:(?:go|going|went|come|coming|came|get|getting|got|head|heading|headed|return|returning|returned) (?:straight |right |directly |back ){0,2}(?:home|to my house)|(?:tro |quay |di |chay )?ve (?:thang )?nha)\b/;
+const atHome = /\b(?:at home|(?:stay|staying|stayed|be) home|stay(?:ing)? in(?! (?:a|the|my|our))|o nha)\b|^home$/;
+const nap = /\b(?:naps?|napping|power nap|sleeps?|sleeping|slept|doz(?:e|ing) off|shut eye|go to bed|going to bed|ngu|chop mat|danh mot giac|lam mot giac)\b/;
+const rest = /\b(?:rest(?:ing|ed)?(?! of)|a (?:(?:little|short|quick) )?break|lie down|lying down|lay down|relax(?:ing)?|unwind(?:ing)?|chill(?:ing)?(?: out)?|tak(?:e|ing) it easy|wind(?:ing)? down|recharg(?:e|ing)|switch(?:ing)? off|nghi ngoi|nghi (?:mot|1|xiu|ti|ty|chut|lat|ngan|cho|lay|thoi|de|sau|tai|o|vi|roi)|nam (?:nghi|xuong giuong|thu gian|dai)|thu gian|xa hoi|lay lai suc|nghi$)\b/;
+const viCue = {
+  who: /\b(?:mot minh|1 minh|voi ban|cung ban|ban be|gia dinh|bo me|ba me|anh chi em|em trai|em gai|anh trai|chi gai)\b/,
+  when: /\b(?:tan hoc|sau (?:gio|buoi|khi|mot ngay)|truoc khi|buoi (?:sang|trua|chieu|toi)|cuoi tuan|moi (?:chieu|toi|sang|trua)|luc \d+|sau tiet)\b/,
+  frequency: /\b(?:thuong|hang ngay|moi (?:ngay|chieu|toi|sang|trua|tuan)|ngay nao cung|thinh thoang|doi khi|lan mot tuan)\b/,
+  where: /\b(?:ve (?:thang )?nha|o nha|trong phong|tren giuong)\b/,
+  why: /\b(?:boi vi|vi|de (?:lay lai suc|hoi suc)|giup (?:toi|minh|em)|do met|kiet suc|met moi|ap luc|cang thang)\b/,
+  detail: /\b(?:phut|tieng|mot luc|mot lat|chut xiu|mot chut|nua gio)\b/,
+};
+
+function positiveActions(text) {
+  // Keep negation scoped to the action it modifies, including “home to rest”.
+  return text
+    .replace(/\b(?:the rest of|(?:lunch|summer|winter|spring|school|semester|christmas) break|break(?:ing)? (?:up|down|out|my|the|a)|buon ngu|nghi hoc|nghi le|nghi he|nghi tet)\b/g, ' ')
+    .replace(/\b(?:dont|do not|didnt|did not|never|not|cant|cannot|hate|dislike|no longer|no time to|no chance to|too busy to|instead of|rather than|khong|ko|chang|chua)(?: (?:really|usually|just|like|want|need|have|enough|time|much|any|to|go|going|head|come|get|stay|staying|at|straight|back|home|and|or|take|taking|a|little|short|some|rest|resting|relax|relaxing|sleep|sleeping|nap|napping|play|playing|watch|watching|listen|read|muon|thich|co|thoi|gian|di|ve|o|nha|de|va|nghi|ngoi|ngu|chop|mat|choi|xem|thu)\b){1,12}/g, ' ')
+    .replace(/\s+/g, ' ').trim();
+}
+function restProfile(text, other) {
+  const positive = positiveActions(text)
+    .replace(/^(?:after|before|sau khi|truoc khi) (?:\w+ ){1,8}?(?=i |we |toi |em |minh )/, '');
+  const arriving = arrival.test(positive);
+  const home = arriving || atHome.test(positive);
+  const sleeping = nap.test(positive);
+  const resting = rest.test(positive);
+  if (!home && !sleeping && !resting) return null;
+  // Ignore obligations in a time clause, e.g. “I rest before doing my homework”.
+  const main = positive.split(/\b(?:because|before|after|truoc khi|boi vi|vi|sau khi)\b/)[0];
+  const background = (nap.test(main) || rest.test(main)) && !identify(main);
+  if (other && !background) return null;
+  if (/\b(?:play|watch|read|work|write|collect|visit|chat|study|listen|practice|practise|choi|doc|xem|lam bai|tap the duc|nghe nhac|luot mang|nau an)\b/.test(background ? main : positive)) return null;
+  if (sleeping) {
+    const short = /\b(?:naps?|napping|chop mat|ngu trua|ngu mot giac ngan)\b/.test(positive);
+    return { kind:'nap', phrase:short ? 'taking a nap' : 'getting some sleep', short, home };
+  }
+  if (resting) {
+    const vague = !home && /\b(?:relax(?:ing)?|unwind|chill)\b$/.test(positive) && !/\b(?:rest|break|need)\b/.test(positive);
+    return { kind:'rest', phrase:home ? 'resting at home' : 'resting', home, arriving, vague };
+  }
+  return { kind:'home', phrase:arriving ? 'going home' : 'staying at home', arriving, home };
+}
+
+export function restKind(answer) {
+  const text = words(answer);
+  return restProfile(text, identify(text))?.kind || '';
 }
 
 const cue = {
@@ -131,15 +188,17 @@ function inspect(round, turns) {
   // The first activity the learner offers is the topic. An explanation such
   // as "It helps me relax" should not change it to "relaxing".
   const candidates = answers.map((a, i) => {
-    const found = identify(a);
-    if (i > 0 && turns[i].id !== 'what' && (round.id !== 'company' || found?.phrase === 'relaxing')) return null;
-    return found;
+    const other = identify(a);
+    if (i > 0 && turns[i].id !== 'what') return round.id === 'company' ? other : null;
+    return restProfile(a, other) || other;
   }).filter(Boolean);
-  const activity = candidates.find(a => a.phrase !== 'relaxing') || candidates[0];
+  // An initial “I go home” may be refined to “I nap” or “I play a game”.
+  const activity = candidates.find(a => a.kind !== 'home' && !a.vague) || candidates.at(-1);
   const kind = activity?.kind;
   const noTime = /\b(?:no (?:free |spare )?time|(?:dont|didnt|hardly|rarely|never) (?:really )?(?:have|get) (?:much |any |enough )?(?:free |spare )?time|too busy|no hobbies|dont (?:really )?do (?:anything|much)|nothing (?:much|really|special))\b/.test(answers[0]);
   const unclear = s => !s || /^(?:(?:well|um|uh|hmm|sorry|i|really|honestly|just|actually|ah|er|maybe|no|yes|know|dont|nothing|sure|not|im|idea|remember|cant|cannot|understand|question|the|what|pardon) ?)+$/.test(s);
-  const generic = answers.some((s, i) => (i === 0 || turns[i].id === 'what') && !unclear(s) &&
+  const actions = answers.map(positiveActions);
+  const generic = actions.some((s, i) => (i === 0 || turns[i].id === 'what') && !unclear(s) &&
     /\b(?:i|id|im|we) (?:\w+ ){0,4}(?:play|go|went|try|tried|visit|collect|build|make|watch|practice|practise|take|meet|hang|talk|chat|help|write|listen|learn|use|work|join|explore) \w+|\b(?:my hobby is|i (?:really |usually )?(?:like|enjoy|love|prefer) \w+ing|i used to)\b/.test(s) &&
     !/\b(?:spending (?:my )?(?:free )?time|being (?:alone|with))\b/.test(s));
   const has = new Set();
@@ -147,7 +206,13 @@ function inspect(round, turns) {
   for (const [slot, re] of Object.entries(cue)) if (re.test(text)) has.add(slot);
   // A learner may use a name instead of a relationship ("with Lan").
   if (turns.some(t => /\b[Ww]ith +\p{Lu}\p{Ll}+/u.test(t.answer))) has.add('who');
-  if (answers.some(hasPurpose)) has.add('why');
+  for (const [slot, re] of Object.entries(viCue)) if (re.test(text)) has.add(slot);
+  if (!actions.some(s => cue.where.test(s) || viCue.where.test(s))) has.delete('where');
+  if (kind === 'rest' || kind === 'nap' || kind === 'home') {
+    if (activity.home) has.add('where');
+    if (/\b(?:tired|exhausted|drained|worn out|sleepy|stressed|stressful|long day|busy day|low on energy|feel (?:better|refreshed)|to (?:recover|recharge|feel better|get my energy back)|met|buon ngu|hoi suc|het suc)\b/.test(text)) has.add('why');
+    if (/\b(?:a (?:bit|little while|few minutes)|half an hour|for a moment|\d+(?:h|min|m|phut))\b/.test(text)) has.add('detail');
+  } else if (answers.some(hasPurpose) || /\b(?:relax by|unwind by|de thu gian|de nghi ngoi)\b/.test(text)) has.add('why');
   const type = types[kind];
   const hasType = !!type && (type[1].test(text) || example.test(text));
   if (duration.test(text) || learning.test(text) || example.test(text) || hasType ||
@@ -193,7 +258,7 @@ export function nextFollowup(round, turns, skip = []) {
   if (!relevant) {
     if (turns.length > 1) return null;
     const prompts = {
-      after: 'What’s one thing you do when you get home from school?',
+      after: /\b(?:home|nha)\b/.test(text) ? 'What do you usually do in your free time?' : 'What’s one thing you do when you get home from school?',
       weekend: 'What did you do last weekend?',
       company: 'Would you rather have some company or spend time on your own?',
       childhood: 'Can you remember a game or a hobby from your childhood?',
@@ -210,9 +275,31 @@ export function nextFollowup(round, turns, skip = []) {
   if (company && !choice && !asked.has('choice')) {
     return ask('choice', 'Do you prefer having company or spending time on your own?', 'Em thích ở một mình hay có người bên cạnh hơn?');
   }
-  if (phrase === 'relaxing' && asked.has('what')) return null;
-  if (phrase === 'relaxing' && !company && !future) {
-    return ask('what', past ? 'What did you do to relax back then?' : 'What do you usually do to relax?', 'Kể một hoạt động cụ thể giúp em thư giãn.');
+  if (kind === 'rest' || kind === 'nap' || kind === 'home') {
+    if (has.has('why') && (has.has('detail') || (has.has('who') && (has.has('when') || has.has('frequency'))))) return null;
+    if (past) {
+      if (missing('why')) return ask('why', 'What did you enjoy most about that?', 'Hồi nhỏ em thích nhất điều gì ở khoảng thời gian đó?');
+      if (!asked.has('still') && !change.test(text)) return ask('still', 'Do you still do that now?', 'So sánh với thói quen của em bây giờ.');
+      return null;
+    }
+    if (kind === 'home') {
+      if (!activity.arriving && missing('why')) return ask('why', 'What do you enjoy about staying at home?', 'Kể một điều khiến em thấy thoải mái khi ở nhà.');
+      if (!asked.has('what')) return ask('what', activity.arriving ? "What's the first thing you do when you get home?" : 'What do you usually do at home?', 'Kể một việc cụ thể em làm ở nhà.');
+      return null;
+    }
+    if (activity.vague && !asked.has('what') && !has.has('why') && !has.has('detail')) {
+      return ask('what', 'What does a relaxing afternoon look like for you?', 'Hình dung một buổi chiều thư thả và kể một việc em làm.');
+    }
+    if (missing('why')) {
+      if (kind === 'nap') {
+        return ask('why', activity.short ? 'How do you usually feel after a nap?' : 'How do you feel when you wake up?', 'Nói xem khi thức dậy em cảm thấy thế nào.');
+      }
+      return ask('why', activity.arriving ? 'What makes you want to rest when you get home?' : 'What makes you want to take a break?', 'Kể một lý do khiến em muốn nghỉ ngơi.');
+    }
+    if (!has.has('detail') && !asked.has('time')) {
+      return ask('time', kind === 'nap' ? 'How long do you usually sleep for?' : 'How long do you usually rest for?', 'Ước lượng thời gian em thường nghỉ mỗi lần.');
+    }
+    return null;
   }
   if (missing('why')) {
     let question = 'How do you feel about spending your time that way?';

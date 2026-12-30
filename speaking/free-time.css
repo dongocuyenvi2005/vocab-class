@@ -198,3 +198,28 @@ dialog::backdrop{background:#02173766}
   .demos{padding-bottom:60px}
   .home:has(.separate) .demos{padding-bottom:0}
 }
+
+.idea,.example.personal{display:block;text-align:left;margin:14px 0 0;padding:15px 18px;border-radius:16px;background:var(--light);color:var(--ink);border:1px solid var(--line);line-height:1.5}
+.idea-heading{font-size:15px;font-weight:700;color:var(--accent)}
+.idea-cue,.hint .idea-cue,.recap .idea-cue{font-size:15px;margin:3px 0 10px;color:#294461}
+.model-line{display:flex;align-items:center;gap:13px;font-size:clamp(17px,1.6vw,20px);line-height:1.55}
+.model-line>span{min-width:0;flex-grow:1}
+.model-line mark{color:var(--accent);font-weight:bold;background:#fffd;border-radius:5px;padding:0 3px;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+.model-line .sound{background:white;align-self:flex-start;width:42px;font-size:20px}
+.idea-phrase{font-size:15px;border-top:1px solid var(--line);margin-top:11px;padding-top:9px}
+.idea-phrase b{color:var(--accent)}
+.personal .text,#alternative:not(:empty){margin-top:13px}
+#alternative:not(:empty){border-top:1px solid var(--line);padding-top:10px}
+.review .panel,.vocabulary .panel{padding-block:clamp(16px,3vh,30px)}
+.review .badges,.vocabulary .badges{margin-bottom:14px}
+.review .field{margin-top:14px}
+.review textarea{height:5em;min-height:4em}
+.review .panel .actions{margin-top:18px}
+@media(max-width:560px){
+ .idea,.example.personal{padding:12px;margin-top:10px}
+ .model-line{gap:7px;line-height:1.48}
+ .idea-cue,.hint .idea-cue,.recap .idea-cue,.idea-phrase{font-size:14px}
+ .recap .model-line,.hint .model-line{font-size:16px}
+ .review .field{margin-top:10px}
+ .review .panel .actions{margin-top:14px}
+}

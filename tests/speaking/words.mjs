@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {challenges, used} from '../../speaking/words.mjs';
+import {challenges, used, wordFor} from '../../speaking/words.mjs';
 
 const suggest = (id, ...answers) => challenges({id}, answers.map(answer => ({answer})));
 const options = (id, ...answers) => suggest(id, ...answers).map(w => w.term);
@@ -27,6 +27,46 @@ for (const id of ['after', 'weekend', 'company', 'childhood', 'try']) {
   assert.ok(seen.size >= 9);
 }
 assert.equal(words.size, 25);
+for (const term of words) assert.equal(wordFor(term).term, term);
+assert.equal(wordFor('not a phrase'), null);
+assert.equal(wordFor(null), null);
+assert.equal(wordFor('  BINGE-WATCH ').term, 'binge-watch');
+const edit = wordFor('let my   hair down');
+edit.example = 'edited';
+assert.notEqual(wordFor(edit.term).example, edit.example);
+const extra = [
+  ['let my hair down', 'She lets her hair down at parties.', 'I let my hair grow.'],
+  ['my comfort zone', 'Home is my comfort zone.', 'I feel comfortable.'],
+  ['recharge my batteries', 'He recharged his batteries.', 'I recharge my phone.'],
+  ['switch off', 'I switched off after work.', 'I switched off my phone.'],
+  ['take a breather', 'We took a quick breather.', 'I take a breath.'],
+  ['take a power nap', 'She takes a 20-minute power nap.', 'He takes a nap.'],
+  ['wind down', 'We wound down after class.', 'I watched the wind blow.'],
+  ['clear my head', 'It clears my head.', 'I cleared my headphones.'],
+  ['lose myself in', 'She lost herself in a book.', 'I lost myself inside.'],
+  ['keep active', 'It kept me physically active.', 'Keep activating it.'],
+  ['get some rest', 'I finally got some much-needed rest.', 'I get some restaurants.'],
+  ['get stuck into', 'I got stuck into cooking.', 'I get stuck in traffic.'],
+  ['spare time', 'In our spare time, we often sing.', 'I have a spare timer.'],
+  ['give it a try', 'We gave it a try.', 'I gave it a go.'],
+  ['make the most of', 'He made the most of the holidays.', 'I make most of my meals.']
+];
+for (const [term, yes, no] of extra) {
+  assert.ok(!words.has(term));
+  const word = wordFor(term);
+  assert.equal(word.term, term);
+  assert.match(word.ipa, /^\/.+\/$/);
+  assert.ok(word.meaning && word.tip);
+  assert.ok(used(word, word.example), word.example);
+  assert.ok(used(word, term), term);
+  assert.ok(used(term, yes), yes);
+  assert.ok(!used(term, no), no);
+}
+assert.ok(used('let my hair down', 'I let my hair down.'));
+assert.ok(used('let my hair down', 'They enjoy letting their hair down.'));
+assert.ok(used('step out of my comfort zone', 'I like stepping out of my comfort zone.'));
+assert.ok(used('my comfort zone', 'I like stepping out of my comfort zone.'));
+assert.ok(!used('step out of my comfort zone', 'Home is my comfort zone.'));
 
 const sample = suggest('after', 'I usually play badminton with my friends.', 'It helps me relax after class.');
 assert.equal(sample[0].term, 'unwind');
@@ -65,4 +105,4 @@ for (const [term, yes, no] of [
   assert.equal(used(term, no), false, no);
 }
 assert.equal(used(null, 'hello'), false);
-console.log('Free Time vocabulary tests passed for', words.size, 'expressions.');
+console.log('Free Time vocabulary tests passed for', words.size, 'ranked and', extra.length, 'optional expressions.');
