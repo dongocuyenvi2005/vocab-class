@@ -141,14 +141,28 @@ window.BWCambridge=(()=>{
      return '<span class="ct-slot" id="wb-q-'+n+'"><b class="ct-index">'+n+'</b>'+input+flag(n)+'</span>'+result(n);
    }
    const inline=str=>str.split(/(\[\[\d+\]\])/).map(t=>/^\[\[\d+\]\]$/.test(t)?field(+t.slice(2,-2)):words(t)).join('');
-   function block(b){
+   function statementGuide(i){
+     const first=/^\[\[(\d+)\]\]/.exec(s.blocks[i+1]);
+     const opts=first&&s.options[first[1]];
+     if(!Array.isArray(opts)||!opts.includes('NOT GIVEN'))return '';
+     const claims=opts.includes('YES');
+     const source=claims?'the writer’s view':'the information in the passage';
+     const definitions=[
+       [claims?'YES':'TRUE','The statement agrees with '+source+'.'],
+       [claims?'NO':'FALSE','The statement contradicts '+source+'.'],
+       ['NOT GIVEN',claims?'The writer gives no view on this.':'The passage neither confirms nor contradicts the statement.']
+     ];
+     return '<dl class="ct-guide">'+definitions.map(([label,text])=>'<dt>'+label+'</dt><dd>'+text+'</dd>').join('')+'</dl>';
+   }
+   function block(b,i){
      if(typeof b==='string'){
        if(b.startsWith('# '))return '<h2>'+inline(b.slice(2))+'</h2>';
        if(b.startsWith('## '))return '<h3>'+inline(b.slice(3))+'</h3>';
        if(b==='↓')return '<div class="ct-arrow">↓</div>';
        const item=/^[•-] /.test(b),cls=item?(b.startsWith('-')?'ct-item ct-sub':'ct-item'):
          /^(Write |Choose |Label |Complete |Do the following|Look at the |Which (section|paragraph)|Reading Passage )/.test(b)?'ct-instruction':'';
-       return '<p class="'+cls+'">'+inline(item?b.slice(2):b)+'</p>';
+       const guide=b.startsWith('Do the following statements agree')?statementGuide(i):'';
+       return '<p class="'+cls+'">'+inline(item?b.slice(2):b)+'</p>'+guide;
      }
      if(b.image){
        const pins=b.image==='16-4-R-1-1'?[[1,23,6],[2,92,5],[3,72,95]]:b.image==='16-4-R-1-2'?[[4,86,5],[5,79,95],[6,17,94]]:[];

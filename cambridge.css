@@ -70,6 +70,9 @@
 .ct-sheet .ct-prose p{margin:0 0 1.05em;white-space:pre-line}
 .ct-sheet .ct-body p{margin:.48em 0;white-space:pre-line}
 .ct-sheet .ct-body p.ct-instruction{margin:.17em 0;font-style:italic}
+.ct-sheet .ct-guide{display:grid;grid-template-columns:max-content 1fr;gap:.35em .85em;margin:.8em 0 1.2em;padding:.75em;border-left:3px solid var(--ct-blue);background:#f3f9fd;font-size:.89em;line-height:1.45}
+.ct-sheet .ct-guide dt{font-weight:700;color:var(--ct-blue)}
+.ct-sheet .ct-guide dd{margin:0}
 .ct-sheet p.ct-item{position:relative;padding-left:1.2em}
 .ct-sheet p.ct-item::before{content:'•';position:absolute;left:.13em;color:var(--ct-blue)}
 .ct-sheet p.ct-sub{margin-left:1em}
@@ -150,4 +153,16 @@
 }
 @container (min-width:26.01em){
  .ct-sheet .ct-table:not(.ct-wide) td:first-child{width:33%;overflow-wrap:anywhere}
+}
+/* Let long entries grow with the typed text, including drafts and review. */
+@supports (field-sizing:content){
+ .ct-sheet .ct-slot:has(.ct-fill){min-width:min(100%,12.4em);max-width:min(100%,22em)}
+ .ct-sheet .ct-table .ct-slot:has(.ct-fill){min-width:min(100%,10.8em)}
+ .ct-sheet .ct-slot input.ct-fill{field-sizing:content;width:auto;flex:1 1 auto}
+ @container (min-width:52.01em){
+  .ct-sheet .ct-wide .ct-slot:has(.ct-fill){min-width:10.8em}
+ }
+ @media(max-width:850px){
+  .ct-sheet .ct-slot:has(.ct-fill){min-width:min(100%,11.2em)}
+ }
 }
