@@ -155,3 +155,9 @@
 .ve .ve-term-ai-actions button:disabled{display:none}
 @media(max-width:960px){.ve .ve-cue-layout{grid-template-columns:minmax(0,1fr)}.ve .ve-timeline{max-height:42vh}.ve .ve-cue{padding:12px}}
 @media(max-width:700px){.ve .ve-wordrow{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 76px}.ve .ve-wordrow time{font-size:12px}.ve .ve-cue strong,.ve .ve-snippet strong{font-size:16px}.ve .ve-term{padding:12px}.ve .ve-settings .ve-two{grid-template-columns:1fr}}
+.ve .ve-batch{display:flex;align-items:center;gap:12px 18px;flex-wrap:wrap;background:#f6f7ff;border:1px solid #dedff5;border-radius:12px;padding:14px;margin:4px 0}
+.ve .ve-batch button{min-height:44px;max-width:100%;white-space:normal;font-weight:700}
+.ve .ve-batch button:disabled{opacity:.72}
+.ve .ve-batch p{flex:1 1 240px;font-size:14px;line-height:1.5;margin:0;color:#353d60;overflow-wrap:anywhere}
+.ve .ve-batch .ve-batch-error{color:#962b25}
+@media(max-width:640px){.ve .ve-batch button{width:100%}}
