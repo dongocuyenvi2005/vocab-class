@@ -88,7 +88,17 @@ window.BWVocabVideo=(()=>{
     return apiWait;
   }
   function mount(host,lesson,roster,report,options={}){
-    const {id,title,words}=lesson;
+    const {id,title,words:spoken}=lesson;
+    // Keep the exact dialogue for caption anchoring. Every learner-facing
+    // flashcard, quiz and result uses the corresponding study form by index.
+    const words=spoken.map(w=>typeof w.study==='string'&&w.study.trim()?{...w,en:w.study.trim()}:w);
+    function offset(c){
+      const w=spoken[c.word];
+      if(!w?.en||typeof c.en!=='string')return -1;
+      const literal=w.en.toLowerCase();
+      if(w.at==null)return c.en.toLowerCase().indexOf(literal);
+      return Number.isInteger(w.at)&&w.at>=0&&c.en.slice(w.at,w.at+w.en.length).toLowerCase()===literal?w.at:-1;
+    }
     // The catalog's stable lesson ID scopes progress, independent of its YouTube source.
     const source=lesson.youtubeId??id;
     const mediaId=typeof source==='string'&&/^[A-Za-z0-9_-]{11}$/.test(source)?source:null;
@@ -100,7 +110,7 @@ window.BWVocabVideo=(()=>{
     const verified=lesson.transcriptVerified===true&&lesson.timingVerified===true&&proposed.length>0&&
       proposed.every((c,i)=>Number.isFinite(c.start)&&Number.isFinite(c.end)&&c.start>=0&&c.end>c.start&&
         (!i||proposed[i-1].end<=c.start)&&typeof c.en==='string'&&!!c.en.trim()&&typeof c.vi==='string'&&!!c.vi.trim()&&
-        (c.word==null||(indices.includes(c.word)&&c.en.toLowerCase().includes(words[c.word].en.toLowerCase())))&&
+        (c.word==null||(indices.includes(c.word)&&offset(c)>=0))&&
         (c.wordEnd==null||(indices.includes(c.word)&&Number.isFinite(c.wordStart)&&c.wordStart>=c.start&&c.wordEnd>c.wordStart&&c.wordEnd<=c.end)))&&
       measured.length===words.length&&new Set(measured.map(c=>c.word)).size===words.length&&
       measured.every((c,i)=>!i||measured[i-1].wordEnd<c.wordEnd);
@@ -110,8 +120,8 @@ window.BWVocabVideo=(()=>{
     const cues=[],stops=[];
     if(verified)for(const c of proposed){
       const prev=cues.at(-1),timed=Number.isFinite(c.wordEnd);
-      const term=c.word==null?'':words[c.word].en;
-      const at=term?c.en.toLowerCase().indexOf(term.toLowerCase()):-1;
+      const term=c.word==null?'':spoken[c.word].en;
+      const at=term?offset(c):-1;
       const join=timed&&prev?.end===c.start&&Number.isFinite(prev.wordEnd)&&
         prev.en===c.en&&prev.vi===c.vi&&prev.marks.length>0&&at>=prev.marks.at(-1).end;
       const line=join?prev:{...c,marks:[]};
@@ -331,7 +341,8 @@ window.BWVocabVideo=(()=>{
       try{
         if(!window.speechSynthesis||!window.SpeechSynthesisUtterance)return fallback();
         const synth=window.speechSynthesis;
-        const u=new SpeechSynthesisUtterance(words[i].en);
+        const text=words[i].en.replace(/\bsth\b\.?/gi,'something').replace(/\bsb\b\.?/gi,'somebody');
+        const u=new SpeechSynthesisUtterance(text);
         u.lang='en-US';u.rate=.88;
         const voices=synth.getVoices?.()||[];
         const voice=voices.find(v=>/^en[-_]US$/i.test(v.lang)&&v.localService)||voices.find(v=>/^en[-_]US$/i.test(v.lang))||voices.find(v=>/^en[-_]/i.test(v.lang));

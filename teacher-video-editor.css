@@ -128,3 +128,30 @@
 .ve .ve-term-ai-actions small.ve-ai-error{color:#9d292c}
 @media(min-width:701px) and (max-width:1100px){.ve .ve-auto-actions,.ve .ve-ai-box{grid-column:1/-1}}
 @media(max-width:700px){.ve .ve-key-dialog{padding:18px}.ve .ve-auto-actions .ve-auto-button{flex-basis:100%}}
+/* Select words in the transcript or in the larger active line. */
+.ve .ve-cue-layout{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr)}
+.ve .ve-timeline-wrap,.ve .ve-term,.ve .ve-settings,.ve .ve-snippet{min-width:0}
+.ve .ve-cue{padding:14px 16px;gap:7px}
+.ve .ve-cue strong,.ve .ve-snippet strong{display:block;font-size:17px;line-height:1.75;color:var(--ink,#15263d);overflow-wrap:anywhere;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.ve .ve-cue span[lang=vi]{font-size:14px}
+.ve .ve-cue:active:not(:disabled),.ve .ve-cue:hover:not(:disabled){transform:none}
+.ve .ve-cue strong [data-ve-token],.ve .ve-snippet strong [data-ve-token]{font:inherit;color:inherit;cursor:pointer;border-radius:4px;padding-block:2px;touch-action:pan-y;-webkit-touch-callout:none}
+.ve strong [data-ve-token].ve-chosen{background:#d4f5ec;color:#085341;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px}
+.ve strong [data-ve-token]:hover,.ve strong [data-ve-token].ve-drag{background:#ffe7a1;color:#122341}
+.ve .ve-snippet strong{font-size:19px}
+.ve .ve-snippet p{font-size:15px;line-height:1.5;margin:6px 0 0;color:var(--muted,#53627a);overflow-wrap:anywhere}
+.ve .ve-settings{display:grid;gap:12px;padding:14px 0 2px}
+.ve .ve-more{min-width:0}
+.ve .ve-more summary{cursor:pointer;font-size:14px;color:#394e73;font-weight:650;padding:4px 0}
+.ve .ve-tags{display:flex;align-items:center;flex-wrap:wrap;gap:8px;min-width:0}
+.ve .ve-tags button{font-size:14px;padding:6px 10px;max-width:100%;overflow-wrap:anywhere}
+.ve .ve-tags button[aria-pressed=true]{background:#dcf6ec;border-color:#146255;color:#06463c}
+.ve .ve-term [data-ve-timing]{font-size:13px;font-weight:650;color:#235e53}
+.ve .ve-term .ve-rough[data-ve-timing],.ve time.ve-rough{color:#8f4708}
+.ve .ve-wordrow{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) 89px auto}
+.ve .ve-wordrow time{white-space:nowrap}
+.ve [data-ve-summary]:empty{display:none}
+.ve .ve-term-ai-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.ve .ve-term-ai-actions button:disabled{display:none}
+@media(max-width:960px){.ve .ve-cue-layout{grid-template-columns:minmax(0,1fr)}.ve .ve-timeline{max-height:42vh}.ve .ve-cue{padding:12px}}
+@media(max-width:700px){.ve .ve-wordrow{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 76px}.ve .ve-wordrow time{font-size:12px}.ve .ve-cue strong,.ve .ve-snippet strong{font-size:16px}.ve .ve-term{padding:12px}.ve .ve-settings .ve-two{grid-template-columns:1fr}}
