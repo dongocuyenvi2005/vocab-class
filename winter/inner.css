@@ -1,0 +1,78 @@
+/* Shared artwork only. Keep the existing layout box even where it participates in a grid. */
+body[data-page],body[data-page] > main{background:#031427!important}
+body[data-page] > main::before,body[data-page] > main #app:has(.polar-single)::before{content:none!important}
+body[data-page] main > .retro-art{visibility:hidden!important;background:none!important}
+#bw-night,#bw-night *{pointer-events:none;user-select:none;-webkit-user-select:none}
+#bw-night{position:absolute;inset:0;z-index:-1;overflow:clip;isolation:isolate}
+#bw-night::before{content:"";position:fixed;inset:0;background:
+ linear-gradient(100deg,rgba(1,16,36,.6),rgba(2,16,32,.17) 47%,rgba(4,16,42,.05)),
+ linear-gradient(to bottom,#020d217d,#03142933 21%,#04152c73 44%,#06193254 74%,#0113263b),
+ url('/winter/coast.webp?v=9fba83fd1ce0') right bottom / max(200vw,300vh) auto no-repeat}
+#bw-night .bw-flurry{position:fixed;inset:0;height:100%;width:100%;z-index:2}
+#readingScene{position:absolute;isolation:isolate;aspect-ratio:1881/836;
+ mask-image:linear-gradient(to right,transparent 4%,#000 42%,#000 93%,transparent),linear-gradient(to bottom,#000 82%,transparent);
+ mask-composite:intersect}
+#readingScene[hidden]{display:none!important}
+#readingScene::after{position:absolute;content:"";inset:0;mix-blend-mode:screen;background:radial-gradient(ellipse 32% 21% at 82% 16%,#55ebc42d,transparent);animation:bw-lights 7.5s ease-in-out alternate infinite}
+@keyframes bw-lights{from{opacity:.15;transform:translate(-6%,0)}to{opacity:.72;transform:translate(6%,5%)}}
+@media(min-width:781px){
+ #bw-night .beside#readingScene{mask-image:linear-gradient(to right,transparent 4%,#000 41%),linear-gradient(to bottom,transparent,#000 11%,#000 82%,transparent 99%);mask-composite:intersect}
+}
+@media(max-width:780px){
+ #bw-night::before{background-position:center,center,91% bottom}
+ #readingScene{mask-image:linear-gradient(to right,transparent 18%,#000 54%,#000 94%,transparent),linear-gradient(to bottom,transparent,#000 9%,#000 79%,transparent);mask-composite:intersect}
+}
+@media(prefers-reduced-motion:reduce){#readingScene::after{animation:none}}
+@media print{#bw-night{display:none}body[data-page],body[data-page] > main{background:#fff!important}}
+
+/* An offset cream shadow on the outer paper only, never on nested fields or rows. */
+@media screen{
+ body[data-page]{
+  --night-paper:0 3px 0 #18272b,7px 9px 0 #ffedc4,7px 9px 0 2px #0c1936,5px 14px 24px #02091a58;
+ }
+ body[data-page] main :is(#app,#class-app,#w-app,#practice-app) :is(.panel:has(>#bw-claim-form),.polar-single,.t-card,.t-skill,.t-roster,.wb-mode-wrap,.wr-page,.vc-mode,.vc-item,.vc-list-head,.vv-stage,.vv-term,.vv-notes,.vv-test,.study>.cardflip,.study>.panel):not(button:active),
+ body[data-page] main :is(#app,#class-app,#w-app,#practice-app) > :is(.panel,.w-panel,.layout,.tablewrap,.wordlist,.filters,.wr-overview),
+ body[data-page] main :is(#w-app,#class-app,#practice-app,#app) :is(.w-list>.w-item,.w-layout>.w-panel,.bw-grid>.bw-test,.cam-tools):not(.w-panel *, .w-item *, .panel *, .wb-shell *),
+ body[data-page=foundation] #app>.stack>:is(.panel,details),
+ body[data-page=speaking] #stage :is(.start,.demos,.work>.panel){
+  box-shadow:var(--night-paper)
+ }
+ #w-app>.tablewrap+p.w-note{background:var(--cream)}
+ body[data-page] main :is(#practice-app,#class-app,#w-app,#app):not(:has(*)):not(:empty){background:var(--cream)}
+}
+@media screen and (max-width:780px){
+ body[data-page]{--night-paper:0 2px 0 #18272b,4px 6px 0 #ffedc4,4px 6px 0 1.5px #0c1936,3px 9px 16px #02091a55}
+}
+/* Keep the switch control's original dimensions, labels, focus and events. */
+body[data-page] main :is(#app,#practice-app,#w-app) :is(#switch,#switch-student,#change-class-profile,button[data-act="switch"]){
+ background:#fff7e6;color:var(--ink);border-color:var(--ink);border-radius:12px;
+ box-shadow:0 3px 0 var(--ink),3px 5px 0 #ffedc4,3px 5px 0 1.5px var(--ink)
+}
+body[data-page] main :is(#app,#practice-app,#w-app) :is(#switch,#switch-student,#change-class-profile,button[data-act="switch"]):hover:not(:disabled){background:#ffda68}
+body[data-page] main :is(#app,#practice-app,#w-app) :is(#switch,#switch-student,#change-class-profile,button[data-act="switch"]):active{box-shadow:0 1px var(--ink)}
+body[data-page] #app .vv-shell #change-class-profile{box-shadow:0 2px var(--ink)}
+
+
+/* Independent reading scene. The outer hero owns the scene's footprint. */
+#readingScene{isolation:isolate;pointer-events:none}
+#readingScene[hidden],#readingArt[hidden]{display:none!important}
+#readingBg{position:absolute;inset:0;display:block;width:100%;height:100%;user-select:none;-webkit-user-drag:none;object-fit:fill}
+#readingScene .rdLayer{position:absolute;display:block;pointer-events:none}
+#readingScene .rdCloth{z-index:1;left:76.555%;top:11.962%;width:23.445%;height:49.043%}
+#readingScene .rdStars{z-index:3;left:37.214%;top:0;width:40.404%;height:69.617%}
+#readingScene .rdFlight{z-index:4;left:45.083%;top:9.569%;width:7.124%;height:8.852%;filter:drop-shadow(0 0 9px #ffad323b)}
+#readingScene .rdLamp,#readingScene .rdPages{
+ z-index:2;mix-blend-mode:screen;
+ background:radial-gradient(ellipse,#ffba38a8 0%,#ff91005e 24%,#ff830015 52%,transparent 70%);
+ opacity:.52;transform:translate(-50%,-50%);transition:transform .5s,opacity .5s
+}
+#readingScene .rdLamp{width:19%;aspect-ratio:1;left:50.8%;top:70.5%}
+#readingScene .rdPages{width:28%;aspect-ratio:1.2;left:64%;top:54%}
+#readingScene.rdBright .rdLamp{opacity:1;transform:translate(-50%,-50%) scale(1.6)}
+#readingScene.rdShimmer .rdPages{opacity:.98;transform:translate(-50%,-50%) scale(1.4)}
+
+
+
+
+#readingScene.rdStill .rdLayer{transition:none}
+@media(prefers-reduced-motion:reduce){#readingScene .rdLayer{transition:none}}
