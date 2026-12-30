@@ -95,7 +95,10 @@ const clips = {
   "spare time": "idea-23.mp3",
   "give it a try": "idea-24.mp3",
   "make the most of": "idea-25.mp3",
-  "after school, i usually head straight home to unwind. home is my comfort zone, so i can let my hair down and just be myself": "idea-26.mp3",
+  "after school, i usually go straight home. i like to kick off my shoes and just unwind for a bit": "home-1.mp3",
+  "when i get home from school, i take a breather before i do anything else. even five minutes can make a difference": "home-2.mp3",
+  "i usually head home after school. i find it easier to wind down once i'm out of my school uniform": "home-3.mp3",
+  "i like to go home and rest after school. a bit of quiet helps me clear my head, especially after a long day in class": "home-4.mp3",
   "i usually head straight home after school. a little peace and quiet helps me recharge my batteries before i start my homework": "idea-27.mp3",
   "i usually head straight home after school to get some rest. once i'm home, i can switch off and forget about schoolwork for a while": "idea-28.mp3",
   "i usually take a power nap after school. even a short nap helps me feel more alert when i sit down to study": "idea-29.mp3"

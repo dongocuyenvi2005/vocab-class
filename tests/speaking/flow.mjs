@@ -269,7 +269,8 @@ test('editable replies change the coaching, with no suggested text inserted as a
   enter('I play football.');enter(text);
   await new Promise(done=>setTimeout(done,390));
   assert.equal($('#answer').value,text);
-  assert.equal($('#development mark').textContent,'let my hair down');
+  assert.match($('#development mark').textContent,/^(?:unwind|switch off|recharge my batteries|take a breather|wind down|clear my head)$/);
+  assert.doesNotMatch($('#development').textContent,/comfort zone|hair down/i);
   assert.ok($('#development [data-do="speak"]'));
   await click('accept');screen('review');
   assert.match($('.question').textContent,/What makes you want to rest/);
@@ -286,4 +287,35 @@ test('editable replies change the coaching, with no suggested text inserted as a
   await click('challenge');screen('review');
   assert.equal($('#answer').value,'');
   await exit();
+});
+
+test('a replay rotates home suggestions while chip choices and recap keep the same answer',async()=>{
+  await click('guided');
+  const sets=[];
+  for(let n=0;n<2;n++){
+    await click('type-start');
+    await answer('I go home and rest.');
+    await click('skip-follow');
+    screen('vocabulary');
+    const labels=list('.chip').map(el=>el.textContent);
+    for(const i of [2,0,1]){
+      await click('word',i);
+      assert.deepEqual(list('.chip').map(el=>el.textContent),labels);
+      assert.equal($('.model-line mark').textContent,labels[i]);
+      assert.doesNotMatch($('.model-line').textContent,/comfort zone/);
+    }
+    sets.push(labels);
+    await exit();
+  }
+  assert.equal(new Set(sets.flat()).size,6);
+  await click('solo');await click('focus',0);choose(0);
+  await click('type-start');
+  const words=[];
+  for(let i=0;i<2;i++){
+    await answer('I go home and relax.');screen('results');
+    words.push($('.recap mark').textContent);
+    if(!i)await click('again');
+  }
+  assert.notEqual(...words);
+  await click('home');
 });

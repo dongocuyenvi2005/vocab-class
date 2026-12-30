@@ -23,8 +23,8 @@ function run(id,first,...rest){
 test('both languages produce the home sample, with three distinct recorded expansions',()=>{
   for(const first of ['I just want to go home and relax.','I usually go home and rest.','Muốn về nhà nghỉ ngơi','Em muốn về nhà nghỉ ngơi']){
     const items=run('after',first);
-    assert.match(items[0].example,/head straight home to unwind. Home is my comfort zone, so I can let my hair down/);
-    assert.deepEqual(items.map(i=>i.term),['let my hair down','switch off','recharge my batteries']);
+    assert.match(items[0].example,/go straight home.*kick off my shoes and just unwind/);
+    assert.deepEqual(items.map(i=>i.term),['unwind','switch off','recharge my batteries']);
     for(const item of items)for(const text of [item.term,item.example]){
       const url=recording(text);
       assert.ok(url && existsSync(new URL('../..'+url,import.meta.url)),text);
@@ -68,4 +68,61 @@ test('all five questions keep objects, people, time, and tense',()=>{
 test('no invented answer on fragments or unsafe content, and a later clarification can recover',()=>{
   for(const answer of ['', 'I don’t know.', 'hmm', 'I play <img>', 'https://example.net', 'I love '+'a'.repeat(900)])assert.deepEqual(ideas({id:'after'},[{answer}]),[]);
   assert.match(run('after','I don’t know.',['what','I listen to music.'])[0].example,/lose myself in/);
+});
+
+test('neither bare home nor detailed rest is a cue for a stock idiom',()=>{
+  for(const [id,first,...rest] of [
+    ['after','I go home.'],['after','I like to go home and rest.'],['after','Em muốn về nhà nghỉ ngơi.'],
+    ['after','I go home and rest for 20 minutes.'],['weekend','I stay at home at weekends.'],
+    ['after','I go home to relax.',['why','Because it’s quiet there.']],
+    ['after','I go home to rest.',['why','Because I’m tired.'],['time','About 20 minutes.']],
+    ['after','I usually go home and sleep.'],['company','I prefer to relax at home on my own.'],
+    ['childhood','I loved watching films at home.'],['try','I want to learn the guitar.']
+  ])for(const w of run(id,first,...rest))assert.doesNotMatch(w.term+' '+w.example,/comfort zone|hair down/i,first);
+  for(const [s,t] of [
+    ['I go home and rest for 20 minutes.','take a breather'],
+    ['I feel stressed after school, so I go home to relax.','take my mind off'],
+    ['I go home to rest because it’s quiet there.','clear my head'],
+    ['I go home, take a shower and rest.','wind down']
+  ])assert.equal(run('after',s)[0].term,t);
+  for(const x of run('after','I usually go home and relax in my comfort zone.')){
+    assert.equal(x.example.match(/comfort zone/gi)?.length,1);
+    assert.doesNotMatch(x.term,/comfort zone/);
+  }
+  for(const x of run('after','I cannot relax at home because it’s too noisy.')){
+    assert.match(x.example,/cannot relax/);
+    assert.doesNotMatch(x.example,/helps me|I can switch off/);
+  }
+});
+test('recorded answers rotate across rounds without randomising a retry or adding student data',()=>{
+  const turns=[{id:'after',answer:'I go home and rest.'}];
+  const first=ideas({id:'after'},turns);
+  const recent=first.map(x=>x.term);
+  const second=ideas({id:'after'},turns,recent);
+  assert.deepEqual(ideas({id:'after'},turns,recent),second);
+  assert.equal(new Set([...first,...second].map(x=>x.term)).size,6);
+  const paths=new Set();
+  for(const x of [...first,...second]){
+    assert.ok(used(x,x.example));
+    assert.doesNotMatch(x.example,/comfort zone|hair down/);
+    for(const line of [x.example,x.term]){
+      const src=recording(line);
+      assert.ok(src&&existsSync(new URL('../..'+src,import.meta.url)),line);
+      paths.add(src);
+    }
+  }
+  assert.equal(paths.size,12);
+  const third=ideas({id:'after'},turns,[...recent,...second.map(x=>x.term)]);
+  assert.deepEqual(first,third);
+});
+test('a genuine fear can unlock a single optional suggestion, not a default or recycled one',()=>{
+  const term='step out of my comfort zone';
+  const fears=[{id:'try',answer:'I want to try climbing but I’m afraid of heights.'}];
+  const suggest=(turns,recent=[])=>ideas({id:'try'},turns,recent).map(x=>x.term);
+  assert.equal(suggest(fears)[2],term);
+  assert.ok(!suggest(fears,[term]).includes(term));
+  for(const answer of ['I am not afraid of heights.','I’m confident.','I have no fear of heights.','My sister is nervous about it.','I want to get out of my comfort zone.']){
+    const turns=[{answer:'I want to try climbing.'},{id:'why',answer}];
+    assert.ok(!suggest(turns).includes(term),answer);
+  }
 });

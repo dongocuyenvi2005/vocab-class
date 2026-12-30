@@ -282,18 +282,30 @@ export function used(word, text) {
   return !!entry && entry.forms.test(clean(text));
 }
 
-export function challenges(round, turns = []) {
+// A new activity alone doesn't imply anxiety. Keep this as an optional
+// expression only when the learner actually mentions facing a fear.
+export const stretchTerm = 'step out of my comfort zone';
+export function facingFear(turns, recent=[]) {
+  const answers = turns.map(t => clean(t.answer));
+  const all = answers.join(' ');
+  if (recent.includes(stretchTerm) || /\bcomfort zones?\b/.test(all)) return false;
+  if (/\b(?:not|never|no|no longer|hardly|isnt|dont|didnt|wasnt|without|used to be|overcame|overcome|got over)\b(?: \w+){0,4} (?:scared|afraid|shy|nervous|anxious|fear|fears|frightened|scares)\b/.test(all)) return false;
+  return answers.some(a => /\b(?:(?:i am|im|i feel|i get|i would be|id be|i can be|i tend to be|i might be) (?:(?:really|quite|very|pretty|still|a little|a bit|so) )?(?:scared|afraid|shy|nervous|anxious|frightened)|scares me|makes me nervous|my fear of|i have a fear of)\b/.test(a));
+}
+
+export function challenges(round, turns = [], recent = []) {
   const topic = Object.hasOwn(topics, round?.id) ? round.id : 'after';
   const answers = turns.map(t => clean(t.answer));
   const preference = topic === 'company' && companyPreference(answers[0] || '');
   // Never join across question boundaries for matching. Don't suggest a
   // phrase already used unless there are fewer than three unused options.
-  const ranked = topics[topic].map((term, index) => {
+  const ranked = topics[topic].filter(term=>term!==stretchTerm || facingFear(turns,recent)).map((term, index) => {
     const {word, forms, cues} = bank.get(term);
     const side = solo.includes(term) ? 'self' : social.includes(term) ? 'others' : '';
     const score = (answers.some(a => forms.test(a)) ? -200 : 0)
       + (preference && side ? preference === side ? 8 : -50 : 0)
-      + (answers.some(a => cues.test(a)) ? 20 : 0) - index;
+      + (answers.some(a => cues.test(a)) ? 20 : 0) - index
+      - (recent.includes(term) ? 15 : 0);
     const example = examples[preference === 'self' ? 'self' : topic]?.[term] ?? word.example;
     return {word: {...word, example}, score};
   });

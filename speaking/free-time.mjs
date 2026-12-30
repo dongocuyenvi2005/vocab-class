@@ -1,11 +1,11 @@
-import {ideas, markedExample} from './develop.mjs';
-import {refine} from './refine.mjs';
-import {recording} from './clips.mjs';
-import { playLine, stopVoice, isPlaying, hasVoice, audiblePrompt } from './player.mjs';
+import {ideas, markedExample} from './develop.mjs?v=4';
+import {refine} from './refine.mjs?v=4';
+import {recording} from './clips.mjs?v=4';
+import { playLine, stopVoice, isPlaying, hasVoice, audiblePrompt } from './player.mjs?v=4';
 import { checkMeaning } from './meaning.mjs';
 import { Voice } from './voice.mjs';
 import { nextFollowup, analyze } from './coach.mjs';
-import { challenges, used } from './words.mjs';
+import { challenges, used, wordFor } from './words.mjs?v=4';
 
 const rounds = [
   { id:'after', name:'Sau giờ học', question:'What do you usually do after school?',
@@ -62,6 +62,21 @@ const turns = ()=>current.turns;
 const solo = ()=>mode==='solo';
 const done = ()=>solo() || index===rounds.length-1;
 const nextLabel = ()=>done()?'Xem tổng kết':'Lượt tiếp theo';
+
+// Store only vocabulary labels in this tab, never answers or recordings.
+// Each round takes a snapshot so chips, retries and recap remain stable.
+const recentKey='bw.free-time.recent-terms.v1';
+let recent=[];
+try {
+  const saved=JSON.parse(sessionStorage.getItem(recentKey));
+  if(Array.isArray(saved))recent=saved.filter(term=>wordFor(term)).slice(-12);
+}catch{}
+function rememberTerms(items){
+  if(!items.length)return;
+  const terms=items.map(item=>item.term);
+  recent=[...recent.filter(term=>!terms.includes(term)),...terms].slice(-12);
+  try{sessionStorage.setItem(recentKey,JSON.stringify(recent));}catch{}
+}
 
 function message(text) {
   const toast=$('#toast');
@@ -163,7 +178,7 @@ function begin(asText) {
   newRound();
 }
 function newRound(){
-  current={round:round(),turns:[], vocab:null};
+  current={round:round(),turns:[], vocab:null, recent};
   session.push(current);
   if(solo() && focus===2) return vocabulary();
   if(solo() && focus===1) {
@@ -232,17 +247,18 @@ function showIdeas(value) {
   const box=$('#development');
   if(!box)return;
   const history=value?[...turns(),{id:prompt.id,question:prompt.question,answer:value}]:turns();
-  const list=ideas(round(),history);
+  const list=ideas(round(),history,current.recent);
   const item=list[0];
   box.hidden=!item;
   box.innerHTML=item?coaching(item):'';
+  if(item)rememberTerms([item]);
 }
 function question(controls=true) {
   return `${step===1?contextLine():''}
     <div class="question"><h2 lang="en">${esc(prompt.question)}</h2>${controls?speaker(prompt.question,'Nghe lại câu hỏi'):''}</div>
     ${step===2?`<div class="word"><strong lang="en">${esc(target.term)}</strong> <span>${esc(target.meaning)}</span></div>`:''}
     <details class="hint"><summary>Gợi ý trả lời</summary><p>${esc(prompt.hint)}</p>
-      ${step===1&&!controls?coaching(ideas(round(),turns())[0],false):''}
+      ${step===1&&!controls?coaching(ideas(round(),turns(),current.recent)[0],false):''}
       ${step===2&&target.cue?coaching(target,false):''}
     </details>`;
 }
@@ -450,11 +466,14 @@ function vocabCard(){
 function vocabulary(position=0){
   ++epoch;
   step=2;
-  const tailored=ideas(round(),turns());
-  options=tailored.length?tailored:challenges(round(),turns());
+  const entering=screen!=='vocabulary';
+  if(entering){
+    const tailored=ideas(round(),turns(),current.recent);
+    options=tailored.length?tailored:challenges(round(),turns(),current.recent);
+    rememberTerms(options);
+  }
   target=options[position];
   const info=analyze(round(),turns());
-  const entering=screen!=='vocabulary';
   setView('vocabulary',frame(`
     <h2>${solo()?'Trả lời với từ gợi ý':'Nói lại với từ gợi ý'}</h2>
     ${!solo() && turns().length===1 && info.relevant && info.covered.length>=4?'<p class="success">Em đã nêu nhiều ý nên lượt này không cần hỏi thêm.</p>':''}
@@ -488,6 +507,7 @@ function advice(item){
 }
 function recap(item,i) {
   const data=analyze(item.round,item.turns);
+  const suggestion=item.vocab?.target?.cue?item.vocab.target:ideas(item.round,item.turns,item.recent)[0];
   const all=[...item.turns,...(item.vocab?[item.vocab]:[])];
   return `<details class="recap" ${i===0?'open':''}>
     <summary>${i+1}. ${esc(item.round.name)} <small>${all.filter(t=>!t.seed).length} câu trả lời</small></summary>
@@ -498,11 +518,12 @@ function recap(item,i) {
       <p lang="en">${t.seed?'(Câu ban đầu) ':''}${esc(t.answer)}</p>
       ${playback(t)}${stats(t)}
     </article>`).join('')}
-    ${coaching(item.vocab?.target?.cue?item.vocab.target:ideas(item.round,item.turns)[0])}
+    ${coaching(suggestion)}
     <p class="feedback">${esc(advice(item))}</p></details>`;
 }
 function results(){
   voice.release();
+  if(solo() && !current.vocab)rememberTerms(ideas(round(),turns(),current.recent).slice(0,1));
   const answers=session.flatMap(s=>[...s.turns,...(s.vocab?[s.vocab]:[])]).filter(t=>!t.seed);
   const timed=answers.filter(t=>t.latencyMs!=null);
   const fast=timed.filter(t=>t.latencyMs<=3000).length;

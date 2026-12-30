@@ -1,16 +1,28 @@
 // Build alternatives from this conversation only. Each entry couples one
 // expression to the reason, consequence or concrete detail it introduces.
 import {analyze,restKind} from './coach.mjs';
-import {wordFor,used} from './words.mjs';
+import {wordFor,used,facingFear,stretchTerm} from './words.mjs?v=4';
 
 const clean = s=>String(s??'').trim().replace(/\s+/g,' ');
 const fold = s=>clean(s).toLowerCase().normalize('NFD').replace(/\p{M}/gu,'')
   .replace(/đ/g,'d').replace(/[’']/g,'').replace(/[^a-z0-9]+/g,' ').trim();
 const cap=s=>s.slice(0,1).toUpperCase()+s.slice(1);
 const sentence=s=>cap(clean(s).replace(/^[, ]+|[,.!? ]+$/g,'').replace(/\bi\b/g,'I'))+'.';
-const homeSample="After school, I usually head straight home to unwind. Home is my comfort zone, so I can let my hair down and just be myself.";
-const restSample="I usually head straight home after school. A little peace and quiet helps me recharge my batteries before I start my homework.";
-const quietSample="I usually head straight home after school to get some rest. Once I'm home, I can switch off and forget about schoolwork for a while.";
+// Each short answer has its own matching recording and one focal expression.
+const homeIdeas = [
+  ["unwind", "Nếu em thường nghỉ ngay khi về nhà, kể một động tác nhỏ đánh dấu lúc bắt đầu thư giãn.",
+    "After school, I usually go straight home. I like to kick off my shoes and just unwind for a bit."],
+  ["switch off", "Nói điều em tạm gác lại khi nghỉ, chẳng hạn bài vở.",
+    "I usually head straight home after school to get some rest. Once I'm home, I can switch off and forget about schoolwork for a while."],
+  ["recharge my batteries", "Nếu em còn phải học tiếp, giải thích khoảng nghỉ giúp em lấy lại sức thế nào.",
+    "I usually head straight home after school. A little peace and quiet helps me recharge my batteries before I start my homework."],
+  ["take a breather", "Nói xem một khoảng nghỉ ngắn có ích thế nào trước khi em bắt đầu việc khác.",
+    "When I get home from school, I take a breather before I do anything else. Even five minutes can make a difference."],
+  ["wind down", "Nếu em mặc đồng phục, thử kể cảm giác lúc thay đồ sau khi đi học về.",
+    "I usually head home after school. I find it easier to wind down once I'm out of my school uniform."],
+  ["clear my head", "Thử tả sự thay đổi trong đầu óc em sau vài phút yên tĩnh.",
+    "I like to go home and rest after school. A bit of quiet helps me clear my head, especially after a long day in class."]
+];
 const napSample="I usually take a power nap after school. Even a short nap helps me feel more alert when I sit down to study.";
 
 // Keep named hobbies, reasons and people, including those we don't have a
@@ -21,6 +33,7 @@ function opening(round,first,info,kind) {
   const home=/\b(?:home|my house|ve nha|o nha)\b/.test(a);
   const tired=/\b(?:tired|drained|worn out|exhausted|sleepy|no energy|met|kiet suc)\b/.test(a);
   const simple=!/\b(?:with|while|minutes?|hours?|half an?|mins?|every|before|because|since|so that|when|alone|then|but|eat|shower|snack|have dinner|lunch|cook|bath|dog|cat|tea|coffee|sofa|phone|outside|dont|not|never|cant|friday|saturday|sundays?|weekends?|sleep in|mum|mom|dad|parents|family|friends|night|evening|instead|rather|always|often|my room|in bed|only on|sometimes|occasionally|rarely|usually on|at \d|homework|listen|watch|music|read|nap for)\b/.test(a)
+    && !/\b(?:comfort zones?|unwind|switch off|wind down|let my hair down|take a breather|recharge|clear my head|quiet|silence|peace|stress\w*|pressure|worr\w*|exams?|lie down|lying down|by myself|on my own|feel|safe|comfortable|shoes|uniform|noise|noisy|so)\b/.test(a)
     && a.split(' ').length<=15;
   if(kind && round.id==='after' && (simple || vn)) {
     const length=vn && a.match(/\b(\d+) (phut|tieng|gio)\b/);
@@ -34,7 +47,7 @@ function opening(round,first,info,kind) {
     if(home && tired)return 'I usually feel worn out after school, so I head straight home to get some rest.';
     if(home && /\bstay/.test(a))return 'I usually stay at home and relax after school.';
     if(home && kind==='home')return 'I usually head straight home after school.';
-    if(home)return 'After school, I usually head straight home to unwind.';
+    if(home)return 'After school, I usually go straight home to rest.';
     return 'After school, I usually take a little time to relax.';
   }
   const s=first.replace(/^(?:(?:erm|hmm|uh|um|well)[, ]+)+/i,'')
@@ -96,7 +109,7 @@ function expand(base,turns,round,kind) {
       const time=viTime?(/^khoang /.test(fold(s))?'about ':'')+duration[1]+' '+(duration[2]==='phut'?'minute':'hour')+(duration[1]==='1'?'':'s'):
         lowerInitial(s.replace(/^for /i,'').replace(/\bmins?\b/gi,'minutes')).replace(/^(Two|Three|Five)\b/,v=>v.toLowerCase());
       if(kind==='nap' || kind==='rest'){
-        if(/\bto unwind\b/i.test(value))value=value.replace(/\bto unwind\b/,'to rest for '+time);
+        if(/\bto unwind\b/i.test(value))value=value.replace(/\bto unwind\b/i,'to unwind for '+time);
         else if(/\b(?:get some (?:rest|sleep)|take a nap|to rest)\b/i.test(value))value=value.replace(/\b(?:get some (?:rest|sleep)|take a nap|to rest)\b/i,x=>x+' for '+time);
         else value+=' '+sentence('I usually '+(kind==='nap'?'sleep':'rest')+' for '+time);
       }else value+=' '+sentence('I usually spend '+time+' on that');
@@ -116,29 +129,30 @@ function expand(base,turns,round,kind) {
   return value;
 }
 
-export function ideas(round,turns=[]) {
+export function ideas(round,turns=[],recent=[]) {
   if(!turns.length)return [];
   const first=clean(turns[0].answer);
   if(!first || first.length>750 || /[<>]|https?:\/\//i.test(first))return [];
   const info=analyze(round,turns);
-  const initialKind=restKind(first);
+  const unableAtHome=/\b(?:cant|cannot|hard to|difficult to) (?:really )?(?:relax|rest|unwind|switch off) at home\b/.test(fold(first));
+  const initialKind=restKind(first)||(unableAtHome?'home':'');
   const detail=turns.slice(1).find(t=>t.id==='what' && (restKind(t.answer)||analyze(round,[t]).activity));
   const kind=detail && (!initialKind||initialKind==='home'||initialKind==='rest')?restKind(detail.answer):initialKind;
   const a=fold(first), all=turns.map(t=>fold(t.answer)).join(' ');
   const seen=re=>re.test(all);
-  const home=/\b(?:home|my house|ve nha|o nha)\b/.test(a);
   const tired=seen(/\b(?:tired|exhausted|worn out|drained|sleepy|no energy|met|kiet suc)\b/);
   const noTime=/\b(?:too busy|no free time|no time|hardly any|dont have (?:much|any|enough)|rarely have|very little time|not much time)\b/.test(a);
   const negative=/\b(?:never|hate|dislike|dont like|do not like|dont enjoy|cant stand|dont want to|rather than|instead of|dont usually|dont play|dont go|dont watch|dont read|wouldnt)\b/.test(a);
   const alone=/\b(?:alone|on my own|by myself|own company|solo|myself)\b/.test(a.split(/ rather than | instead of | more than /)[0]);
   const social=!alone && seen(/\b(?:friends?|family|sisters?|brothers?|parents?|mum|mom|dad|cousins?|classmates?|together|company|other people|with others|teammates?|we)\b/);
   const unclear=/^(?:i dont know|no idea|not sure|um|hmm|nothing|i have no idea|yes|no|maybe|i dont understand|i dont remember)$/.test(a);
-  if(unclear && detail)return ideas(round,turns.slice(turns.indexOf(detail)));
+  if(unclear && detail)return ideas(round,turns.slice(turns.indexOf(detail)),recent);
   if(unclear || (!info.relevant&&!kind&&!noTime&&!negative&&!/\b(?:i collect|i build|i volunteer|i design|i make|i love|i prefer|i practise|i practice|my hobby is|i usually|i like to|i relax|i want to|id love to|im into|i used to)\b/.test(a)))return [];
   const firstLine=opening(round,first,info,initialKind);
   if(!firstLine)return [];
   const base=expand(firstLine,turns,round,kind);
   const answers=[], full=base.split(/\s+/).length>=48;
+  let specific=0;
   const firstOnly=base===firstLine && round.id==='after';
   const hobby=info.activity||'';
   const add=(term,cue,end,custom)=>{
@@ -161,10 +175,11 @@ export function ideas(round,turns=[]) {
   } else if(round.id==='try'){
     const guitar=/guitar|piano|violin|ukulele|drums?/.test(all);
     const food=/cook|bak(e|ing)/.test(all);
-    const skill=guitar?'play a whole song without stopping':food?'make a meal for my family':/swim/.test(all)?'swim a whole length of the pool':/photo/.test(all)?'take a photo I’d be proud to put on my wall':'do it on my own without looking at a tutorial';
+    const skill=guitar?'play a whole song without stopping':food?'make a meal for my family':/swim/.test(all)?'swim a whole length of the pool':/climb/.test(all)?'reach the top of a beginner’s route':/photo/.test(all)?'take a photo I’d be proud to put on my wall':'try something a little more challenging';
     add('get the hang of','Nêu một việc cụ thể em muốn tự làm được sau khi biết cách.',"Once I get the hang of it, I’d love to "+skill+'.');
     add('give it a try','Từ mong muốn, nói bước đầu tiên đủ nhỏ để thử ngay.',guitar?"I’d give it a try by learning the first few notes of a song I like.":"I’d like to give it a try just once before I decide whether to stick with it.");
-    add('step out of my comfort zone','Giải thích điều khiến em hơi ngại nhưng vẫn muốn thử.',"I’m usually nervous about being a beginner, so it would be a good way to step out of my comfort zone.");
+    specific=answers.length;
+    if(facingFear(turns,recent))add(stretchTerm,'Nếu em muốn vượt qua nỗi sợ vừa nói, nêu một bước nhỏ em có thể thử.',"I could start small and step out of my comfort zone a little at a time.");
     add('at my own pace','Nêu cách em luyện khi mới bắt đầu.',"I’d start with the basics and learn at my own pace.");
   } else if(round.id==='childhood'){
     const outside=/football|cycling|bike|park|outside|playground|outdoors|badminton/.test(all);
@@ -192,26 +207,48 @@ export function ideas(round,turns=[]) {
     add('get some rest','Nối việc ngủ với lý do em cần nghỉ.',"I find it hard to focus when I’m tired, so I try to get some rest first.");
     add('clear my head','Mô tả cảm giác khi em thức dậy.',"It helps me clear my head, especially after a busy week.");
   } else if(kind){
-    const simple=home && firstOnly && firstLine==='After school, I usually head straight home to unwind.';
-    const needsQuiet=/\b(?:quiet|silence|alone|peace|silent|noise|noisy)\b/.test(all);
-    const classes=/\b(?:class|classes|lesson|lessons|tutoring)\b/.test(all);
-    const study=/\b(?:study|studying|homework|schoolwork)\b/.test(all);
-    const time=base.match(/\b(?:for |about |around )*(\d+|ten|twenty|thirty|fifteen) minutes\b/i);
-    const outcome=classes?'when I’m back in class':study?'when I sit down to study':'later on';
-    const weary=()=>add('recharge my batteries',classes?'Nối khoảng nghỉ với việc tập trung nghe giảng khi trở lại lớp.':needsQuiet?'Giải thích khoảng thời gian yên tĩnh giúp em lấy lại năng lượng như thế nào.':'Nói xem em có thêm năng lượng để làm gì sau khi nghỉ.',
-      (time?'That short break':needsQuiet?'A little peace and quiet':'It')+' helps me recharge my batteries so I can focus better '+outcome+'.',simple?restSample:null);
-    if(tired||needsQuiet||/\b(?:energy|focus|concentrate|homework|class|study|studying|study session|classes|recharge)\b/.test(all))weary();
-    if(home && !tired && !seen(/\b(?:not comfortable|uncomfortable|hate|noisy at home|not safe|(?:cant|cannot|dont|do not|never|hard to|difficult to) (?:really )?(?:relax|rest|feel safe|feel comfortable|unwind)|not my comfort zone)\b/)){
-      if(!used('let my hair down',base))add('let my hair down','Từ việc về nhà, giải thích vì sao ở đó em thấy thoải mái và được là chính mình.',
-        used('my comfort zone',base)||/comfortable|be myself|feel safe/i.test(base)?'It’s the one place where I can really let my hair down.':'Home is my comfort zone, so I can let my hair down and just be myself.',simple?homeSample:null);
-      if(!simple && !used('my comfort zone',base))add('my comfort zone','Tả điều đặc biệt ở nhà khiến em có thể thả lỏng sau một ngày bận rộn.',
-        'Home is my comfort zone. I can take a break without worrying about what anyone else thinks.');
+    const plainRest=firstOnly && firstLine==='After school, I usually go straight home to rest.'
+      && turns.length===1 && !/\b(?:met|kiet suc|yen tinh|ap luc|mot minh|thu gian voi|on ao)\b/.test(all);
+    const difficult=seen(/\b(?:not comfortable|uncomfortable|noisy|not safe|not my comfort zone|too loud|(?:cant|cannot|dont|do not|never|hard to|difficult to) (?:really )?(?:relax|rest|feel safe|feel comfortable|unwind|switch off))\b/);
+    const weekend=round.id==='weekend';
+    const study=seen(/\b(?:study|studying|homework|schoolwork|bai tap)\b/);
+    const nextClass=seen(/\b(?:(?:before|another|next|evening|extra|night|later|back to)(?: \w+){0,3} (?:class|classes|lesson|lessons|tutoring)|lop hoc them)\b/);
+    const quiet=seen(/\b(?:quiet|silence|peace|silent|yen tinh)\b/);
+    const time=seen(/\b(?:minutes?|hours?|mins?|phut|tieng|gio)\b/);
+    const stress=seen(/\b(?:stress\w*|pressure|worr\w*|exams?|tests?|ap luc|cang thang)\b/);
+    if(difficult){
+      add('switch off','Giữ ý khó thư giãn và nói điều gì có thể giúp em nghỉ ngơi.',"I think I’d find it easier to switch off somewhere quieter.");
+      add('take a breather','Gợi ý một lúc khác em có thể tranh thủ nghỉ.',"Sometimes I just want to take a breather before I even get home.");
+      add('clear my head','Nếu ở nhà khó tập trung, thử nói về một cách khác để thư giãn.',"A short walk might help me clear my head instead.");
+    } else if(plainRest){
+      for(const [term,cue,sample] of homeIdeas)add(term,cue,null,sample);
+    } else {
+      const energy=()=>add('recharge my batteries',
+        nextClass?'Nối khoảng nghỉ với việc tập trung khi vào lớp tiếp theo.':'Nói sau khi nghỉ em có đủ sức làm gì.',
+        (time?'That break':'It')+' helps me recharge my batteries'+(nextClass?' so I can concentrate in class.':study?' before I sit down to study.':weekend?' before the new week starts.':' so I still have some energy left for the evening.'));
+      const clear=()=>add('clear my head','Tả xem sau khoảng thời gian yên tĩnh, đầu óc em thay đổi thế nào.',
+        quiet?'A few minutes of silence help me clear my head before I get back to what I was doing.':'A little time to myself helps me clear my head after a busy day.');
+      const pause=()=>add('take a breather','Nói vì sao em dành ra khoảng nghỉ này thay vì bắt tay vào việc tiếp theo ngay.',
+        time?'I find it easier to concentrate if I take a breather first.':'I like to take a breather before I start on anything else.');
+      if(tired||nextClass||study)energy();
+      if(stress)add('take my mind off','Nêu cụ thể điều làm em căng thẳng và em muốn tạm quên đi.',
+        'That gives me a chance to take my mind off '+(seen(/\bexams?\b/)?'my exams':seen(/\btests?\b/)?'my tests':'the pressure of school')+' for a while.');
+      if(quiet)clear();
+      if(time)pause();
+      if(weekend)add('take it easy','So sánh nhịp sinh hoạt cuối tuần với những ngày đi học.',"I like being able to take it easy without keeping an eye on the clock.");
+      if(seen(/\b(?:on my own|by myself|alone|mot minh)\b/))add('enjoy my own company','Giải thích vì sao em thích có thời gian riêng.',"I really enjoy my own company after a whole day around other people.");
+      if(seen(/\b(?:let loose|be myself|mess around|have fun|dance around|sing along)\b/))
+        add('let my hair down','Kể lúc em có thể vui chơi thoải mái mà không phải giữ ý.',"That’s when I can really let my hair down without worrying about what anyone thinks.");
+      if(seen(/\b(?:shower|change|uniform|shoes|lie down|lying down)\b/))
+        add('wind down','Nối thói quen vừa kể với thời điểm em bắt đầu thấy thư giãn.',"That’s usually when I start to wind down and leave the school day behind.");
+      specific=answers.length;
+      add('switch off','Nói điều em tạm gác lại trong lúc nghỉ.',"For a while, I can switch off and stop thinking about schoolwork.");
+      energy();
+      pause();
+      clear();
+      add('wind down','Nói điều giúp em thư giãn dần sau một ngày bận rộn.',"Having a little time to myself helps me wind down.");
+      add('unwind','Giải thích vì sao em muốn có một chút thời gian riêng.',"It gives me time to unwind without having to rush into anything else.");
     }
-    add('switch off','Nói điều em tạm gác lại khi nghỉ ngơi, chẳng hạn áp lực bài vở.',
-      'That helps me switch off and forget about schoolwork for a while.',simple?quietSample:null);
-    weary();
-    add('take a breather','Cho biết em cần một khoảng nghỉ vào lúc nào.',"I like to take a breather before I move on to the next thing on my list.");
-    add('wind down','Nói việc nhỏ giúp em thư giãn dần.',"A few minutes of peace and quiet help me wind down.");
   } else {
     const sport=/\b(?:badminton|basketball|football|soccer|tennis|volleyball|pickleball|swimming|jogging|running|workouts?|gym|work out|cycling|hike|bike|walks?|yoga|sports?|dancing|skating)\b/.test(hobby);
     const outdoors=/walk|cycling|hiking|jogging|running/.test(hobby);
@@ -278,6 +315,12 @@ export function ideas(round,turns=[]) {
       bond();
     }
   }
+  // Rotate equally relevant options before considering any generic fallback.
+  // Keep the first choice stable until the learner starts a new round.
+  const byRecency=(a,b)=>recent.indexOf(a.term)-recent.indexOf(b.term);
+  const focused=answers.splice(0,specific);
+  answers.sort(byRecency);
+  answers.unshift(...focused.sort(byRecency));
   // For an unusual hobby, offer ways to develop the student's own opening
   // without substituting an example about somebody else's hobby.
   add('make time for','Kể cách em giữ thời gian cho việc này ngay cả khi bận.',"I try to make time for it on busy days, even if it’s only for a few minutes.");

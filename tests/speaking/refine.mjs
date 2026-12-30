@@ -98,3 +98,13 @@ test('times out on hanging prompt and availability, disposes sessions after erro
   assert.equal(await refine(round,turns,'unwind',undefined,15),null);
   assert.equal(s.created,3);
 });
+
+test('local rewrites cannot introduce or double a stock idiom',async t=>{
+  const s=mock(t,'I repair old radios. It helps me unwind because it keeps me in my comfort zone.');
+  assert.equal(await refine(round,[turns[0]],'unwind'),null);
+  const own={...round,answer:'I repair old radios in my comfort zone.'};
+  s.reply='I repair old radios in my comfort zone. It helps me unwind because it keeps me in my comfort zone.';
+  assert.equal(await refine(round,[own],'unwind'),null);
+  s.reply='I repair old radios in my comfort zone. It helps me unwind because I can focus on each tiny part.';
+  assert.equal(await refine(round,[own],'unwind'),s.reply);
+});

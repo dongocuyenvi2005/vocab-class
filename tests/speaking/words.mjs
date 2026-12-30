@@ -9,7 +9,7 @@ for (const id of ['after', 'weekend', 'company', 'childhood', 'try']) {
   const seen = new Set();
   // Take the three new options each time until the topic bank is exhausted.
   for (let n=0; n < 20; n++) {
-    const picks = suggest(id, ...seen);
+    const picks = suggest(id, ...(id==='try'?['I am nervous about trying it.']:[]), ...seen);
     assert.equal(picks.length, 3);
     assert.equal(new Set(picks.map(w => w.term)).size, 3);
     const fresh = picks.filter(w => !seen.has(w.term));
@@ -106,3 +106,8 @@ for (const [term, yes, no] of [
 }
 assert.equal(used(null, 'hello'), false);
 console.log('Free Time vocabulary tests passed for', words.size, 'ranked and', extra.length, 'optional expressions.');
+
+for(const answer of ['I want to learn guitar.', 'I’m confident about heights.', 'I am not afraid of heights.', 'I have no fear of heights.', 'I am nervous but I already left my comfort zone.']){
+  assert.ok(!options('try',answer).includes('step out of my comfort zone'),answer);
+}
+assert.ok(!challenges({id:'try'},[{answer:'I’m nervous about this.'}],['step out of my comfort zone']).some(x=>x.term.includes('comfort zone')));

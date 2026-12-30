@@ -1,4 +1,4 @@
-import {recording} from './clips.mjs';
+import {recording} from './clips.mjs?v=4';
 
 // When the device has no English TTS voice, keep both visible text and the
 // spoken question aligned. A pronoun can refer to the previous reply shown.
