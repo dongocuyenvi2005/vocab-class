@@ -88,6 +88,9 @@ window.BWVocabVideo=(()=>{
   }
   function mount(host,lesson,roster,report,options={}){
     const {id,title,words}=lesson;
+    // The catalog's stable lesson ID scopes progress, independent of its YouTube source.
+    const source=lesson.youtubeId??id;
+    const mediaId=typeof source==='string'&&/^[A-Za-z0-9_-]{11}$/.test(source)?source:null;
     const indices=words.map((_,i)=>i);
     // Only enable captions and word stops after the source audio has been checked.
     // wordStart/wordEnd refer to the spoken expression, not the subtitle cue.
@@ -412,7 +415,7 @@ window.BWVocabVideo=(()=>{
       const el=get('.vv-error');if(!el)return;
       el.hidden=false;
       el.innerHTML='<p>'+esc(msg)+'</p><div>'+control('retry','Thử lại')+
-        '<a href="https://www.youtube.com/watch?v='+encodeURIComponent(id)+'" rel="noopener noreferrer" target="_blank">Mở trên YouTube ↗</a>'+
+        (mediaId?'<a href="https://www.youtube.com/watch?v='+encodeURIComponent(mediaId)+'" rel="noopener noreferrer" target="_blank">Mở trên YouTube ↗</a>':'')+
         control('manual','Ôn từ & làm quiz')+'</div>';
     }
     function bufferTimer(){
@@ -431,11 +434,12 @@ window.BWVocabVideo=(()=>{
         '<aside class="vv-aside"><div class="vv-notes"></div></aside></section>';
       notebook();
       if(verified&&saved.focus!==null)reveal(saved.focus,byWord(saved.focus),false);
+      if(!mediaId){showFailure('Chưa có đường dẫn YouTube hợp lệ cho bài học này.');return;}
       try{
         const yt=await youtube();if(!valid())return;
         deadline=setTimeout(()=>showFailure('Chưa mở được trình phát YouTube.'),20000);
         player=new yt.Player('vv-youtube',{
-          videoId:id,width:'100%',height:'100%',
+          videoId:mediaId,width:'100%',height:'100%',
           playerVars:{origin:location.origin,playsinline:1,rel:0,fs:0,start:Math.floor(loadedAt),hl:'vi',cc_lang_pref:'en'},
           events:{
             onReady:e=>{
