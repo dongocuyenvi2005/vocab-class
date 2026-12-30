@@ -24,6 +24,7 @@ export async function checkMeaning(round,turns,first,signal,limit=1800) {
       'Output exactly ANSWERED or MISSING. If unsure, output MISSING.\n'+
       JSON.stringify({history,proposedQuestion:first.question}),{signal:cancel.signal});
     if(!/^answered[.!]?$/i.test(result.trim()))return first;
+    if(first.id==='probe')return null;
     const other=nextFollowup(round,turns,[first.id]);
     return other?.id===first.id ? null : other;
   };

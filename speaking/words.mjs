@@ -1,3 +1,5 @@
+import {personal} from './personal.mjs?v=7';
+import {materials,fold} from './materials.mjs?v=7';
 import {language} from './language.mjs?v=6';
 import {activityWords} from './activities.mjs?v=6';
 // Free Time, Speaking Part 1. Keep British IPA and inflection rules with each
@@ -214,6 +216,10 @@ addExtra('make the most of', '/meɪk ðə məʊst əv/', 'tận dụng tối đa
 
 for(const {term,ipa,meaning,tip,forms,example} of [...activityWords,...language]){
   addExtra(term,ipa,meaning,example,tip,forms);
+}
+
+for(const e of [...materials,...personal]){
+  addExtra(e.term,e.ipa,e.meaning,'',e.tip,e.forms||new RegExp(fold(e.term)));
 }
 
 export function wordFor(term) {

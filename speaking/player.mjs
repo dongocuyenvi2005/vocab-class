@@ -1,4 +1,4 @@
-import {recording} from './clips.mjs?v=6';
+import {recording} from './clips.mjs?v=7';
 
 const english = voice=>/^en([-_]|$)/i.test(voice.lang);
 const localEnglish = voice=>voice.localService===true && english(voice);

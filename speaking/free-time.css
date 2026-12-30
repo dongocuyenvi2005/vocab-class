@@ -272,3 +272,9 @@ audio{display:block;width:min(100%,510px);height:44px;margin:14px auto}
  .recap .model-line,.hint .model-line{font-size:16px}
  .number{width:40px}
 }
+
+.handout{display:block;font-size:14px;color:var(--muted);margin-top:8px}
+.adjust{max-width:640px;margin:12px auto;text-align:left}
+.adjust summary{color:var(--accent);font-weight:700;cursor:pointer}
+.idea .idea-cue,.example.personal .idea-cue{margin:10px 0 0;color:var(--ink)}
+.idea-phrase,.basis q,.model-line>span,.idea-cue{overflow-wrap:anywhere}

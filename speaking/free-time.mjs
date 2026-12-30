@@ -1,15 +1,16 @@
-import {ideas, markedExample} from './develop.mjs?v=6';
-import {refine} from './refine.mjs?v=6';
-import {recording} from './clips.mjs?v=6';
-import { playLine, stopVoice, isPlaying, hasVoice, audiblePrompt } from './player.mjs?v=6';
-import { checkMeaning } from './meaning.mjs?v=6';
+import {respond as ideas, follow as nextFollowup} from './respond.mjs?v=7';
+import {markedExample} from './develop.mjs?v=7';
+import {refine} from './refine.mjs?v=7';
+import {recording} from './clips.mjs?v=7';
+import { playLine, stopVoice, isPlaying, hasVoice, audiblePrompt } from './player.mjs?v=7';
+import { checkMeaning } from './meaning.mjs?v=7';
 import { Voice } from './voice.mjs';
-import { nextFollowup, analyze } from './coach.mjs?v=6';
-import { used, wordFor } from './words.mjs?v=6';
+import { analyze } from './coach.mjs?v=6';
+import { used, wordFor } from './words.mjs?v=7';
 
 const rounds = [
   { id:'after', name:'Sau giờ học', question:'What do you usually do after school?',
-    hint:'Nêu một hoạt động thường làm sau giờ học, rồi nói vì sao em thích nó.',
+    hint:'Nêu một hoạt động thường làm sau giờ học, rồi nói cảm nhận của em.',
     seedText:'I usually play badminton with my friends.' },
   { id:'weekend', name:'Cuối tuần', question:'How do you usually spend your weekends?',
     hint:'Nói về một thói quen cuối tuần và kể một lần gần đây.',
@@ -231,31 +232,38 @@ function modelAudio(line) {
   return '';
 }
 function modelLine(item,canPlay=true) {
+  if(!item.example)return "";
   const text=markedExample(item).map(part=>part.bold?'<mark>'+esc(part.text)+'</mark>':esc(part.text)).join('');
   return `<div class="model-line"><span lang="en">${text}</span>${canPlay?modelAudio(item.example):''}</div>`;
 }
 function basis(item){
   return item.basis?`<div class="basis">Từ ý <q dir="auto">${esc(item.basis)}</q></div>`:'';
 }
+function guidance(item,canPlay,withTerm){
+  const heading=item.optional?'Một hướng nếu đúng với em':item.example?'Cách diễn đạt lại':'Cụm từ cho ý này';
+  return `<div class="idea-heading">${heading}</div>
+    ${basis(item)}
+    ${modelLine(item,canPlay)}
+    ${item.detail?`<div class="basis">Chi tiết em bổ sung <q dir="auto">${esc(item.detail)}</q></div>`:''}
+    ${withTerm?`<div class="idea-phrase"><b lang="en">${esc(item.term)}</b> · ${esc(item.meaning)} ${canPlay && recording(item.term)?speaker(item.term,"Nghe cụm từ"):""}</div>`:''}
+    ${item.cue?`<p class="idea-cue">${esc(item.cue)}</p>`:''}
+    ${item.source?`<small class="handout">${esc(item.source)}</small>`:''}`;
+}
 function coaching(item,canPlay=true){
   if(!item)return '';
-  return `<div class="idea">
-    <div class="idea-heading">${item.continuation?'Gợi ý nối thêm':'Phát triển từ ý của em'}</div>
-    ${basis(item)}
-    <p class="idea-cue">${esc(item.cue)}</p>
-    ${modelLine(item,canPlay)}
-    <div class="idea-phrase"><b lang="en">${esc(item.term)}</b> · ${esc(item.meaning)}</div>
-  </div>`;
+  return `<div class="idea">${guidance(item,canPlay,true)}</div>`;
 }
 function showIdeas(value) {
   const box=$('#development');
   if(!box)return;
-  const history=value?[...turns(),{id:prompt.id,question:prompt.question,answer:value}]:turns();
+  const history=value?[...turns(),{...prompt,answer:value}]:turns();
   const list=value?ideas(round(),history,current.recent):[];
   const item=list[0];
   const clarify=value&&!item&&value.length>=3;
+  const detail=value.match(/\b(?:because|so that|in order to|vì|để)\s+([^.!?]{3,95})/i)?.[1];
+  const ask=detail?'Em vừa nói “'+detail+'”. Em nhớ lần nào cụ thể nhất không?':'Em thử thêm một chi tiết cụ thể về điều vừa nói nhé.';
   box.hidden=!item&&!clarify;
-  box.innerHTML=item?coaching(item):clarify?'<p class="muted">Em thêm một chi tiết nhé. '+esc(round().hint)+'</p>':'';
+  box.innerHTML=item?coaching(item):clarify?'<p class="muted">'+esc(ask)+'</p>':'';
   if(item)rememberTerms([item]);
 }
 function question(controls=true) {
@@ -264,7 +272,7 @@ function question(controls=true) {
     ${step===2?`<div class="word"><strong lang="en">${esc(target.term)}</strong> <span>${esc(target.meaning)}</span></div>`:''}
     <details class="hint"><summary>Gợi ý trả lời</summary><p>${esc(prompt.hint)}</p>
       ${step===1&&!controls?coaching(ideas(round(),turns(),current.recent)[0],false):''}
-      ${step===2&&target.cue?coaching(target,false):''}
+      ${step===2&&target?coaching(target,false):''}
     </details>`;
 }
 function forgetDraft(){
@@ -442,13 +450,10 @@ async function enableLocalRewrite(){
   try {
     const state=await globalThis.LanguageModel.availability({expectedInputs:[{type:'text',languages:['en']}],expectedOutputs:[{type:'text',languages:['en']}]});
     if(!b.isConnected || state!=='available')return;
-    // An open-ended hobby may only have general time or practice cues.
-    // Ask an installed model for a more specific example in the background.
-    if(target.needsDetail && !document.hidden)return rephrase(b,true);
     b.hidden=false;
   }catch{}
 }
-async function rephrase(b,automatic=false) {
+async function rephrase(b) {
   const controller=rewrite=new AbortController();
   b.disabled=true;
   b.textContent='Đang thử cách diễn đạt khác…';
@@ -457,7 +462,7 @@ async function rephrase(b,automatic=false) {
   rewrite=null;
   b.hidden=true;
   if(!line || line===target.example) {
-    if(!automatic)message('Em thử chọn cụm từ khác để xem thêm cách mở rộng nhé.');
+    message('Chưa tìm được cách nói khác đủ sát ý của em.');
     return;
   }
   $('#alternative').innerHTML='<div class="idea-heading">Một cách nói khác</div>'+modelLine({...target,example:line});
@@ -466,10 +471,7 @@ function vocabCard(){
   return `<div class="word-main"><div><strong lang="en">${esc(target.term)}</strong> ${speaker(target.term,'Nghe từ gợi ý')}</div>
     <span lang="en" class="ipa">${esc(target.ipa)}</span><p>${esc(target.meaning)}</p></div>
     <div class="example personal">
-      <div class="idea-heading">${target.continuation?'Gợi ý nối thêm':'Phát triển từ ý của em'}</div>
-      ${basis(target)}
-      <p class="idea-cue">${esc(target.cue)}</p>
-      ${modelLine(target)}
+      ${guidance(target,true,false)}
       <div id="alternative"></div>
       ${btn('rephrase','Thử cách diễn đạt khác','text','hidden')}
     </div>
@@ -520,9 +522,11 @@ function vocabulary(){
     ${!solo() && turns().length===1 && info.relevant && info.covered.length>=4?'<p class="success">Em đã nêu nhiều ý nên lượt này không cần hỏi thêm.</p>':''}
     <p class="original" lang="en">${esc(round().question)}</p>
     ${!solo()?`<details class="prior"><summary>Xem lại câu trả lời của em</summary>${turns().map(t=>`<p lang="en">${esc(t.answer)}</p>${playback(t)}`).join('')}</details>`:''}
-    ${target?'':`<label class="field seed-idea">${solo()?'Ý của em':'Em nói rõ hơn một chút nhé'}
+    ${target?'<details class="adjust"><summary>Muốn diễn đạt ý khác?</summary>':''}
+    <label class="field seed-idea">${solo()?'Ý của em':'Em nói rõ hơn một chút nhé'}
       <span>${esc(round().hint)}</span><textarea id="seed-idea" rows="2" maxlength="1200" aria-describedby="seed-help" placeholder="Nhập câu trả lời hoặc vài ý chính…"></textarea></label>
-      <div class="muted" id="seed-help">Gợi ý sẽ đổi khi em sửa câu. ${btn('use-idea','Dùng câu mẫu','text')}</div>`}
+      <div class="muted" id="seed-help">Gợi ý sẽ đổi khi em sửa câu. ${solo()?btn('use-idea','Dùng câu mẫu','text'):'Câu trả lời đã ghi vẫn được giữ nguyên.'}</div>
+    ${target?'</details>':''}
     <div id="vocab-options" aria-live="polite">${vocabOptions()}</div>`));
   if(target)enableLocalRewrite();
   else $('#seed-idea').focus({preventScroll:true});
@@ -536,7 +540,9 @@ function advance() {
 }
 function advice(item){
   const data=analyze(item.round,coachingTurns(item));
-  if(item.vocab && !item.vocab.hit) return 'Thử đặt một câu khác với “'+item.vocab.target.term+'” rồi đối chiếu với ví dụ.';
+  if(item.vocab && !item.vocab.hit) return 'Chưa nhận ra “'+item.vocab.target.term+'” trong lần nói lại. Em kiểm tra bản ghi chữ nhé.';
+  if(item.vocab?.target?.answered)return 'Em đã bổ sung chi tiết cho ý của mình. Thử nghe lại hai lượt và nối chúng thành một câu trả lời.';
+  if(item.vocab?.target?.source)return item.vocab.target.tip;
   if(!item.turns.length) return 'Dùng lại cụm này với một trải nghiệm thật của em.';
   if(!data.relevant) return 'Thử trả lời trực tiếp bằng một hoạt động hoặc một lựa chọn cụ thể.';
   if(!data.covered.includes('why')) return 'Nghe lại xem em đã giải thích lý do cho lựa chọn của mình chưa.';
@@ -546,7 +552,7 @@ function advice(item){
 }
 function recap(item,i) {
   const data=analyze(item.round,coachingTurns(item));
-  const suggestion=item.vocab?.target?.cue?item.vocab.target:ideas(item.round,coachingTurns(item),item.recent)[0];
+  const suggestion=item.vocab?.target||ideas(item.round,coachingTurns(item),item.recent)[0];
   const all=[...item.turns,...(item.vocab?[item.vocab]:[])];
   return `<details class="recap" ${i===0?'open':''}>
     <summary>${i+1}. ${esc(item.round.name)} <small>${all.filter(t=>!t.seed).length} câu trả lời</small></summary>
@@ -577,7 +583,7 @@ function results(){
     </div>
     <p class="muted">${timed.length?'Thời gian tính từ khi mic bắt đầu ghi. Tiếng ồn có thể ảnh hưởng đến kết quả. ':''}Các gợi ý dựa trên lời chép và từ khóa, không dùng để chấm band IELTS.</p>
     ${session.map(recap).join('')}
-    <p class="muted">Nghe lại trước khi thoát. Bandwing sẽ xóa bản ghi khi em rời buổi luyện.</p>
+    ${answers.some(t=>t.url)?'<p class="muted">Nghe lại trước khi thoát. Bandwing sẽ xóa bản ghi khi em rời buổi luyện.</p>':''}
     <div class="actions">${btn('again',icon('replay')+' Luyện lại','solid')}${btn('home','Về Free Time')}</div>
   </section></div>`);
 }

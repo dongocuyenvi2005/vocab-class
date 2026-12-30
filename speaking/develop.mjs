@@ -3,7 +3,7 @@ import {activityIdeas} from './activities.mjs?v=6';
 // Build alternatives from this conversation only. Each entry couples one
 // expression to the reason, consequence or concrete detail it introduces.
 import {analyze,restKind,isUnclear} from './coach.mjs?v=6';
-import {wordFor,used,facingFear,stretchTerm} from './words.mjs?v=6';
+import {wordFor,used,facingFear,stretchTerm} from './words.mjs?v=7';
 
 const clean = s=>String(s??'').trim().replace(/\s+/g,' ');
 const fold = s=>clean(s).toLowerCase().normalize('NFD').replace(/\p{M}/gu,'')
