@@ -1,6 +1,7 @@
 'use strict';
 window.BWVocabVideo=(()=>{
   const esc=window.BWClass.esc;
+  const MAX_VIDEO_SECONDS=300;
   const control=(a,label,primary=false)=>'<button type="button" data-vv="'+a+'"'+(primary?' class="primary"':'')+'>'+label+'</button>';
   const time=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
   const shuffle=list=>{
@@ -17,7 +18,7 @@ window.BWVocabVideo=(()=>{
   function readJSON(key){try{return JSON.parse(localStorage.getItem(key)||'null')}catch{return null}}
   function validSaved(raw,n){
     const key=i=>Number.isInteger(i)&&i>=0&&i<n;
-    return !!(raw&&['watch','quiz','score'].includes(raw.phase)&&Number.isFinite(raw.at)&&raw.at>=0&&raw.at<=180&&
+    return !!(raw&&['watch','quiz','score'].includes(raw.phase)&&Number.isFinite(raw.at)&&raw.at>=0&&raw.at<=MAX_VIDEO_SECONDS&&
       Array.isArray(raw.seen)&&raw.seen.every(key)&&new Set(raw.seen).size===raw.seen.length&&
       (raw.focus===null||key(raw.focus))&&Number.isInteger(raw.attempt)&&raw.attempt>=0&&
       Array.isArray(raw.questions)&&Array.isArray(raw.answers)&&raw.answers.length<=raw.questions.length&&
@@ -136,7 +137,7 @@ window.BWVocabVideo=(()=>{
     function mergeRanges(ranges){
       const merged=[];
       for(const [a,b] of ranges.filter(r=>Array.isArray(r)&&r.length===2&&
-        Number.isFinite(r[0])&&Number.isFinite(r[1])&&r[0]>=0&&r[1]>r[0]&&r[1]<=180).sort((x,y)=>x[0]-y[0])){
+        Number.isFinite(r[0])&&Number.isFinite(r[1])&&r[0]>=0&&r[1]>r[0]&&r[1]<=MAX_VIDEO_SECONDS).sort((x,y)=>x[0]-y[0])){
         const last=merged[merged.length-1];
         if(last&&a<=last[1]+1e-6)last[1]=Math.max(last[1],b);else merged.push([a,b]);
       }
@@ -147,7 +148,7 @@ window.BWVocabVideo=(()=>{
     const track={
       maxSeen:Math.max(maxSeen,saved.seen.length),
       ranges:mergeRanges(Array.isArray(oldTrack?.ranges)?oldTrack.ranges:[]),
-      duration:Number.isFinite(oldTrack?.duration)&&oldTrack.duration>0&&oldTrack.duration<=180?oldTrack.duration:0,
+      duration:Number.isFinite(oldTrack?.duration)&&oldTrack.duration>0&&oldTrack.duration<=MAX_VIDEO_SECONDS?oldTrack.duration:0,
       ended:oldTrack?.ended===true,
       attemptId:uuidPattern.test(oldTrack?.attemptId||'')?oldTrack.attemptId:null,
       attemptLegacy:oldTrack?.attemptLegacy===true||(!oldTrack&&saved.phase!=='watch'),
@@ -177,7 +178,7 @@ window.BWVocabVideo=(()=>{
     function snapshot(){
       if(!trackingEnabled)return null;
       if(!track.ranges.length&&!track.maxSeen&&!track.ended&&!saved.at&&saved.phase==='watch')return null;
-      const watched=track.ranges.reduce((sum,[a,b])=>sum+Math.max(0,Math.min(b,track.duration||180)-a),0);
+      const watched=track.ranges.reduce((sum,[a,b])=>sum+Math.max(0,Math.min(b,track.duration||MAX_VIDEO_SECONDS)-a),0);
       const quizPhase=saved.phase!=='watch';
       if(quizPhase&&!track.attemptId)track.attemptId=newAttemptId();
       return {
@@ -264,7 +265,7 @@ window.BWVocabVideo=(()=>{
       if(track.duration)return;
       try{
         const d=player?.getDuration?.();
-        if(Number.isFinite(d)&&d>0&&d<=180)track.duration=d;
+        if(Number.isFinite(d)&&d>0&&d<=MAX_VIDEO_SECONDS)track.duration=d;
       }catch{}
     }
     function recordRange(a,b){
@@ -273,7 +274,7 @@ window.BWVocabVideo=(()=>{
       // inflate unique coverage. Clip duration is confirmed by the player.
       if(document.hidden||!Number.isFinite(a)||!Number.isFinite(b)||b<=a)return;
       updateDuration();
-      a=Math.max(a,0);b=Math.min(b,track.duration||180);
+      a=Math.max(a,0);b=Math.min(b,track.duration||MAX_VIDEO_SECONDS);
       if(b<=a)return;
       const ranges=track.ranges,lastRange=ranges[ranges.length-1];
       if(lastRange&&a>=lastRange[0]&&a<=lastRange[1]+1e-6)lastRange[1]=Math.max(lastRange[1],b);

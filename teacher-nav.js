@@ -10,7 +10,7 @@ window.BWTeacher=(()=>{
       overview,students:overview+'#students',
       vocab:'./?mode=teacher&class='+key,
       results:'./?mode=teacher&class='+key+'&view=results',
-      videoTracking:overview+'&view=video-tracking',
+      videoTracking:overview+'&view=video-tracking',videoEditor:'classes.html?view=video-editor',
       writing:'writing.html?mode=teacher&class='+key,
       foundation:'foundation.html?mode=teacher&class='+key,
       reading:'practice.html?skill=reading&class='+key,
@@ -37,11 +37,12 @@ window.BWTeacher=(()=>{
       const url=links(c.id);
       nav=link('classes.html','← Đổi lớp','pick')+
         '<a class="t-current" href="'+esc(url.overview)+'"'+(area==='overview'?' aria-current="page"':'')+'>'+esc(c.name)+(c.active?'':' · Đã ẩn')+'</a>'+
-        link(url.vocab,'Học từ','vocab')+(videoTrackingAllowed(c)?link(url.videoTracking,'Theo dõi video','video-tracking'):'')+link(url.writing,'Writing','writing')+link(url.reading,'Reading','reading')+link(url.listening,'Listening','listening')+
+        link(url.vocab,'Học từ','vocab')+(videoTrackingAllowed(c)?link(url.videoTracking,'Theo dõi video','video-tracking'):'')+link(url.videoEditor,'Quản lý video','video-editor')+link(url.writing,'Writing','writing')+link(url.reading,'Reading','reading')+link(url.listening,'Listening','listening')+
         (BWClass.foundationAllowed(c)?link(url.foundation,'Foundation','foundation'):'')+link(url.students,'Học sinh','students');
       document.title=c.name+' | '+({vocab:'Học từ',writing:'Writing',reading:'Reading',listening:'Listening',foundation:'Foundation',overview:'Lớp học','video-tracking':'Theo dõi video'}[area]||'Giáo viên')+' · Bandwing IELTS';
     }else{
-      nav=link('classes.html','Lớp học','pick');
+      nav=link('classes.html','Lớp học','pick')+link('classes.html?view=video-editor','Quản lý video','video-editor');
+      if(area==='video-editor')document.title='Quản lý video · Bandwing IELTS';
     }
     rail.insertAdjacentHTML('beforeend','<nav class="nav t-nav" aria-label="Quản lý lớp">'+nav+'</nav><div class="sidebottom"><button id="t-logout" type="button">Đăng xuất giáo viên</button></div>');
     const logout=document.getElementById('t-logout');

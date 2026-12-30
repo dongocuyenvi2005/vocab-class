@@ -18,9 +18,10 @@ async function home(){
  cs.sort((a,b)=>a.name.localeCompare(b.name,'vi',{numeric:true}));
  app.className='t-picker';
  const cards=cs.map(c=>'<a class="t-card" href="'+esc(T.links(c.id).overview)+'"><span><strong>'+esc(c.name)+'</strong><small>'+(c.bw_class_roster?.[0]?.count||0)+' học sinh</small></span>'+arrow+'</a>').join('');
- app.innerHTML='<div class="w-head"><div><h1>'+(hidden?'Lớp đã ẩn':'Chọn lớp')+'</h1></div><div class="w-actions">'+(hidden?btn('active-classes','← Lớp học'):btn('create-class-btn','+ Tạo lớp',true))+'</div></div>'+
+ app.innerHTML='<div class="w-head"><div><h1>'+(hidden?'Lớp đã ẩn':'Chọn lớp')+'</h1></div><div class="w-actions">'+btn('video-editor','Quản lý video')+(hidden?btn('active-classes','← Lớp học'):btn('create-class-btn','+ Tạo lớp',true))+'</div></div>'+
  '<div class="t-classes">'+(cards||'<div class="w-panel">Tạo lớp đầu tiên để thêm học sinh và giao bài.</div>')+'</div>';
  bind('active-classes',()=>location.href='classes.html');
+ bind('video-editor',()=>location.href='classes.html?view=video-editor');
  bind('create-class-btn',()=>{
    app.className='';
    app.innerHTML=head('Tạo lớp','Ví dụ: IELTS 10, IEC',btn('back','← Danh sách lớp'))+'<div class="w-panel w-auth"><form id="create-class" class="w-form"><label>Tên lớp<input name="name" required maxlength="100"></label><button class="primary">Tạo lớp</button></form></div>';
@@ -82,7 +83,7 @@ async function openClass(id){
  const skill=(key,title,detail,art)=>'<a class="t-skill" href="'+esc(links[key])+'"><span><strong>'+title+'</strong><small>'+detail+'</small>'+arrow+'</span><img alt="" src="retro-penguin.svg#'+art+'"></a>';
  const skills=skill('vocab','Học từ',vocab+' bộ từ','manage')+skill('writing','Writing',writing+' đề','writing')+skill('reading','Reading',reading+' passage','manage')+skill('listening','Listening',listening+' đề','listening')+(B.foundationAllowed(c)?skill('foundation','Foundation','Đầu vào · 10 Unit','classes'):'');
  app.className='t-class';
- app.innerHTML=head(c.name,roster.filter(x=>x.active).length+' học sinh'+(c.active?'':' · Đã ẩn'),(T.videoTrackingAllowed(c)?btn('video-tracking','Theo dõi video'):'')+btn('rename-class','Đổi tên lớp')+btn('toggle',c.active?'Ẩn lớp':'Mở lớp',!c.active))+
+ app.innerHTML=head(c.name,roster.filter(x=>x.active).length+' học sinh'+(c.active?'':' · Đã ẩn'),(T.videoTrackingAllowed(c)?btn('video-editor','Quản lý video')+btn('video-tracking','Theo dõi video'):'')+btn('rename-class','Đổi tên lớp')+btn('toggle',c.active?'Ẩn lớp':'Mở lớp',!c.active))+
  '<div class="t-skills">'+skills+'</div>'+
  '<section class="w-panel t-roster" id="students"><div class="t-roster-top"><h2>Danh sách học sinh</h2><button id="add-students" class="primary" aria-expanded="false" aria-controls="roster-add">+ Thêm học sinh</button></div>'+
  '<form id="roster-add" class="w-form" hidden><label>Họ tên, mỗi dòng một học sinh<textarea name="names" required placeholder="Nguyễn Văn An&#10;Trần Minh Anh"></textarea></label><small>Thêm ký hiệu phân biệt nếu có học sinh trùng tên. Học sinh đăng nhập bằng đúng tên này.</small><div><button class="primary">Lưu danh sách</button></div></form>'+
@@ -90,6 +91,7 @@ async function openClass(id){
  (roster.map(r=>'<tr><td>'+esc(r.name)+(r.archived_at?' (đã xóa tạm)':r.active?'':' (đã ẩn)')+'</td><td>'+(claimedSet.has(r.id)?'Đã mở':'Chưa mở')+'</td><td>'+(r.archived_at?'':'<button data-roster="'+esc(r.id)+'">'+(r.active?'Ẩn':'Mở')+'</button>')+' <button type="button" style="color:#a31e32" data-remove-student="'+esc(r.id)+'">Xóa</button></td></tr>').join('')||'<tr><td colspan="3">Chưa có học sinh.</td></tr>')+
  '</tbody></table></div></section>';
  bind('video-tracking',()=>location.href=links.videoTracking);
+ bind('video-editor',()=>location.href=links.videoEditor);
  bind('add-students',()=>{
    const row=$('roster-add');row.hidden=!row.hidden;
    $('add-students').setAttribute('aria-expanded',String(!row.hidden));
@@ -138,8 +140,14 @@ async function openClass(id){
    if(!ses||!must(await db.from('ev_admins').select('user_id').eq('user_id',ses.user.id).maybeSingle())){
      location.replace('./?login=teacher');return;
    }
-   const selected=params.get('class');
-   if(selected)await openClass(selected);else await home();
+   if(view==='video-editor'){
+     app.className='';T.mount(db,null,'video-editor');
+     if(!window.BWVideoEditor)throw Error('Không tải được trình quản lý video. Hãy tải lại trang.');
+     await window.BWVideoEditor.mount(db,app,note);
+   }else{
+     const selected=params.get('class');
+     if(selected)await openClass(selected);else await home();
+   }
  }catch(e){
    app.innerHTML='<div class="w-panel"><h2>Chưa tải được lớp học</h2><a href="classes.html">Về danh sách lớp</a></div>';
    note(e.message||String(e),true);
