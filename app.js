@@ -174,7 +174,7 @@ function openVocabVideoLesson(lesson,lessons,profile,token){
     '<div class="vv-profile"><span>'+esc(profile.name)+' · '+esc(profile.class_name)+'</span>'+button('change-class-profile','Đổi học sinh')+'</div></div><div id="vv-lesson"></div></div>');
   bind('vv-back-list',()=>renderVocabVideoCatalog(lessons,profile,token));
   bind('change-class-profile',switchVocabStudent);
-  closeVocabVideo=window.BWVocabVideo.mount($('vv-lesson'),lesson,profile.roster_id);
+  closeVocabVideo=window.BWVocabVideo.mount($('vv-lesson'),lesson,profile.roster_id,payload=>B.rpc(db,'bw_vocab_video_save',{p_code:profile.code,...payload}));
   window.scrollTo(0,0);
 }
 window.addEventListener('storage',e=>{

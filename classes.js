@@ -63,6 +63,11 @@ async function openClass(id){
  const c=await T.selected(db,id);
  if(!c)return;
  if(view==='vocab-library'||view==='writing-library')return library(c,view.split('-')[0]);
+ if(view==='video-tracking'){
+   if(!T.videoTrackingAllowed(c)){location.replace(T.links(c.id).overview);return;}
+   T.mount(db,c,'video-tracking');
+   return BWVideoTracking.mount(db,c,app,note);
+ }
  T.mount(db,c,'overview');
  const count=async q=>{const result=await q;must(result);return result.count;};
  const [roster,claimed,vocab,writing,listening,reading]=await Promise.all([
@@ -77,13 +82,14 @@ async function openClass(id){
  const skill=(key,title,detail,art)=>'<a class="t-skill" href="'+esc(links[key])+'"><span><strong>'+title+'</strong><small>'+detail+'</small>'+arrow+'</span><img alt="" src="retro-penguin.svg#'+art+'"></a>';
  const skills=skill('vocab','Học từ',vocab+' bộ từ','manage')+skill('writing','Writing',writing+' đề','writing')+skill('reading','Reading',reading+' passage','manage')+skill('listening','Listening',listening+' đề','listening')+(B.foundationAllowed(c)?skill('foundation','Foundation','Đầu vào · 10 Unit','classes'):'');
  app.className='t-class';
- app.innerHTML=head(c.name,roster.filter(x=>x.active).length+' học sinh'+(c.active?'':' · Đã ẩn'),btn('rename-class','Đổi tên lớp')+btn('toggle',c.active?'Ẩn lớp':'Mở lớp',!c.active))+
+ app.innerHTML=head(c.name,roster.filter(x=>x.active).length+' học sinh'+(c.active?'':' · Đã ẩn'),(T.videoTrackingAllowed(c)?btn('video-tracking','Theo dõi video'):'')+btn('rename-class','Đổi tên lớp')+btn('toggle',c.active?'Ẩn lớp':'Mở lớp',!c.active))+
  '<div class="t-skills">'+skills+'</div>'+
  '<section class="w-panel t-roster" id="students"><div class="t-roster-top"><h2>Danh sách học sinh</h2><button id="add-students" class="primary" aria-expanded="false" aria-controls="roster-add">+ Thêm học sinh</button></div>'+
  '<form id="roster-add" class="w-form" hidden><label>Họ tên, mỗi dòng một học sinh<textarea name="names" required placeholder="Nguyễn Văn An&#10;Trần Minh Anh"></textarea></label><small>Thêm ký hiệu phân biệt nếu có học sinh trùng tên. Học sinh đăng nhập bằng đúng tên này.</small><div><button class="primary">Lưu danh sách</button></div></form>'+
  '<div class="tablewrap"><table><thead><tr><th>Họ tên</th><th>Hồ sơ</th><th>Thao tác</th></tr></thead><tbody>'+
  (roster.map(r=>'<tr><td>'+esc(r.name)+(r.archived_at?' (đã xóa tạm)':r.active?'':' (đã ẩn)')+'</td><td>'+(claimedSet.has(r.id)?'Đã mở':'Chưa mở')+'</td><td>'+(r.archived_at?'':'<button data-roster="'+esc(r.id)+'">'+(r.active?'Ẩn':'Mở')+'</button>')+' <button type="button" style="color:#a31e32" data-remove-student="'+esc(r.id)+'">Xóa</button></td></tr>').join('')||'<tr><td colspan="3">Chưa có học sinh.</td></tr>')+
  '</tbody></table></div></section>';
+ bind('video-tracking',()=>location.href=links.videoTracking);
  bind('add-students',()=>{
    const row=$('roster-add');row.hidden=!row.hidden;
    $('add-students').setAttribute('aria-expanded',String(!row.hidden));
@@ -140,3 +146,4 @@ async function openClass(id){
  }
 })();
 })();
+

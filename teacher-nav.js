@@ -2,12 +2,15 @@
 // The selected class is part of each URL, so two tabs can manage different classes.
 window.BWTeacher=(()=>{
   const esc=BWClass.esc;
+  const videoTrackingClasses=new Set(['0f7daece-d205-4a16-b669-e1c232a6e2c0','30244fd8-bba1-49f5-9893-d9a4ce79e7a7']);
+  function videoTrackingAllowed(c){return !!c?.active&&videoTrackingClasses.has(c.id);}
   function links(id){
     const key=encodeURIComponent(id), overview='classes.html?class='+key;
     return {
       overview,students:overview+'#students',
       vocab:'./?mode=teacher&class='+key,
       results:'./?mode=teacher&class='+key+'&view=results',
+      videoTracking:overview+'&view=video-tracking',
       writing:'writing.html?mode=teacher&class='+key,
       foundation:'foundation.html?mode=teacher&class='+key,
       reading:'practice.html?skill=reading&class='+key,
@@ -34,9 +37,9 @@ window.BWTeacher=(()=>{
       const url=links(c.id);
       nav=link('classes.html','← Đổi lớp','pick')+
         '<a class="t-current" href="'+esc(url.overview)+'"'+(area==='overview'?' aria-current="page"':'')+'>'+esc(c.name)+(c.active?'':' · Đã ẩn')+'</a>'+
-        link(url.vocab,'Học từ','vocab')+link(url.writing,'Writing','writing')+link(url.reading,'Reading','reading')+link(url.listening,'Listening','listening')+
+        link(url.vocab,'Học từ','vocab')+(videoTrackingAllowed(c)?link(url.videoTracking,'Theo dõi video','video-tracking'):'')+link(url.writing,'Writing','writing')+link(url.reading,'Reading','reading')+link(url.listening,'Listening','listening')+
         (BWClass.foundationAllowed(c)?link(url.foundation,'Foundation','foundation'):'')+link(url.students,'Học sinh','students');
-      document.title=c.name+' | '+({vocab:'Học từ',writing:'Writing',reading:'Reading',listening:'Listening',foundation:'Foundation',overview:'Lớp học'}[area]||'Giáo viên')+' · Bandwing IELTS';
+      document.title=c.name+' | '+({vocab:'Học từ',writing:'Writing',reading:'Reading',listening:'Listening',foundation:'Foundation',overview:'Lớp học','video-tracking':'Theo dõi video'}[area]||'Giáo viên')+' · Bandwing IELTS';
     }else{
       nav=link('classes.html','Lớp học','pick');
     }
@@ -60,5 +63,6 @@ window.BWTeacher=(()=>{
   window.addEventListener('pageshow',event=>{
     if(event.persisted && (document.body.classList.contains('teacher-mode')||document.querySelector('#modal[open],#teacher-form')))location.reload();
   });
-  return {links,selected,mount,goHome,shared};
+  return {links,selected,mount,goHome,shared,videoTrackingAllowed};
 })();
+

@@ -33,7 +33,7 @@ window.BWVocabVideo=(()=>{
     });
     return apiWait;
   }
-  function mount(host,lesson,roster){
+  function mount(host,lesson,roster,report){
     const {id,title,words}=lesson;
     const indices=words.map((_,i)=>i);
     // Only enable captions and word stops after the source audio has been checked.
@@ -69,11 +69,159 @@ window.BWVocabVideo=(()=>{
           (raw.phase!=='score'||raw.answers.length===words.length))))saved=raw;
     }catch{}
     if(!verified&&saved.phase==='watch')saved.focus=null;
+    // Keep the existing local lesson state and resume position. Tracking adds only
+    // measurement metadata and a separate durable outbox; no profile code is stored here.
+    const trackingCache=cache+':sync';
+    const trackingEnabled=typeof report==='function';
+    const activityWasLocal=saved.at>0||saved.seen.length>0||saved.phase!=='watch';
+    const uuidPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    function newAttemptId(){
+      if(window.crypto?.randomUUID)return window.crypto.randomUUID();
+      const bytes=new Uint8Array(16);
+      if(window.crypto?.getRandomValues)window.crypto.getRandomValues(bytes);
+      else for(let n=0;n<16;n++)bytes[n]=Math.floor(Math.random()*256);
+      bytes[6]=(bytes[6]&15)|64;bytes[8]=(bytes[8]&63)|128;
+      const h=Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
+      return h.slice(0,8)+'-'+h.slice(8,12)+'-'+h.slice(12,16)+'-'+h.slice(16,20)+'-'+h.slice(20);
+    }
+    function mergeRanges(ranges){
+      const merged=[];
+      for(const [a,b] of ranges.filter(r=>Array.isArray(r)&&r.length===2&&
+        Number.isFinite(r[0])&&Number.isFinite(r[1])&&r[0]>=0&&r[1]>r[0]&&r[1]<=180).sort((x,y)=>x[0]-y[0])){
+        const last=merged[merged.length-1];
+        if(last&&a<=last[1]+1e-6)last[1]=Math.max(last[1],b);else merged.push([a,b]);
+      }
+      return merged;
+    }
+    const oldTrack=saved.tracking&&typeof saved.tracking==='object'?saved.tracking:null;
+    const maxSeen=Number.isInteger(oldTrack?.maxSeen)&&oldTrack.maxSeen>=0&&oldTrack.maxSeen<=words.length?oldTrack.maxSeen:0;
+    const track={
+      maxSeen:Math.max(maxSeen,saved.seen.length),
+      ranges:mergeRanges(Array.isArray(oldTrack?.ranges)?oldTrack.ranges:[]),
+      duration:Number.isFinite(oldTrack?.duration)&&oldTrack.duration>0&&oldTrack.duration<=180?oldTrack.duration:0,
+      ended:oldTrack?.ended===true,
+      attemptId:uuidPattern.test(oldTrack?.attemptId||'')?oldTrack.attemptId:null,
+      attemptLegacy:oldTrack?.attemptLegacy===true||(!oldTrack&&saved.phase!=='watch'),
+      legacyWatch:oldTrack?.legacyWatch===true||(!oldTrack&&activityWasLocal)
+    };
+    if(saved.phase!=='watch'&&!track.attemptId)track.attemptId=newAttemptId();
+    saved.tracking=track;
     const get=s=>host.querySelector(s);
     const alive=()=>!closed&&host.isConnected;
     let closed=false,player,ready=false,playing=false,serial=0,clock,deadline,bufferWatch,speechSeq=0;
     let current=null,last=0,stamp=-1,focus=null,manual=false,manualIndex=0,loadedAt=0,replayEnd=null,seekDeadline=0,pendingSpeech=null,pauseTimer,lastTick=0;
-    function save(){try{localStorage.setItem(cache,JSON.stringify(saved))}catch{}}
+    // Flush at useful events and at most once per ~8s of ordinary playback.
+    // If offline or unmounted during transmission, the unsent state stays in this
+    // roster/lesson/version's outbox and resumes automatically on the next visit.
+    let syncBusy=false,syncTimer=null,lastSync=0,queueMemory={pending:[],acked:{}};
+    function readQueue(){
+      try{
+        const q=JSON.parse(localStorage.getItem(trackingCache)||'null');
+        if(q&&Array.isArray(q.pending)&&q.acked&&typeof q.acked==='object')queueMemory=q;
+      }catch{}
+      return queueMemory;
+    }
+    function writeQueue(q){
+      queueMemory=q;
+      try{localStorage.setItem(trackingCache,JSON.stringify(q))}catch{}
+    }
+    function snapshot(){
+      if(!trackingEnabled)return null;
+      if(!track.ranges.length&&!track.maxSeen&&!track.ended&&!saved.at&&saved.phase==='watch')return null;
+      const watched=track.ranges.reduce((sum,[a,b])=>sum+Math.max(0,Math.min(b,track.duration||180)-a),0);
+      const quizPhase=saved.phase!=='watch';
+      if(quizPhase&&!track.attemptId)track.attemptId=newAttemptId();
+      return {
+        p_lesson_id:id,p_lesson_version:lesson.version,p_seen:track.maxSeen,
+        p_watched_seconds:track.ranges.length?Math.round(watched*100)/100:null,
+        p_duration_seconds:track.duration,
+        p_watch_completed:track.ended,p_phase:saved.phase,
+        p_quiz_answered:quizPhase?saved.answers.length:0,
+        p_quiz_score:saved.phase==='score'?saved.questions.reduce((sum,q,i)=>sum+Number(saved.answers[i]===q.i),0):null,
+        p_attempt_id:quizPhase?track.attemptId:null,
+        p_legacy:quizPhase?track.attemptLegacy:track.legacyWatch
+      };
+    }
+    function enqueue(payload){
+      if(!payload)return;
+      const key=payload.p_attempt_id||'watch',sig=JSON.stringify(payload),q=readQueue();
+      const previous=q.pending.findIndex(item=>item.key===key);
+      if(previous>=0){
+        if(q.pending[previous].sig===sig)return;
+        q.pending[previous]={key,sig,payload};
+      }else{
+        if(q.acked[key]===sig)return;
+        q.pending.push({key,sig,payload});
+      }
+      writeQueue(q);
+    }
+    function syncNotice(show){
+      if(!alive())return;
+      let notice=get('[data-vv-sync]');
+      if(!show){notice?.remove();return;}
+      if(!notice){
+        notice=document.createElement('small');notice.dataset.vvSync='';
+        notice.setAttribute('role','status');notice.textContent='Tiến độ đã lưu trên thiết bị, sẽ tự đồng bộ khi kết nối lại.';
+        host.append(notice);
+      }
+    }
+    async function flush(){
+      if(!trackingEnabled||syncBusy)return;
+      clearTimeout(syncTimer);syncTimer=null;syncBusy=true;
+      let failed=false;
+      try{
+        while(true){
+          const item=readQueue().pending[0];if(!item)break;
+          await report(item.payload);
+          const q=readQueue();
+          const same=q.pending.findIndex(other=>other.key===item.key&&other.sig===item.sig);
+          if(same>=0)q.pending.splice(same,1);
+          q.acked[item.key]=item.sig;
+          const keys=Object.keys(q.acked);
+          // Keep a modest cache: the DB deduplicates UUIDs if an older attempt resyncs.
+          if(keys.length>50)for(const k of keys.slice(0,keys.length-50))delete q.acked[k];
+          writeQueue(q);
+        }
+        syncNotice(false);
+      }catch{failed=true;syncNotice(true)}
+      finally{
+        syncBusy=false;lastSync=Date.now();
+        if(!closed&&readQueue().pending.length)
+          syncTimer=setTimeout(flush,failed?15000:0);
+      }
+    }
+    function scheduleSync(immediate=false){
+      if(!trackingEnabled||!readQueue().pending.length)return;
+      if(immediate){clearTimeout(syncTimer);syncTimer=null;void flush();return;}
+      if(syncTimer===null&&!syncBusy)syncTimer=setTimeout(flush,Math.max(200,8000-(Date.now()-lastSync)));
+    }
+    function save(immediate=false){
+      track.maxSeen=Math.max(track.maxSeen,saved.seen.length);
+      saved.tracking=track;
+      const payload=snapshot();
+      try{localStorage.setItem(cache,JSON.stringify(saved))}catch{}
+      enqueue(payload);scheduleSync(immediate);
+    }
+    function updateDuration(){
+      if(track.duration)return;
+      try{
+        const d=player?.getDuration?.();
+        if(Number.isFinite(d)&&d>0&&d<=180)track.duration=d;
+      }catch{}
+    }
+    function recordRange(a,b){
+      // A range comes only from continuous, visible YouTube PLAYING ticks;
+      // seeking, replaying an already-covered interval and manual review do not
+      // inflate unique coverage. Clip duration is confirmed by the player.
+      if(document.hidden||!Number.isFinite(a)||!Number.isFinite(b)||b<=a)return;
+      updateDuration();
+      a=Math.max(a,0);b=Math.min(b,track.duration||180);
+      if(b<=a)return;
+      const ranges=track.ranges,lastRange=ranges[ranges.length-1];
+      if(lastRange&&a>=lastRange[0]&&a<=lastRange[1]+1e-6)lastRange[1]=Math.max(lastRange[1],b);
+      else track.ranges=mergeRanges([...ranges,[a,b]]);
+      track.legacyWatch=false;
+    }
     function quiet(){pendingSpeech=null;clearTimeout(pauseTimer);speechSeq++;window.speechSynthesis?.cancel()}
     function unlockPauseControls(){
       host.querySelectorAll('[data-vv=speak],[data-vv=repeat],[data-vv=continue]').forEach(b=>b.disabled=false);
@@ -153,7 +301,8 @@ window.BWVocabVideo=(()=>{
       playing=false;replayEnd=null;seekDeadline=0;
       focus=i;saved.focus=i;
       if(!saved.seen.includes(i))saved.seen.push(i);
-      save();caption(context);notebook();
+      if(speakNow)track.legacyWatch=false;
+      save(true);caption(context);notebook();
       const w=words[i],box=get('.vv-term');
       box.hidden=false;
       box.innerHTML='<div class="vv-definition"><strong lang="en">'+esc(w.en)+'</strong>'+
@@ -179,6 +328,7 @@ window.BWVocabVideo=(()=>{
       const now=performance.now(),before=last;
       const rate=player.getPlaybackRate?.()||1;
       const continuous=t>=before&&t-before<=Math.max(.42,(now-lastTick)*rate/1000+.24);
+      if(continuous)recordRange(before,t);
       last=t;lastTick=now;saved.at=t;
       if(Math.floor(t)!==stamp){stamp=Math.floor(t);save()}
       if(replayEnd!==null&&continuous&&before<replayEnd.stop&&t>=replayEnd.stop){const item=replayEnd;reveal(item.word,item);return}
@@ -232,7 +382,7 @@ window.BWVocabVideo=(()=>{
           playerVars:{origin:location.origin,playsinline:1,rel:0,fs:0,start:Math.floor(loadedAt),hl:'vi',cc_lang_pref:'en'},
           events:{
             onReady:e=>{
-              if(!valid())return;clearTimeout(deadline);ready=true;
+              if(!valid())return;clearTimeout(deadline);ready=true;updateDuration();
               const frame=e.target.getIframe();frame.title=title;
               get('.vv-error').hidden=true;
               host.querySelectorAll('[data-vv=repeat],[data-vv=continue]').forEach(b=>b.disabled=false);
@@ -241,9 +391,9 @@ window.BWVocabVideo=(()=>{
             onStateChange:e=>{
               if(!valid())return;
               clearTimeout(bufferWatch);
-              if(e.data===0){startQuiz();return}
+              if(e.data===0){if(playing)tick();updateDuration();track.ended=true;track.legacyWatch=false;startQuiz();return}
               playing=e.data===1;
-              if(e.data===2){finishPause();return}
+              if(e.data===2){finishPause();save(true);return}
               if(playing){
                 if(focus!==null)resetFocus();
                 last=player.getCurrentTime();lastTick=performance.now();
@@ -277,7 +427,9 @@ window.BWVocabVideo=(()=>{
         const opts=shuffle([i,...shuffle(indices.filter(v=>v!==i)).slice(0,3)]);
         return {i,reverse,opts};
       });
-      saved.answers=[];saved.attempt++;save();quiz();
+      saved.answers=[];saved.attempt++;
+      track.attemptId=newAttemptId();track.attemptLegacy=false;
+      save(true);quiz();
       window.scrollTo(0,0);
     }
     function quiz(){
@@ -294,11 +446,11 @@ window.BWVocabVideo=(()=>{
       form.onsubmit=e=>{
         e.preventDefault();if(!form.isConnected||saved.answers.length!==pos)return;
         const selected=form.querySelector('input:checked');if(!selected)return;
-        saved.answers.push(Number(selected.value));save();quiz();
+        saved.answers.push(Number(selected.value));track.attemptLegacy=false;save();quiz();
       };
     }
     function result(){
-      saved.phase='score';save();
+      saved.phase='score';save(true);
       const score=saved.questions.reduce((total,q,i)=>total+Number(saved.answers[i]===q.i),0);
       host.innerHTML='<section class="vv-test"><div class="vv-bar"><h1>Kết quả</h1><strong>'+score+' / '+words.length+' câu đúng</strong></div>'+
         '<div class="vv-result-actions">'+control('again','Làm lại · Đảo chiều',true)+control('restart','Xem lại video')+'</div>'+
@@ -323,7 +475,7 @@ window.BWVocabVideo=(()=>{
         case 'retry':watch();break;
         case 'manual':fallback();break;
         case 'step':if(++manualIndex===manualWords.length)startQuiz();else reveal(manualWords[manualIndex]);break;
-        case 'restart':saved=empty();save();watch();break;
+        case 'restart':save(true);saved=empty();track.attemptId=null;track.attemptLegacy=false;track.legacyWatch=false;save(true);watch();break;
         case 'speak':if(focus!==null){if(manual)say(focus);else requestPauseSpeech(focus)}break;
         case 'repeat':if(verified&&focus!==null){const c=byWord(focus);playFrom(c.start,c)}break;
         case 'continue':playFrom();break;
@@ -331,13 +483,19 @@ window.BWVocabVideo=(()=>{
       }
     }
     function visibility(){
-      if(document.hidden&&alive()&&saved.phase==='watch'){
-        quiet();if(playing&&ready)player.pauseVideo();save();
+      if(document.hidden&&alive()){
+        if(saved.phase==='watch'){quiet();if(playing&&ready)player.pauseVideo();}
+        save(true);
       }
     }
+    const online=()=>scheduleSync(true);
     host.addEventListener('click',click);document.addEventListener('visibilitychange',visibility);
+    window.addEventListener('online',online);
+    if(activityWasLocal||track.maxSeen||track.ranges.length||track.ended||readQueue().pending.length)save(true);
     if(saved.phase==='score')result();else if(saved.phase==='quiz')quiz();else watch();
-    return ()=>{closed=true;save();destroyPlayer();host.removeEventListener('click',click);document.removeEventListener('visibilitychange',visibility)};
+    return ()=>{save(true);closed=true;clearTimeout(syncTimer);destroyPlayer();
+      host.removeEventListener('click',click);document.removeEventListener('visibilitychange',visibility);
+      window.removeEventListener('online',online);};
   }
   return Object.freeze({mount});
 })();
