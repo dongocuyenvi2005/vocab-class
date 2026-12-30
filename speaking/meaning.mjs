@@ -1,7 +1,7 @@
 // Extra check for paraphrases. Never start a model download, accept generated
 // questions, or send a transcript to an inference endpoint. The rule-based
 // planner works on its own whenever the device cannot answer promptly.
-import {nextFollowup} from './coach.mjs';
+import {nextFollowup} from './coach.mjs?v=6';
 
 export async function checkMeaning(round,turns,first,signal,limit=1800) {
   const engine=globalThis.LanguageModel;

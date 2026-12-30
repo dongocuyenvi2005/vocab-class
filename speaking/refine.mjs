@@ -1,7 +1,7 @@
 // Optional local rewrite for a hobby outside the lesson's usual patterns.
 // An uncertain result should leave the existing lesson unchanged.
-import {used,stretchTerm,facingFear} from './words.mjs?v=4';
-import {analyze} from './coach.mjs';
+import {used,stretchTerm,facingFear} from './words.mjs?v=6';
+import {analyze} from './coach.mjs?v=6';
 
 const words = s => s.normalize('NFKC').toLowerCase().replace(/['’]/g,'')
   .replace(/[^\p{L}\d]+/gu,' ').trim()

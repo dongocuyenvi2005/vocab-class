@@ -190,6 +190,8 @@ test('solo Quick Response, all 5 follow-up seeds, custom rich seed, and all voca
   await click('focus',2);
   for(let i=0;i<5;i++){
     choose(i);await click('type-start');screen('vocabulary');assert.ok(!btn('skip-word'));
+    assert.equal(list('.chip').length,0);
+    assert.ok($('#seed-idea'));await click('use-idea');
     for(let j=0;j<3;j++){await click('word',j);assert.equal(list('.chip')[j].textContent,$('.word-main strong').textContent);}
     const example=$('.example span').textContent;
     await click('challenge');screen('review');await answer(example);screen('results');
@@ -318,4 +320,31 @@ test('a replay rotates home suggestions while chip choices and recap keep the sa
   }
   assert.notEqual(...words);
   await click('home');
+});
+
+test('an unclear answer has no default chips, an explicit idea can be edited without changing a reply',async()=>{
+  await click('guided');await click('type-start');
+  await answer('I don’t know.');await answer('I really don’t know.');
+  screen('vocabulary');
+  assert.equal(list('.chip').length,0);
+  assert.ok(!btn('challenge'));
+  const field=$('#seed-idea');
+  function seed(value){
+    field.value=value;
+    doc.emit('input',{target:field});
+    assert.ok(!btn('challenge'));
+    doc.emit('keydown',{target:field,key:'Enter'});
+    assert.equal($('#seed-idea'),field);
+  }
+  seed('I listen to music because I feel sad.');
+  assert.equal($('.word-main strong').textContent,'lift my mood');
+  assert.equal($('.basis q').textContent,'sad');
+  seed('I listen to music to improve my English.');
+  assert.equal($('.word-main strong').textContent,'pick up new words');
+  assert.equal($('.basis q').textContent,'English');
+  assert.doesNotMatch($('.prior').textContent,/music/);
+  await click('word',1);
+  assert.equal($('#seed-idea').value,'I listen to music to improve my English.');
+  await click('challenge');assert.equal($('#answer').value,'');
+  await exit();
 });

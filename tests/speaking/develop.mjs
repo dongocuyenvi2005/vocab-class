@@ -58,7 +58,7 @@ test('a place does not override a specific hobby, fatigue, sleep or a negative p
 test('all five questions keep objects, people, time, and tense',()=>{
   for(const [id,first,pattern] of [
     ['after','I like play badminton with my sister.',/playing badminton with my sister.*shuttlecock/],
-    ['weekend','On Sundays I read detective novels.',/Sundays.*detective novels.*get lost in a book/],
+    ['weekend','On Sundays I read detective novels.',/Sundays.*detective novels.*pick up on clues/],
     ['company','I prefer spending time on my own.',/at my own pace/],
     ['childhood','I used to ride my bike with my dad.',/my dad.*brings back memories/],
     ['try','I’d like to learn to play the guitar.',/guitar.*whole song/],

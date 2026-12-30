@@ -1,7 +1,9 @@
+import {details,quote,vietOpening,fragment} from './context.mjs?v=6';
+import {activityIdeas} from './activities.mjs?v=6';
 // Build alternatives from this conversation only. Each entry couples one
 // expression to the reason, consequence or concrete detail it introduces.
-import {analyze,restKind} from './coach.mjs';
-import {wordFor,used,facingFear,stretchTerm} from './words.mjs?v=4';
+import {analyze,restKind,isUnclear} from './coach.mjs?v=6';
+import {wordFor,used,facingFear,stretchTerm} from './words.mjs?v=6';
 
 const clean = s=>String(s??'').trim().replace(/\s+/g,' ');
 const fold = s=>clean(s).toLowerCase().normalize('NFD').replace(/\p{M}/gu,'')
@@ -50,6 +52,8 @@ function opening(round,first,info,kind) {
     if(home)return 'After school, I usually go straight home to rest.';
     return 'After school, I usually take a little time to relax.';
   }
+  const translated=vietOpening(first,round.id,info.activity);
+  if(translated)return translated;
   const s=first.replace(/^(?:(?:erm|hmm|uh|um|well)[, ]+)+/i,'')
     .replace(/\b(go|come|get|head|went|came|got|going|coming|back) (?:to |to my )home\b/gi,'$1 home')
     .replace(/\bwant (go|play|watch|read|sleep|relax|rest|try|learn)\b/gi,'want to $1')
@@ -64,12 +68,18 @@ function opening(round,first,info,kind) {
     .replace(/\blisten music\b/gi,'listen to music')
     .replace(/\bplay (piano|guitar|violin)\b/i,'play the $1')
     .replace(/\bplay (?:the )?(?:badminton|football|tennis|basketball)\b/gi,x=>x.replace(/the /i,''))
-    .replace(/\b(?:cause|cuz)\b/i,'because');
+    .replace(/\b(?:cause|cuz)\b/i,'because')
+    .replace(/^(I (?:like|love|enjoy|prefer)) (swim|run|dance|ride|make|write|bake|paint|work|sing|edit|build|collect|study)\b/i,(_,lead,verb)=>lead+' '+({swim:'swimming',run:'running'}[verb]||verb.replace(/e$/,'')+'ing'))
+    .replace(/^(I (?:usually |often |sometimes )?)(?:playing|watching|listening|going|reading|cooking|studying)\b/i,x=>x.replace(/ing$/i,''));
   if(/^(?:i\b|i['’]|im |id |my |we |on |at |after |before |every|sometimes |usually |when |most |as a |in my |these days|once |if |it depends|it varies|there |one |during |to be honest|personally|for me|although |back then|whenever |by the time )/i.test(s))return sentence(s);
   if(round.id==='company' && /^(?:alone|by myself|on my own|with .+|in a group)$/.test(a))
     return sentence('I prefer spending my free time '+s.toLowerCase().replace(/[.!?]+$/,''));
   if(info.activity && !/^(?:i (?:dont|do not|cant|never)|no|nothing|i have no idea)\b/.test(a)){
-    const activity=info.activity.replace(/\byour (dog|cat)\b/,'my $1');
+    const activity=info.activity.replace(/\byour\b/g,'my');
+    if(/^(?:playing|building|making|listening to|watching|reading|collecting|editing|repairing|fixing|going|cooking|painting|looking after|cycling|writing|practi[cs]ing|studying|walking|working|singing|taking)\b/i.test(s)){
+      const lead=round.id==='try'?'I’d love to try ':round.id==='childhood'?'When I was little, I enjoyed ':round.id==='company'?'I prefer ':'I enjoy ';
+      return sentence(lead+s[0].toLowerCase()+s.slice(1));
+    }
 
     if(round.id==='try')return sentence('I’d love to try '+activity);
     if(round.id==='childhood')return sentence('When I was little, I loved '+activity);
@@ -86,7 +96,7 @@ function expand(base,turns,round,kind) {
   let value=base;
   for(const t of turns.slice(1)) {
     if(value.length>195)break;
-    let s=clean(t.answer).replace(/^(?:well|um|uh|yes|yeah|no)[, ]+/i,'').replace(/[.?!]+$/,'');
+    let s=fragment(clean(t.answer),t.id).replace(/^(?:well|um|uh|yes|yeah|no)[, ]+/i,'').replace(/[.?!]+$/,'');
     if(!s || /[<>]|https?:/i.test(s) || s.length>130 || fold(value).includes(fold(s)))continue;
     const lowerInitial=x=>x.replace(/^(It|My|We|The|That|There|School|A|An|Half|At|On|In|Before|After|With|About|Around|For|Every|To|Most|Usually|Twice|Once|Whenever|Sometimes|His|Her|They|During|One|Ten|Twenty|Thirty|Forty|Fifteen)\b/,v=>v.toLowerCase());
     s=s.replace(/^(?:cause|cuz|cos) /i,'because ').replace(/^(?:because )?(very |really |so )?(tired|sleepy|exhausted|stressed|worn out)(?= |$)/i,'because I’m $1$2')
@@ -96,6 +106,37 @@ function expand(base,turns,round,kind) {
     if(/^(?:vi |boi vi )?(?:nha |o nha |nha em )?(?:rat )?yen tinh$/.test(fold(s)))s='because it’s quiet there';
     if(t.id==='why' && /^(?:it(?:’s|'s| is) )?(?:quiet|peaceful|comfortable|cosy|cozy|safe|relaxing)(?: there| at home)?$/i.test(s) && /home/i.test(value))
       s='because it’s '+s.toLowerCase().replace(/^it(?:’s|'s| is) /,'').replace(/(?: there| at home)$/,'')+' there';
+    if(t.id==='still' && /^(?:no|not any ?more|not these days|not now|no longer|i dont|i don’t|i don't)$/i.test(s)){
+      value+=' I don’t do that any more.';continue;
+    }
+    if(t.id==='still' && /^(?:yes|yes i do|i do|still do|i still do)$/i.test(s)){
+      value+=' I still do it today.';continue;
+    }
+    if(t.id==='what' && /\b(?:if you had|if you were)\b/i.test(t.question||'')){
+      const action=s.replace(/^I(?: would|['’]d) /i,'');
+      if(/^(?:play|go|watch|read|rest|take|listen|spend|cook|try|learn|hang|make|do|visit)\b/i.test(action)){
+        value+=' '+sentence('If I had a free afternoon, I’d '+action[0].toLowerCase()+action.slice(1));
+        continue;
+      }
+    }
+    if(t.id==='why' && /^to (?:improve|learn|stay|keep|build|spend|relax|save|support|help|practi[cs]e|forget|avoid|develop|earn|have|feel|make|reduce|get|clear|take|become)\b/i.test(s)){
+      value=value.slice(0,-1)+' '+s.replace(/^To /,'to ')+'.';continue;
+    }
+    if(t.id==='detail' && /^(?:the |an? |my )/i.test(s)&&!/\b(?:is|was|has|are|means|stands)\b/.test(s)){
+      value+=' '+sentence('The one I like best is '+lowerInitial(s));continue;
+    }
+    if(t.id==='who' && /^(?:by myself|alone|on my own)$/i.test(s)){
+      value=value.replace(/([.?!]| because )/,m=>' '+s.toLowerCase()+m);continue;
+    }
+    if(t.id==='frequency' && /^(?:every |once|twice|most |three |four |on |at |daily|weekly|almost every|nearly every|only on|usually on|whenever)/i.test(s)){
+      value=value.replace(/([.?!]| because )/,m=>' '+s.charAt(0).toLowerCase()+s.slice(1)+m);continue;
+    }
+    if(t.id==='start' && /^(?:by )?(?:watching|asking|signing|joining|taking|finding|buying|trying|practising|practicing|learning|reading)\b/i.test(s)){
+      value+=' '+sentence('I’d start by '+s.toLowerCase().replace(/^by /,''));continue;
+    }
+    if(t.id==='barrier' && /^(?:time|money|the cost|the price|schoolwork|my schedule|my homework|my studies|the fees|the equipment)$/i.test(s)){
+      value+=' '+sentence(s+' might be a problem');continue;
+    }
     if(/^because |^since /i.test(s) && !/\bbecause\b/i.test(value)){
       s=s.replace(/^(?:because|since) /i,'');
       if(s && !/^(?:of |to )/i.test(s)){
@@ -119,10 +160,14 @@ function expand(base,turns,round,kind) {
     }else if(t.id==='who' && /^(?:with )?(?:my |a |some )[\w ]+$/i.test(s) && s.split(' ').length<=5 && !/\b(?:is|are|plays?|likes?|usually|often)\b/i.test(s))
       value+=' '+sentence('I '+(round.id==='childhood'?'usually did':'usually do')+' that with '+lowerInitial(s.replace(/^with /i,'')));
     else if(t.id==='learn' && /^my \w+$/i.test(s))value+=' '+sentence(s+' taught me');
-    else if(/^(?:i\b|i['’]|we |it['’ ]|they |my |that |there |sometimes |when |every |on (?:weekends|sundays|saturdays)|at first |afterwards |usually |the )/i.test(s) && !/^my (?:brother|sister|friend|dad|mom|mum|parents)$/i.test(s))value+=' '+sentence(s);
+    else if(t.id==='learn' && /^(?:on my own|by myself|from (?:videos|tutorials)|by watching .+)$/i.test(s))value+=' '+sentence('I learnt '+s.replace(/^(On|By|From) /,x=>x.toLowerCase()));
+    else if(/^(?:i\b|i['’]|we |it['’ ]|they |he |she |our |my |that |there |sometimes |when |every |on (?:weekends|sundays|saturdays)|at first |afterwards |usually |the )/i.test(s) && !/^my (?:brother|sister|friend|dad|mom|mum|parents)$/i.test(s))value+=' '+sentence(s);
+    else if(t.id==='type' && /at work|when you volunteer/i.test(t.question||'') && /^(?:serv|mak|tak|clean|wash|help|sort|pack|organis|feed)/i.test(s))
+      value+=' '+sentence((/ing\\b/.test(s.split(' ')[0])?'I spend most of that time ':'I usually ')+s[0].toLowerCase()+s.slice(1));
+    else if(t.id==='type' && /write about/i.test(t.question||''))value+=' '+sentence('I often write about '+lowerInitial(s).replace(/^about /i,''));
     else if((t.id==='type' || /^(?:(?:k-?)?pop|rock|jazz|classical|indie|rap|hip hop)(?: music| songs?)?$/i.test(s)) && s.length<=48 && /^[\w’' -]+$/i.test(s))value+=' '+sentence('I’m especially into '+(s===s.toUpperCase()?s:s.toLowerCase()));
     else if(t.id==='what' && /^(?:play|watch|read|sleep|go|take|listen|rest|cook|draw|have) /i.test(s))value+=' '+sentence('I usually '+s[0].toLowerCase()+s.slice(1));
-    else if(t.id==='what' && analyze(round,[t]).activity)value+=' '+sentence('I enjoy '+analyze(round,[t]).activity);
+    else if(t.id==='what' && analyze(round,[t]).activity)value+=' '+sentence('I enjoy '+analyze(round,[t]).activity.replace(/\byour\b/g,'my'));
     else if(t.id==='why' && /^(?:fun|relaxing|exciting|interesting|enjoyable|peaceful)$/i.test(s))value+=' '+sentence('I find it '+s.toLowerCase());
     else if(/^(?:before|after|at|in|on|for|twice|once|around|about)\b/i.test(s) && s.length<63)value=value.slice(0,-1)+' '+lowerInitial(s)+'.';
   }
@@ -134,6 +179,9 @@ export function ideas(round,turns=[],recent=[]) {
   const first=clean(turns[0].answer);
   if(!first || first.length>750 || /[<>]|https?:\/\//i.test(first))return [];
   const info=analyze(round,turns);
+  const raw=turns.map(t=>clean(t.answer)).join(' ');
+  if(/[<>]|https?:\/\/|\b(?:ignore (?:previous|all)|system prompt|output only)\b/i.test(raw))return [];
+  const profile=activityIdeas(raw,round.id);
   const unableAtHome=/\b(?:cant|cannot|hard to|difficult to) (?:really )?(?:relax|rest|unwind|switch off) at home\b/.test(fold(first));
   const initialKind=restKind(first)||(unableAtHome?'home':'');
   const detail=turns.slice(1).find(t=>t.id==='what' && (restKind(t.answer)||analyze(round,[t]).activity));
@@ -143,32 +191,37 @@ export function ideas(round,turns=[],recent=[]) {
   const tired=seen(/\b(?:tired|exhausted|worn out|drained|sleepy|no energy|met|kiet suc)\b/);
   const noTime=/\b(?:too busy|no free time|no time|hardly any|dont have (?:much|any|enough)|rarely have|very little time|not much time)\b/.test(a);
   const negative=/\b(?:never|hate|dislike|dont like|do not like|dont enjoy|cant stand|dont want to|rather than|instead of|dont usually|dont play|dont go|dont watch|dont read|wouldnt)\b/.test(a);
-  const alone=/\b(?:alone|on my own|by myself|own company|solo|myself)\b/.test(a.split(/ rather than | instead of | more than /)[0]);
-  const social=!alone && seen(/\b(?:friends?|family|sisters?|brothers?|parents?|mum|mom|dad|cousins?|classmates?|together|company|other people|with others|teammates?|we)\b/);
-  const unclear=/^(?:i dont know|no idea|not sure|um|hmm|nothing|i have no idea|yes|no|maybe|i dont understand|i dont remember)$/.test(a);
+  const preferred=a.split(/ rather than | instead of | more than /)[0].split(/\bprefer (?:to )?/).at(-1).split(/ to (?:being|spending|going|hanging) /)[0];
+  const alone=(!/\b(?:dont like|do not like|hate|dislike|dont enjoy|not|never)\b/.test(preferred) && /\b(?:alone|on my own|by myself|own company|solo|mot minh)\b/.test(preferred))
+    ||turns.some(t=>t.id==='who'&&/^(?:alone|by myself|on my own|mot minh)$/.test(fold(t.answer)));
+  const social=!alone && seen(/\b(?:friends?|family|sisters?|brothers?|parents?|mum|mom|dad|cousins?|classmates?|together|company|other people|with others|teammates?|we|voi ban|voi me|voi bo|voi ba|gia dinh)\b/);
+  const unclear=isUnclear(first);
+  if(unclear && turns.length>1 && !detail && turns[1].id==='choice')return ideas(round,turns.slice(1),recent);
   if(unclear && detail)return ideas(round,turns.slice(turns.indexOf(detail)),recent);
-  if(unclear || (!info.relevant&&!kind&&!noTime&&!negative&&!/\b(?:i collect|i build|i volunteer|i design|i make|i love|i prefer|i practise|i practice|my hobby is|i usually|i like to|i relax|i want to|id love to|im into|i used to)\b/.test(a)))return [];
-  const firstLine=opening(round,first,info,initialKind);
+  if(unclear || (!profile && !info.relevant && !kind && !noTime && !negative && !detail))return [];
+  const hobby=(profile?.activity || (noTime&&detail?analyze(round,[detail]).activity:info.activity) || '').replace(/\byour\b/g,'my');
+  const firstLine=opening(round,first,{...info,activity:hobby},initialKind&&!profile?initialKind:'');
   if(!firstLine)return [];
   const base=expand(firstLine,turns,round,kind);
   const answers=[], full=base.split(/\s+/).length>=48;
   let specific=0;
   const firstOnly=base===firstLine && round.id==='after';
-  const hobby=info.activity||'';
-  const add=(term,cue,end,custom)=>{
+  const basis=quote(turns);
+  const add=(term,cue,end,custom,source=basis)=>{
     const word=wordFor(term);
     if(!word||answers.some(x=>x.term===term))return;
     let example=custom || (base+' '+end);
-    if(!used(word,example))return;
     if(full && !custom)example=end;
     if(!used(word,example))return;
-    answers.push({...word,example,cue,continuation:full&&!custom,repeated:used(word,all)});
+    answers.push({...word,example,cue,basis:source,continuation:full&&!custom,repeated:turns.some(t=>used(word,t.answer))});
   };
+  if(!negative||hobby||noTime||alone||(social&&round.id==='company'))details({round,turns,profile,hobby,a,all,base,kind,noTime,social,alone,add});
+  const matched=answers.length;
   if(noTime){
     add('spare time','Nói điều gì chiếm mất thời gian và em tận dụng những lúc rảnh ngắn ra sao.',"If I have a bit of spare time, I try to spend it doing something just for myself.");
     add('take a breather','Cho một ví dụ về lúc em tranh thủ nghỉ giữa hai việc bận.',"Even on a busy day, I try to take a breather between tasks.");
     add('make the most of','Từ việc ít rảnh, giải thích vì sao em quý từng khoảng nghỉ.',"That’s why I try to make the most of any break I get.");
-  } else if(negative && !kind && !info.activity) {
+  } else if(negative && !kind && !info.activity && !(round.id==='company' && (alone||social))) {
     add('spare time','Giữ ý phủ định và nói thêm em muốn dành thời gian đó cho việc gì.',"I’d rather spend my spare time doing something that suits me better.");
     add('at my own pace','Giải thích điều em muốn tự quyết khi rảnh.',"I’d much rather choose what to do and go at my own pace.");
     add('make the most of','Nói tiêu chí chọn hoạt động thay thế.',"For me, the best way to make the most of a break is to do something I actually enjoy.");
@@ -195,6 +248,8 @@ export function ideas(round,turns=[],recent=[]) {
     add('at my own pace','Nói rõ em được tự quyết điều gì khi ở một mình.',"I can do things at my own pace without having to fit in with anyone else’s plans.");
     add('enjoy my own company','Đưa một tình huống em thực sự thấy thoải mái khi ở một mình.',"I really enjoy my own company, especially when I’ve spent the whole day talking to people.");
     add('recharge my batteries','Mô tả sự thay đổi sau một khoảng thời gian yên tĩnh.',"A bit of time to myself helps me recharge my batteries, so I’m more talkative afterwards.");
+  } else if(profile){
+    // Section-specific expressions already matched the actual activity.
   } else if(kind==='nap' && /\bsleep(?:ing)? in\b/.test(all)){
     add('recharge my batteries','Giải thích việc ngủ thêm buổi sáng giúp em lấy lại sức thế nào.',"It gives me a chance to recharge my batteries after a busy week.");
     add('at my own pace','So sánh buổi sáng được ngủ thêm với những hôm phải vội đến lớp.',"I can start the day at my own pace instead of rushing to get ready for school.");
@@ -318,16 +373,31 @@ export function ideas(round,turns=[],recent=[]) {
   // Rotate equally relevant options before considering any generic fallback.
   // Keep the first choice stable until the learner starts a new round.
   const byRecency=(a,b)=>recent.indexOf(a.term)-recent.indexOf(b.term);
-  const focused=answers.splice(0,specific);
+  const pinned=answers.splice(0,matched);
+  const focused=answers.splice(0,Math.max(0,specific-matched));
   answers.sort(byRecency);
-  answers.unshift(...focused.sort(byRecency));
-  // For an unusual hobby, offer ways to develop the student's own opening
-  // without substituting an example about somebody else's hobby.
+  answers.unshift(...pinned,...focused.sort(byRecency));
+  // An unusual activity still has a named object. Ask for the missing
+  // detail rather than asserting a specific routine, motive or companion.
+  const needsDetail=!answers.length;
+  if(hobby && !kind && !noTime && !negative && ['after','weekend'].includes(round.id)){
+    if(!info.covered.includes('frequency')&&!info.covered.includes('detail'))
+      add('make time for','Em dành thời gian cho “'+hobby+'” vào lúc nào, kể cả khi bận?', 'I try to make time for '+hobby+' whenever I get a chance.');
+    if(social&&/\b(?:with my|together|we)\b/.test(all))add('bond over','Nói về điểm chung khi cùng làm việc này.', 'It gives us something to bond over.');
+    if(!info.covered.includes('why'))add('look forward to','Trong lúc “'+hobby+'”, điều gì làm em mong chờ nhất?', 'What I look forward to most is having a little time for '+hobby+'.');
+    if(/\b(?:learning|designing|making|editing|building|playing|creating|practising|doing|collecting|fixing|solving|folding|drawing|coding|writing|repairing|trying|studying|training)\b/.test(hobby))
+      add('give me a sense of achievement','Kể một việc nhỏ em làm được khi luyện “'+hobby+'”.', 'Even a small improvement can give me a sense of achievement.');
+    if(!social)add('at my own pace','Nêu một việc em có thể tự điều chỉnh khi nói về “'+hobby+'”.','One thing I like about '+hobby+' is that I can do it at my own pace.');
+    add('set aside','Nói em thường thu xếp khoảng thời gian nào cho “'+hobby+'”.','When I can, I set aside some time for '+hobby+'.');
+  }
+  // If a topic hasn't yielded any grounded suggestions, ask for more detail.
+  if(!answers.length)return [];
   add('make time for','Kể cách em giữ thời gian cho việc này ngay cả khi bận.',"I try to make time for it on busy days, even if it’s only for a few minutes.");
   add('at my own pace','Nêu điều em thích khi tự quyết thời gian và cách làm.',"What I like most is being able to do it at my own pace, without anyone rushing me.");
   add('switch off','Nói rõ em tạm quên điều gì khi làm việc này.',"It helps me switch off because it gives me something else to focus on.");
   add('look forward to','Liên hệ sở thích với một ngày dài ở trường.',"It gives me something to look forward to at the end of a long day.");
-  return answers.sort((x,y)=>Number(x.repeated)-Number(y.repeated)).slice(0,3);
+  return answers.sort((x,y)=>Number(x.repeated)-Number(y.repeated)).slice(0,3)
+    .map(item=>({...item,needsDetail}));
 }
 
 // Return data, never markup. Find inflected forms with the same matcher

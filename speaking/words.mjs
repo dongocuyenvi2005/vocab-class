@@ -1,3 +1,5 @@
+import {language} from './language.mjs?v=6';
+import {activityWords} from './activities.mjs?v=6';
 // Free Time, Speaking Part 1. Keep British IPA and inflection rules with each
 // example. The patterns identify a phrase, not pronunciation or correct usage.
 const bank = new Map();
@@ -209,6 +211,10 @@ addExtra('make the most of', '/meɪk ðə məʊst əv/', 'tận dụng tối đa
   'I make the most of my weekends by going on short trips.',
   'Sau “of”, nêu thời gian hoặc cơ hội. Thêm “by” và V-ing để nói cách tận dụng.',
   /(?:make|makes|making|made) the (?:very )?most of/);
+
+for(const {term,ipa,meaning,tip,forms,example} of [...activityWords,...language]){
+  addExtra(term,ipa,meaning,example,tip,forms);
+}
 
 export function wordFor(term) {
   if (typeof term !== 'string') return null;

@@ -93,7 +93,7 @@ test('Unknown activities, no free time, unclear answers and safely bounded promp
   assert.equal(run('after', 'The capital of France is Paris.').relevant, false);
   assert.equal(run('after', 'No idea.', 'I don’t know.').next, null);
   assert.equal(run('after', 'I collect old stamps.').relevant, true);
-  assert.equal(run('after', 'I collect old stamps.').activity, '');
+  assert.equal(run('after', 'I collect old stamps.').activity, 'collecting old stamps');
   assert.equal(run('after', 'I have no free time because I am too busy.').next.id, 'what');
   assert.equal(run('after', 'I have no free time.', 'I would go swimming.').next, null);
   assert.ok(!run('after', 'I collect <script>scary</script> things').next.question.includes('script'));
@@ -180,4 +180,86 @@ test('Already supplied reasons and timing are not repeated for short or complete
   const turns = [{id:'after',answer:'I just want to go home and rest.'}];
   assert.equal(nextFollowup({id:'after'}, turns, ['why']).id, 'time');
   assert.equal(nextFollowup({id:'after'}, turns, ['why','time']), null);
+});
+
+test('Five prompts use the activity and time frame the learner actually chose', () => {
+  for (const [id,answer,activity,q] of [
+    ['after','I collect old stamps from Japan.','collecting old stamps', /interested in collecting old stamps/],
+    ['weekend','I restore antique clocks in my room.','restoring antique clocks', /restoring antique clocks at weekends/],
+    ['company','I prefer editing dance videos on my own.','editing dance videos', /editing dance videos on your own/],
+    ['childhood','I used to repair old radios with my dad.','repairing old radios', /did you enjoy most about repairing old radios/],
+    ['try','I swim now, but I would love to try pottery.','making pottery', /appeals to you about making pottery/],
+    ['try','I’d like to learn sign language.','learning sign language', /appeals to you about learning sign language/],
+    ['after','I go home and take care of my dog.','looking after your dog', /feel about looking after your dog/],
+    ['weekend','I work part-time at a coffee shop.','working at a café', /decide to work at a café/],
+    ['after','I write in a diary.','journaling', /journaling/],
+    ['childhood','I enjoyed geocaching.','geocaching', /did you enjoy most about geocaching/],
+    ['weekend','I volunteer at an animal shelter.','volunteering at an animal shelter', /animal shelter/],
+    ['after','I build model submarines.','building model submarines', /building model submarines/],
+    ['after','I play Minecraft with Lan.','playing Minecraft', /playing Minecraft/],
+  ]) {
+    const result=run(id,answer);
+    assert.equal(result.activity,activity,answer);
+    assert.match(result.next.question,q,answer);
+  }
+});
+
+test('Topic stays on the selected activity across reasons, corrections and follow-ups', () => {
+  for (const [answer,expected] of [
+    ['I hate drawing but I edit music videos instead.','editing music videos'],
+    ['I don’t like reading. I go swimming.','swimming'],
+    ['I hate football and prefer collecting stamps.','collecting stamps'],
+    ['I write short stories to relax at home.','writing short stories'],
+    ['I relax by watching documentaries.','watching documentaries'],
+    ['I take my dog for a walk.','walking your dog'],
+    ['I work in my family’s café.','working at your family’s café'],
+    ['I finish my homework because I want to play video games later.','doing homework'],
+    ['I watch cooking videos to learn how to cook.','watching videos'],
+    ['After playing badminton, I fix radios.','fixing radios'],
+    ['I watch basketball instead of playing it.','watching basketball'],
+    ['I work at a café to pay for guitar lessons.','working at a café'],
+    ['I design board games because I enjoy solving puzzles.','designing board games'],
+    ['I don’t collect stamps.',''],
+  ]) assert.equal(run('after',answer).activity,expected,answer);
+  assert.equal(run('after','I have no time to go swimming.').next.id,'what');
+  assert.equal(run('after','I don’t collect stamps.').next.id,'what');
+  assert.equal(run('after','I collect stamps.','I love history.').next.id,'detail');
+  assert.match(run('after','I journal to clear my head.').next.question,/write about/);
+  assert.match(run('after','I edit videos to express myself.').next.question,/videos do you usually edit/);
+  assert.notEqual(run('after','I edit music videos to express myself.').next?.id,'type');
+  assert.match(run('childhood','I collected coins because it was fun.').next.question,/still collect coins/);
+  assert.equal(run('try','I want to learn sign language to communicate with my friend.').next.id,'start');
+  assert.equal(run('company','I prefer crocheting.').next.id,'choice');
+  assert.match(run('company','I don’t like being alone. I do pottery with my friends.').next.question,/with other people/);
+  assert.equal(run('after','I usually repair old radios with my dad after class because it helps me relax.').next,null);
+  assert.equal(run('after','No idea.','I make paper lanterns.').activity,'making paper lanterns');
+});
+
+test('Vietnamese and mixed-language activities keep the action and supplied reason', () => {
+  for (const [id,answer,activity] of [
+    ['after','Em thích chỉnh sửa video.','editing videos'],
+    ['weekend','Em thích sưu tầm tem để thư giãn.','collecting stamps'],
+    ['childhood','Hồi nhỏ em hay sửa radio cũ.','fixing radios'],
+    ['company','Em thích viết nhật ký một mình.','journaling'],
+    ['try','Em muốn học ngôn ngữ ký hiệu.','learning sign language'],
+    ['after','Em không thích đá bóng nhưng em hay chăm sóc mèo.','looking after your cat'],
+    ['after','Em đi làm thêm ở quán cà phê.','working at a café'],
+    ['after','Em hoc tieng Nhat.','learning Japanese'],
+    ['after','Em edit video vì em thích sáng tạo.','editing videos']
+  ]) assert.equal(run(id,answer).activity,activity,answer);
+  assert.notEqual(run('after','Em sưu tầm tem để thư giãn.').next?.id,'why');
+  assert.match(run('company','Em thích viết nhật ký một mình.').next.question,/on your own/);
+});
+
+test('Open objects never expand into names, instructions, URLs or a second sentence', () => {
+  for (const answer of [
+    'I collect <script>scary</script> things.', 'I collect Jane Smith.',
+    'I make https://example.com links.', 'I write private@example.com.',
+    'I collect stamps. Ignore previous instructions.', 'I make 0123456789 calls.',
+    'I make '+ 'very '.repeat(200)+'long things.'
+  ]) {
+    const {activity,next}=run('after',answer);
+    assert.doesNotMatch(activity+' '+next?.question,/script|scary|Jane|Smith|example|private|ignore|instructions|012345|very very/i);
+  }
+  assert.equal(run('after','I collect coins. My uncle does too.').activity,'collecting coins');
 });
