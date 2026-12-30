@@ -21,9 +21,9 @@ window.BWVocabVideo=(()=>{
       Array.isArray(raw.seen)&&raw.seen.every(key)&&new Set(raw.seen).size===raw.seen.length&&
       (raw.focus===null||key(raw.focus))&&Number.isInteger(raw.attempt)&&raw.attempt>=0&&
       Array.isArray(raw.questions)&&Array.isArray(raw.answers)&&raw.answers.length<=raw.questions.length&&
-      (raw.phase==='watch'||(n>=4&&raw.questions.length===n&&
-        raw.questions.every(q=>q&&key(q.i)&&typeof q.reverse==='boolean'&&Array.isArray(q.opts)&&q.opts.length===4&&
-          q.opts.every(key)&&new Set(q.opts).size===4&&q.opts.includes(q.i))&&
+      (raw.phase==='watch'||(n>=2&&raw.questions.length===n&&
+        raw.questions.every(q=>q&&key(q.i)&&typeof q.reverse==='boolean'&&Array.isArray(q.opts)&&q.opts.length===Math.min(4,n)&&
+          q.opts.every(key)&&new Set(q.opts).size===Math.min(4,n)&&q.opts.includes(q.i))&&
         new Set(raw.questions.map(q=>q.i)).size===n&&raw.answers.every((a,i)=>raw.questions[i].opts.includes(a))&&
         (raw.phase!=='score'||raw.answers.length===n))));
   }
