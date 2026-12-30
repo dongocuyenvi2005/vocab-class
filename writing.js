@@ -68,14 +68,15 @@ function updateTeacherNav(){if(teacher)return;$('go-teacher').hidden=!teacher;$(
 async function detectTeacher(){teacher=false;const auth=must(await db.auth.getSession()).session;if(auth){const a=must(await db.from('ev_admins').select('user_id').eq('user_id',auth.user.id).maybeSingle());teacher=!!a;}updateTeacherNav();}
 function loginStudent(){
  flushWrite();
- B.login(db,app,async p=>{identity=p;classProfile=p;await studentDashboard();},x=>note(x,true),identity);
+ B.login(db,app,async p=>{identity=p;classProfile=p;await studentDashboard(p);},x=>note(x,true),identity);
 }
-async function studentDashboard(){
+async function studentDashboard(claimed=null){
  identity=B.get();
  if(!identity||!validCode(identity.code)){loginStudent();return;}
  const [profileResult,homeResult]=await Promise.allSettled([
-  B.profile(db,identity),rpc('bw_writing_home',{p_code:identity.code})
+  claimed?.code===identity.code?claimed:B.profile(db,identity),rpc('bw_writing_home',{p_code:identity.code})
  ]);
+ if(B.get()?.code!==identity.code){identity=B.get();loginStudent();return;}
  try{if(profileResult.status==='rejected')throw profileResult.reason;classProfile=profileResult.value;}catch(e){if(/Không tìm thấy mã cá nhân|Mã cá nhân không hợp lệ/.test(errorText(e))){B.clear();identity=null;classProfile=null;loginStudent();note('Phiên đăng nhập đã hết hiệu lực. Chọn lớp và nhập lại họ tên.',true);return;}throw e;}
  identity={...classProfile,code:identity.code};B.save(identity);
  if(!B.matchesLinkClass(classProfile)){loginStudent();note('Bài này được giao cho lớp khác. Chọn đúng lớp và nhập họ tên.',true);return;}
@@ -218,7 +219,7 @@ function foundationLabel(m,i,editable,submission){
 }
 function annotationsHTML(s,editable=false){
  const marks=(Array.isArray(s.annotations)?s.annotations:[]).slice().sort(compareMarks);
- return marks.map((m,i)=>'<div class="w-annotation"><div class="w-actions"><strong>['+(i+1)+'] '+esc(typeName[m.type]||m.type)+'</strong>'+(editable?'<button type="button" data-edit-mark="'+i+'">Sửa / ghi âm</button><button type="button" data-remove-mark="'+i+'">Bỏ</button>':'')+'</div><p>'+(m.type==='insert'?'<strong>+ '+esc(m.replacement)+'</strong>':'“'+esc(String(s.essay).slice(m.start,m.end))+'”')+(m.type==='replace'?' → <strong>'+esc(m.replacement)+'</strong>':'')+'</p>'+(m.comment?'<p>'+esc(m.comment)+'</p>':'')+voicePlayer(m.voice)+foundationLabel(m,i,editable,s.id)+'</div>').join('');
+ return marks.map((m,i)=>'<div class="w-annotation"><div class="w-actions"><strong>['+(i+1)+'] '+esc(typeName[m.type]||m.type)+'</strong>'+(editable?'<button type="button" data-edit-mark="'+i+'">Sửa / ghi âm</button><button type="button" data-remove-mark="'+i+'">Bỏ</button>':'')+'</div><p>'+(m.type==='insert'?'<strong data-replacement>+ '+esc(m.replacement)+'</strong>':'“'+esc(String(s.essay).slice(m.start,m.end))+'”')+(m.type==='replace'?' → <strong data-replacement>'+esc(m.replacement)+'</strong>':'')+'</p>'+(m.comment?'<p>'+esc(m.comment)+'</p>':'')+voicePlayer(m.voice)+foundationLabel(m,i,editable,s.id)+'</div>').join('');
 }
 function scoreHTML(s,a){return '<div class="w-scoreboard">'+[[taskCriterion(a),s.ta],['CC',s.cc],['LR',s.lr],['GRA',s.gra],['Overall',s.overall]].map(([k,v])=>'<div><small>'+k+'</small><strong>'+band(v)+'</strong></div>').join('')+'</div>';}
 function bandUpgradeHTML(value){
@@ -436,18 +437,19 @@ async function teacherGrade(id,a){
   if(unused.length)bucket().remove(unused).catch(()=>{});
  }
  let lastEdit=null,lastTime=0;
- function commit(next,active=null,offset=0,group=false){
+ function commit(next,active=null,offset=0,group=false,previous=null){
   if(next.length>250||size(pack(next))>199000){status('Đã hết chỗ cho nhận xét.');return false;}
   if(!group){
    undo.push(draft.annotations);if(undo.length>80)undo.shift();
   }
   redo.length=0;
+  const index=previous&&active?draft.annotations.indexOf(previous):-1;
   draft.annotations=next.sort(compareMarks);
-  reset();preview();scheduleWrite(saveGrade);
+  reset();preview(index>=0&&next[index]===active?index:-1);scheduleWrite(saveGrade);
   if(active){
    const ins=original.querySelector('ins[data-i="'+next.indexOf(active)+'"]');
    if(ins?.firstChild){
-    original.focus({preventScroll:true});
+    if(document.activeElement!==original)original.focus({preventScroll:true});
     window.getSelection().collapse(ins.firstChild,offset);
    }
    lastEdit=active;lastTime=Date.now();
@@ -512,7 +514,7 @@ async function teacherGrade(id,a){
    const updated={...m,replacement:value};
    if(!value&&(m.voice||m.comment)){status('Dùng nút Bỏ để xóa cả nhận xét.');return;}
    commit(draft.annotations.flatMap(x=>x!==m?[x]:value?[updated]:[]),value?updated:null,a+text.length,
-    m===lastEdit&&Date.now()-lastTime<1300&&!!value);
+    m===lastEdit&&Date.now()-lastTime<1300&&!!value,m);
    return;
   }
   if(start===end&&dir){
@@ -564,7 +566,20 @@ async function teacherGrade(id,a){
  original.onpaste=e=>{e.preventDefault();typeInline(e.clipboardData.getData('text/plain'));};
  original.ondrop=e=>e.preventDefault();
  original.ondragstart=e=>e.preventDefault();
- function preview(){
+ function preview(editedIndex=-1){
+  $('undo-edit').disabled=!undo.length;$('redo-edit').disabled=!redo.length;
+  // Typing into an existing correction only changes its text. Keep the other
+  // cards, their controls and any playing recordings mounted.
+  if(editedIndex>=0){
+   const m=draft.annotations[editedIndex];
+   const ins=original.querySelector('ins[data-i="'+editedIndex+'"]');
+   const label=$('grade-marks').children[editedIndex]?.querySelector('[data-replacement]');
+   if(ins&&label){
+    ins.textContent=m.replacement;
+    label.textContent=(m.type==='insert'?'+ ':'')+m.replacement;
+    return;
+   }
+  }
   draft.annotations.sort(compareMarks);
   const temp={essay:s.essay,annotations:draft.annotations};
   original.innerHTML=markHTML(temp,true);
@@ -575,7 +590,6 @@ async function teacherGrade(id,a){
    const next={...prev};if(el.value==='0')delete next.foundation;else next.foundation=Number(el.value);
    if(session||!commit(draft.annotations.map(m=>m===prev?next:m)))el.value=String(prev.foundation||0);
   });
-  $('undo-edit').disabled=!undo.length;$('redo-edit').disabled=!redo.length;
   app.querySelectorAll('[data-remove-mark]').forEach(b=>b.onclick=()=>{
    if(session)return;
    const m=draft.annotations[b.dataset.removeMark];

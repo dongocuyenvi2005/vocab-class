@@ -53,3 +53,45 @@
   Cache-Control: public, max-age=3600
 /writing.js
   Cache-Control: public, max-age=3600
+/short-links.js
+  Cache-Control: public, max-age=3600
+/cambridge.js
+  Cache-Control: public, max-age=3600
+/cambridge.css
+  Cache-Control: public, max-age=3600
+/cam-course.js
+  Cache-Control: public, max-age=3600
+/cam-course.css
+  Cache-Control: public, max-age=3600
+/teacher-video-editor.js
+  Cache-Control: public, max-age=3600
+/teacher-video-editor.css
+  Cache-Control: public, max-age=3600
+/teacher-video-tracking.js
+  Cache-Control: public, max-age=3600
+/teacher-video-tracking.css
+  Cache-Control: public, max-age=3600
+/vocab-video.css
+  Cache-Control: public, max-age=3600
+/vocab-video.js
+  Cache-Control: public, max-age=3600
+/foundation/app.js
+  Cache-Control: public, max-age=3600
+/foundation/lessons.json
+  Cache-Control: public, max-age=3600
+/foundation/style.css
+  Cache-Control: public, max-age=3600
+/speaking/free-time.css
+  Cache-Control: public, max-age=3600
+/speaking/*.mjs
+  Cache-Control: public, max-age=3600
+/speaking/audio/*
+  Cache-Control: public, max-age=86400
+/speaking/ice.svg
+  Cache-Control: public, max-age=86400
+/speaking/rackets.svg
+  Cache-Control: public, max-age=86400
+/vendor/supabase-2.121.0.js
+  Cache-Control: public, max-age=31536000, immutable
+/vocab-penguins.webp
+  Cache-Control: public, max-age=86400

@@ -1,0 +1,102 @@
+'use strict';
+// Run with node --test tests/writing-typing.cjs and a Playwright Chromium installation.
+// All resources, including the Supabase client and its responses, stay local.
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {readFileSync}=require('node:fs');
+const {join}=require('node:path');
+const {chromium}=require('playwright');
+
+function localTeacher(){
+  const tables={
+    ev_admins:[{user_id:'teacher'}],bw_classes:[{id:'class',active:true,name:'Test'}],
+    bw_class_writing:[{assignment_id:'task'}],bw_class_roster:[],
+    bw_writing_assignments:[{id:'task',title:'Test',task:2,prompt:'Prompt',published:true}],
+    bw_writing_submissions:[{id:'sample',student_id:'learner',student_name:'Test',version:1,essay:'word test '.repeat(180)}]
+  };
+  window.VOCAB_CONFIG={url:location.origin,key:'test'};
+  window.supabase={createClient:()=>({
+    auth:{getSession:async()=>({data:{session:{user:{id:'teacher'}}}})},
+    from(name){
+      if(!tables[name])throw Error(name);
+      return {
+        data:tables[name],select(){return this},order(){return this},eq(){return this},
+        range(){return this},in(){return this},neq(){return {data:[]}},
+        single(){return {data:this.data[0]}},maybeSingle(){return this.single()}
+      };
+    },
+    rpc:async(name,args)=>{
+      if(name==='bw_voice_ready')return {data:true};
+      if(name==='bw_review_read')return {data:args.p_submission?null:[]};
+      throw Error(name);
+    }
+  })};
+  if(!localStorage.getItem('bw-writing-grade:sample')){
+    const annotations=Array.from({length:40},(_,i)=>({
+      start:i*10,end:i*10+4,type:'replace',replacement:'word',comment:'Note',foundation:3
+    }));
+    localStorage.setItem('bw-writing-grade:sample',JSON.stringify({annotations}));
+  }
+}
+
+test('inline grading preserves other cards, selection, history and the draft',async t=>{
+  const root=join(__dirname,'..');
+  const html=readFileSync(join(root,'writing.html'),'utf8').replace(/<link rel="preconnect"[^>]*>|<script[^>]+(?:supabase|config\.js)[^>]*><\/script>/g,'');
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined});
+  t.after(()=>browser.close());
+  for(const width of [1366,390]){
+    const page=await browser.newPage({viewport:{width,height:850}});
+    page.setDefaultTimeout(5000);
+    const errors=[];
+    page.on('pageerror',e=>errors.push(e.message));
+    await page.route('**/*',route=>{
+      const {hostname,pathname}=new URL(route.request().url());
+      if(hostname!=='bandwing.test')return route.abort();
+      if(pathname.startsWith('/ie13/writing/'))return route.fulfill({contentType:'text/html',body:html});
+      if(/^\/[\w.-]+\.(js|css|woff2|webp|svg)$/.test(pathname))return route.fulfill({path:join(root,pathname)});
+      return route.abort();
+    });
+    await page.addInitScript(localTeacher);
+    await page.goto('https://bandwing.test/ie13/writing/test~task');
+    await page.click('[data-grade]');
+    const correction=page.locator('#original ins[data-i="5"]');
+    const summary=page.locator('#grade-marks .w-annotation').nth(5).locator('[data-replacement]');
+    const other=await page.locator('[data-fdn="38"]').elementHandle();
+    const cursor=async offset=>correction.evaluate((el,i)=>{
+      el.parentElement.focus();getSelection().collapse(el.firstChild,i);
+    },offset);
+    await cursor(2);
+    await page.keyboard.type('AB');
+    assert.equal(await correction.textContent(),'woABrd');
+    assert.equal(await summary.textContent(),'woABrd');
+    assert.equal(await correction.evaluate(el=>getSelection().anchorNode===el.firstChild&&getSelection().anchorOffset===4),true);
+    assert.equal(await other.evaluate(el=>el.isConnected&&el.value==='3'),true);
+    await page.keyboard.press('Control+z');
+    assert.equal(await correction.textContent(),'word');
+    await page.keyboard.press('Control+y');
+    assert.equal(await summary.textContent(),'woABrd');
+    await cursor(4);
+    await page.keyboard.press('Backspace');
+    await page.keyboard.insertText('<b>&');
+    assert.equal(await correction.textContent(),'woA<b>&rd');
+    assert.equal(await summary.textContent(),'woA<b>&rd');
+    assert.equal(await summary.locator('b').count(),0);
+    // Adding and removing a mark must rebuild and renumber cards as needed.
+    await page.locator('#original').evaluate(el=>{el.focus();getSelection().collapse(el.lastChild,3)});
+    await page.keyboard.type('xyz');
+    const inserted=page.locator('#grade-marks .w-annotation').nth(40).locator('[data-replacement]');
+    assert.equal(await inserted.textContent(),'+ xyz');
+    for(let i=0;i<3;i++)await page.keyboard.press('Backspace');
+    assert.equal(await page.locator('#grade-marks .w-annotation').count(),40);
+    await page.waitForFunction(()=>{
+      const {annotations}=JSON.parse(localStorage.getItem('bw-writing-grade:sample'));
+      return annotations.length===40&&annotations[5].replacement==='woA<b>&rd';
+    });
+    await page.reload();
+    await page.click('[data-grade]');
+    assert.equal(await correction.textContent(),'woA<b>&rd');
+    assert.equal(await page.inputValue('[data-fdn="5"]'),'3');
+    assert.deepEqual(errors,[]);
+    await page.close();
+  }
+});

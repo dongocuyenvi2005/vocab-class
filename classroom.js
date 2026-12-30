@@ -1,5 +1,36 @@
 'use strict';
 window.BWClass=(()=>{
+ // Templates keep versioned URLs and stylesheet order in each page. A failed
+ // asset can be requested again without re-running successful scripts.
+ const assets=new WeakMap();
+ function loadAsset(source,anchor){
+  if(assets.has(source))return assets.get(source);
+  const el=document.createElement(source.localName);
+  const task=new Promise((resolve,reject)=>{
+   el.onload=()=>resolve();
+   el.onerror=()=>{
+    assets.delete(source);el.remove();
+    reject(Error('Không tải được một phần của bài học. Vui lòng thử lại.'));
+   };
+   if(source.localName==='script'){
+    el.async=false;el.src=source.getAttribute('src');
+   }else{
+    el.rel='stylesheet';el.href=source.getAttribute('href');
+   }
+   anchor.before(el);
+  });
+  assets.set(source,task);
+  return task;
+ }
+ function loadAssets(...groups){
+  const tasks=[];
+  for(const template of document.head.querySelectorAll('template[data-bw-assets]')){
+   if(groups.includes(template.dataset.bwAssets)){
+    for(const source of template.content.children)tasks.push(loadAsset(source,template));
+   }
+  }
+  return Promise.all(tasks);
+ }
  const k='bandwing-writing-identity-v1';
  // This is the persistent class ID of IELTS 13, so renaming another class cannot grant access.
  const foundationClassId='ee1089d3-ad6a-44d3-9004-116e921c601a';
@@ -37,12 +68,27 @@ window.BWClass=(()=>{
  async function profile(db,id=get()){foundationVisibility(null);if(!id?.code)return null;const p=await rpc(db,'bw_class_profile',{p_code:id.code});foundationVisibility(p);return {...p,code:id.code};}
  async function login(db,host,onLogin,notify,existing=get()){
   foundationVisibility(null);
-  let classes;
-  try{classes=await rpc(db,'bw_class_list')}catch(e){host.innerHTML='<div class="panel narrow"><h2>Quản lý lớp chưa được kích hoạt</h2><p>Giáo viên cần chạy classroom-setup.sql trên Supabase.</p></div>';notify(e.message||String(e));return}
-  host.innerHTML='<div class="head"><h1>Học sinh</h1></div><div class="panel narrow stack"><h2>Chọn lớp và nhập tên</h2><form class="stack" id="bw-claim-form"><label><span class="label">Lớp</span><select required name="class"><option value="">Chọn lớp</option>'+classes.map(c=>'<option value="'+esc(c.id)+'"'+(String(c.id)===linkClass()?' selected':'')+'>'+esc(c.name)+'</option>').join('')+'</select></label><label><span class="label">Họ và tên</span><input required name="name" maxlength="100" minlength="2" autocomplete="name" value="'+esc(existing?.name||'')+'"></label><button class="primary" type="submit">Bắt đầu học</button></form><small>Nhập đúng họ tên trong danh sách lớp. Có thể đăng nhập bằng tên trên bất kỳ thiết bị nào.</small>'+'</div>';
+  // The name field can be used during the initial lookup. Never submit a
+  // stale class list or replace an in-progress name when the request finishes.
+  host.innerHTML='<div class="head"><h1>Học sinh</h1></div><div class="panel narrow stack"><h2>Chọn lớp và nhập tên</h2><form class="stack" id="bw-claim-form"><label><span class="label">Lớp</span><select required disabled name="class"><option value="">Đang tải lớp…</option></select></label><label><span class="label">Họ và tên</span><input required name="name" maxlength="100" minlength="2" autocomplete="name" value="'+esc(existing?.name||'')+'"></label><button class="primary" type="submit" disabled>Bắt đầu học</button></form><small>Nhập đúng họ tên trong danh sách lớp. Có thể đăng nhập bằng tên trên bất kỳ thiết bị nào.</small></div>';
+  const form=host.querySelector('#bw-claim-form'),select=form.elements.namedItem('class'),submit=form.querySelector('button');
+  form.onsubmit=e=>e.preventDefault();
+  try{
+   const classes=await rpc(db,'bw_class_list');
+   if(!form.isConnected)return;
+   const target=linkClass();
+   select.innerHTML='<option value="">Chọn lớp</option>'+classes.map(c=>'<option value="'+esc(c.id)+'"'+(String(c.id)===target?' selected':'')+'>'+esc(c.name)+'</option>').join('');
+   select.disabled=false;submit.disabled=false;
+  }catch(e){
+   if(!form.isConnected)return;
+   select.options[0].textContent='Chưa tải được lớp';
+   submit.type='button';submit.textContent='Thử lại';submit.disabled=false;
+   submit.onclick=()=>{notify('');login(db,host,onLogin,notify,{...existing,name:form.elements.namedItem('name').value})};
+   notify(e.message||String(e));return;
+  }
   const bind=(id,fn)=>{const f=document.getElementById(id);f.onsubmit=async e=>{e.preventDefault();const b=f.querySelector('button');if(b.disabled)return;b.disabled=true;try{await fn(new FormData(f))}catch(x){notify(x.message||String(x))}finally{b.disabled=false}}};
   bind('bw-claim-form',async f=>{if(linkClass()&&String(f.get('class'))!==linkClass())throw Error('Link này dành cho lớp khác. Hãy chọn đúng lớp được giao bài.');const enteredName=clean(f.get('name'));const secret=existing?.code&&!existing.roster_id&&clean(existing.name).toLowerCase()===enteredName.toLowerCase()?existing.code:code();const p=await rpc(db,'bw_class_claim',{p_class:String(f.get('class')),p_name:clean(f.get('name')),p_code:secret});const id={...p,code:secret};foundationVisibility(id);if(!save(id))notify('Trình duyệt không lưu được hồ sơ. Lần sau hãy nhập lại tên.');await onLogin(id)});
 
  }
- return {get,save,clear,code,profile,login,rpc,esc,clean,foundationAllowed,foundationVisibility,linkClass,matchesLinkClass,studentLink,copyLink};
+ return {loadAssets,get,save,clear,code,profile,login,rpc,esc,clean,foundationAllowed,foundationVisibility,linkClass,matchesLinkClass,studentLink,copyLink};
 })();

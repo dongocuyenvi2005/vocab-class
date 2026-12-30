@@ -1,7 +1,21 @@
 'use strict';
 (()=>{
  const $=id=>document.getElementById(id),app=$('practice-app'),B=window.BWClass,esc=B.esc,clean=B.clean,cfg=window.VOCAB_CONFIG;
- const Cam=window.BWCambridge,S=window.BWShort, routeParams=()=>S?.params?.()||new URLSearchParams(location.search);
+ let Cam;
+ async function loadCatalog(){
+  await B.loadAssets('bw-catalog');
+  Cam=window.BWCambridge;
+  if(!Cam||!window.BWWorkbench||!window.BWListening||!window.BWReports)throw Error('Không tải được danh sách đề. Hãy tải lại trang.');
+ }
+ function lessonAssets(cam){
+  const groups=cam?['bw-cam']:[];
+  if(skill==='listening'){
+   groups.push('bw-dictation');
+   if(!cam)groups.push('bw-worksheet');
+  }
+  return Promise.all([B.loadAssets(...groups),B.loadAssets('bw-cards').catch(()=>{})]);
+ }
+ const S=window.BWShort, routeParams=()=>S?.params?.()||new URLSearchParams(location.search);
  const params=routeParams(),skill=params.get('skill')==='reading'?'reading':'listening',label=skill==='reading'?'Reading':'Listening';
  document.title='Bandwing IELTS | '+label;
  // Retain the previous full-test records and scores. The new books use one gated lesson per passage.
@@ -92,7 +106,8 @@
   const [selected,assignments,camSections]=await Promise.all([
    BWTeacher.selected(db,classId),
    db.from('bw_practice_assignments').select('id,title,question_count,published,file_chunks,pdf_link,has_key:answer_key->>0').eq('class_id',classId).eq('skill',skill).order('created_at',{ascending:false}),
-   db.from('bw_practice_assignments').select('id,skill,sections').eq('class_id',classId).eq('skill',skill).like('title','Cambridge IELTS %')
+   db.from('bw_practice_assignments').select('id,skill,sections').eq('class_id',classId).eq('skill',skill).like('title','Cambridge IELTS %'),
+   loadCatalog()
   ]);
   if(!selected)return;
   classInfo=selected;
@@ -155,7 +170,8 @@
   });
  }
  async function teacherResults(id,isUnit,restored=null){
-  const [aRes,data,rRes,study]=await Promise.all([db.from('bw_practice_assignments').select('*').eq('id',id).eq('class_id',classId).single(),rpc('bw_practice_teacher_report',{p_assignment:id}),db.from('bw_class_roster').select('id,name').eq('class_id',classId).eq('active',true).order('name'),isUnit?rpc('bw_lis_teacher_progress',{p_assignment:id}):null]);
+  const [aRes,data,rRes,study]=await Promise.all([db.from('bw_practice_assignments').select('*').eq('id',id).eq('class_id',classId).single(),rpc('bw_practice_teacher_report',{p_assignment:id}),db.from('bw_class_roster').select('id,name').eq('class_id',classId).eq('active',true).order('name'),isUnit?rpc('bw_lis_teacher_progress',{p_assignment:id}):null,
+    Cam.is(routeCatalog.find(a=>a.id===id))?B.loadAssets('bw-cam'):null]);
   const a=must(aRes),roster=must(rRes),gated=BWListening.is(a),progress=gated?(study??await rpc('bw_lis_teacher_progress',{p_assignment:id})):[],names=new Map(roster.map(x=>[x.id,x.name])),attempts=[...data.official,...data.sections];
   // The teacher report address is intentionally the same link pupils can open.
   // Refreshing a human-readable report preserves the current section and mode.
@@ -171,19 +187,24 @@
   form('key-form',async f=>{const sections=Cam.is(a)?a.sections:parseSections(f.get('sections'),a.question_count);const key=parseKey(f.get('key'),a.question_count),groups=combinedGroups(Cam.is(a)?[]:sections,parseGroups(f.get('groups'),a.question_count),a.question_count);await rpc('bw_practice_set_key',{p_assignment:a.id,p_key:key,p_groups:groups});if(!Cam.is(a))must(await db.from('bw_practice_assignments').update({sections}).eq('id',a.id));await teacherResults(id,gated);note('Đã cập nhật nội dung, đáp án và điểm.')});
   app.querySelectorAll('[data-attempt]').forEach(b=>b.onclick=()=>{const t=attempts.find(x=>x.id===b.dataset.attempt),detail=$('attempt-detail');if(!t)return;detail.innerHTML='<div class="wr-detail-head"><h2>'+esc(names.get(t.roster_id)||t.student_name||'Học sinh')+' · '+esc(t.section_title||'Thi toàn đề')+'</h2><button id="close-attempt" type="button">Đóng chi tiết</button></div>'+BWReports.summary(t.report,{duration:t.duration_seconds,submitted:t.submitted_at,sections:t.mode?[]:a.sections})+BWReports.table(gated?BWListening.displayReport(t.report,a):t.report);BWReports.bind(detail);bind('close-attempt',()=>{detail.innerHTML=''});detail.scrollIntoView({behavior:'smooth',block:'start'})});
  }
- async function studentHome(restore=false){
+ async function studentHome(restore=false,claimed=null){
   const initial=restore?readTarget():{};
   if(!restore)setTarget();
   const id=B.get();
-  const login=()=>B.login(db,app,p=>{profile=p;return studentHome(restore)},e=>note(e,true));
+  const login=()=>B.login(db,app,p=>studentHome(restore,p),e=>note(e,true));
   if(!id?.code){await login();return}
-  const [student,home]=await Promise.allSettled([B.profile(db,id),rpc('bw_practice_home',{p_code:id.code,p_skill:skill})]);
+  const [student,home,assets]=await Promise.allSettled([
+   claimed?.code===id.code?claimed:B.profile(db,id),
+   rpc('bw_practice_home',{p_code:id.code,p_skill:skill}),loadCatalog()
+  ]);
+  if(B.get()?.code!==id.code){await login();return}
   try{if(student.status==='rejected')throw student.reason;profile=student.value}catch(e){if(/mã cá nhân/i.test(e.message||'')){B.clear();await login();return}throw e}
   if(!profile?.active){B.clear();await login();return}
   if(restore&&targetPresent(initial)&&!B.matchesLinkClass(profile)){
    await login();note('Link này dành cho lớp khác. Em chọn đúng lớp và nhập tên để mở bài.',true);return;
   }
   if(home.status==='rejected')throw home.reason;
+  if(assets.status==='rejected')throw assets.reason;
   const list=home.value;
   routeCatalog=list;
   const gated=list.filter(BWListening.is),cam=list.filter(Cam.is),legacy=list.filter(a=>visible(a)&&!BWListening.is(a)&&!Cam.is(a));
@@ -192,7 +213,7 @@
   const collections=Cam.catalog({rows:cam,skill,scope:'student:'+skill+':'+profile.id,profile,teacher:false,vol:library.html+(legacy.length||!gated.length?BWWorkbench.catalog(legacy,render,empty):'')});
   show(head(label,profile.name+' · '+profile.class_name,button('switch','Đổi học sinh'))+collections.html);
   bind('switch',()=>{if(confirm('Đổi học sinh?')){B.clear();run(studentHome)}});
-  const back=()=>run(studentHome),ctx={app,profile,rpc,back,note,run};
+  const back=()=>run(studentHome),ctx={app,profile,rpc,back,note,run,loadWorksheet:()=>lessonAssets(false)};
   async function openTarget(t,push=false){
    t=resolveTarget(t,[...gated,...legacy,...cam],gated,profile.class_id);
    if(!t)return false;
@@ -209,11 +230,22 @@
    const row=legacy.find(a=>a.id===t.assignment)||cam.find(a=>a.id===t.assignment);if(!row)return false;
    if(!row.sections?.length){await openTest(row.id);setTarget({assignment:row.id},profile.class_id,push);return true;}
    const selected=t.section??0;if(!Number.isInteger(selected)||selected<0||selected>=row.sections.length)return false;
-   const a=await rpc('bw_practice_material',{p_code:profile.code,p_assignment:row.id});
-   if(a.submitted_at){const info=await rpc('bw_practice_get_report',{p_code:profile.code,p_assignment:a.id});a.report=info.report;a.duration_seconds=info.duration_seconds;}
+   // Only query status for the chosen assignment in the authorized catalogue.
+   // Keep it local to this navigation. Later quiz/review transitions refresh it.
+   const args={p_code:profile.code,p_assignment:row.id},isCam=Cam.is(row);
+   const [a,initialStatus]=await Promise.all([
+    rpc('bw_practice_material',args),
+    isCam?rpc('bw_cam_course',{...args,p_section:-1,p_action:'status',p_data:{}}):null,
+    isCam?lessonAssets(true):null
+   ]);
+   if(B.get()?.code!==profile.code)throw Error('Hồ sơ đã thay đổi. Hãy tải lại trang.');
+   // Cambridge live reviews use bw_cam_course, legacy workbooks need the old report.
+   if(a.submitted_at&&(!isCam||initialStatus.parts.some(p=>!p.live))){
+    const info=await rpc('bw_practice_get_report',args);a.report=info.report;a.duration_seconds=info.duration_seconds;
+   }
    let mode=t.mode||'';if(mode==='exam'||mode==='result')mode=a.submitted_at?'result':'exam';
    if(Cam.is(a)){
-    const controller=await BWCamCourse.mount({...ctx,skill,db,onRoute:(section,mode)=>setTarget({assignment:a.id,section,mode},profile.class_id)},a,selected,mode,push?()=>setTarget({assignment:a.id,section:selected,mode},profile.class_id,true):null);
+    const controller=await BWCamCourse.mount({...ctx,initialStatus,skill,db,onRoute:(section,mode)=>setTarget({assignment:a.id,section,mode},profile.class_id)},a,selected,mode,push?()=>setTarget({assignment:a.id,section:selected,mode},profile.class_id,true):null);
     workbenchClose=controller;return true;
    }
    // Update after validation, before mounting; the workbench then keeps the part/mode current.

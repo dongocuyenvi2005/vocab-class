@@ -70,19 +70,36 @@ window.BWCambridge=(()=>{
      return '<article class="bw-test"><header><h3><i aria-hidden="true">'+b+'</i>CAM '+b+' · Test '+t+'</h3>'+head+'</header>'+a.sections.map((s,i)=>part(a,s,i)).join('')+footer+'</article>';
    }
    const sorted=rows.slice().sort((a,b)=>a.title.localeCompare(b.title));
-   function draw(){
+   const index=new Map();
+   function matches(a,q){
+     const [,b,t]=match(a);
+     if(!q)return Number(b)===state.book;
+     if(!index.has(a))index.set(a,a.sections.flatMap((s,i)=>[
+       norm('cam'+b+'test'+t+name(skill)+(i+1)+' '+s.title),norm('cam'+b+'t'+t+'p'+(i+1))
+     ]));
+     return index.get(a).some(label=>label.includes(q));
+   }
+   let previous=null;
+   function draw(searching=false){
      const q=norm(state.q);
      $('cam-books').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(!q&&Number(b.dataset.book)===state.book)));
-     $('cam-tests').innerHTML=sorted.filter(a=>{
-       const [,b,t]=match(a);
-       return q?a.sections.some((s,i)=>norm('cam'+b+'test'+t+name(skill)+(i+1)+' '+s.title).includes(q)||norm('cam'+b+'t'+t+'p'+(i+1)).includes(q)):Number(b)===state.book;
-     }).map(card).join('')||'<p class="w-panel">'+(rows.length?'Không tìm thấy đề phù hợp.':'Chưa có đề Cambridge IELTS đang mở cho lớp này.')+'</p>';
+     const results=sorted.filter(a=>matches(a,q));
+     // Reuse identical results while typing. Reopening a book still refreshes its drafts.
+     if(searching&&previous?.length===results.length&&previous.every((a,i)=>a===results[i]))return;
+     $('cam-tests').innerHTML=results.map(card).join('')||'<p class="w-panel">'+(rows.length?'Không tìm thấy đề phù hợp.':'Chưa có đề Cambridge IELTS đang mở cho lớp này.')+'</p>';
+     previous=results;
    }
    function bind(action){
-     $('tab-vol').onclick=()=>{state.cam=false;activate()};
-     $('tab-cam').onclick=()=>{state.cam=true;activate();draw()};
-     $('cam-books').onclick=e=>{const b=e.target.closest('[data-book]');if(!b)return;state.book=Number(b.dataset.book);state.q=$('cam-search').value='';activate();draw()};
-     $('cam-search').oninput=e=>{state.q=e.target.value;draw()};
+     const search=$('cam-search');
+     let timer;
+     $('tab-vol').onclick=()=>{clearTimeout(timer);state.cam=false;activate()};
+     $('tab-cam').onclick=()=>{clearTimeout(timer);state.cam=true;activate();draw()};
+     $('cam-books').onclick=e=>{const b=e.target.closest('[data-book]');if(!b)return;clearTimeout(timer);state.book=Number(b.dataset.book);state.q=search.value='';activate();draw()};
+     search.oninput=()=>{
+       clearTimeout(timer);state.q=search.value;
+       if(!state.q)return draw(true);
+       timer=setTimeout(()=>{if(search.isConnected&&state.cam)draw(true)},120);
+     };
      $('cam-tests').onclick=e=>{
        const button=e.target.closest('button');if(!button)return;
        const d=button.dataset, row=rows.find(a=>a.id===(d.open||d.result||d.share||d.publish||d.preview));

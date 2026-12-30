@@ -81,7 +81,12 @@ function studentClassLogin(){B.login(db,$('app'),async p=>{
   classProfile=p.active&&matchesLinkClass(p)?p:null;
   if(!classProfile){B.foundationVisibility?.(null);notice('Hãy đăng nhập đúng lớp được giao bài.');return;}
   progressKey='vocab-class-learner-v3:'+p.id;state.deck=null;state.learner=p.name;
-  await navigate('study',false,'hub',null,true);
+  // bw_class_claim already returned this student's server-verified profile.
+  if(!Array.isArray(p.decks)||B.get()?.code!==p.code)return navigate('study',false,'hub',null,true);
+  state.decks=p.decks;
+  const target=vocabularyTarget();
+  renderHome('hub',!!target);
+  if(target)await run(()=>openRequestedVocabulary(target));
 },notice);}
 let timeState={study:0,quiz:0,created:0}, tickAt=performance.now(), wasCounting=false, syncing=false, timeAvailable=true, reportTimeAvailable=true;
 function tick(){
@@ -123,6 +128,7 @@ function saveProgress(){
   try{localStorage.setItem(progressKey,JSON.stringify({screen:state.screen,deck:state.deck,learner:state.learner,session:state.session,studyWords:state.studyWords,index:state.index,seen:[...state.seen],flipped:state.flipped,quiz:state.quiz,answers:state.answers,question:state.question,result:state.result,time:timeState}));}catch{}
 }
 function resumeProgress(p){
+  if(!classProfile||B.get()?.code!==classProfile.code)return;
   if(!deckOf(p.deck)?.published){notice('Bộ từ không còn mở. Hãy chọn bộ khác.');return;}
   Object.assign(state,{deck:p.deck,learner:p.learner,session:p.session,studyWords:p.studyWords,index:p.index,seen:new Set(p.seen),flipped:p.flipped,quiz:p.quiz,answers:p.answers,question:p.question,result:p.result});
   timeState={study:Math.max(0,Number(p.time.study)||0),quiz:Math.max(0,Number(p.time.quiz)||0),created:p.time.created};
@@ -208,7 +214,7 @@ async function openVocabVideo(requested=null){
   if(btn){btn.disabled=true;btn.setAttribute('aria-busy','true');}
   let data;
   try{
-    data=await B.rpc(db,'bw_vocab_video',{p_code:profile.code});
+    [data]=await Promise.all([B.rpc(db,'bw_vocab_video',{p_code:profile.code}),B.loadAssets('bw-video')]);
     if(data?.roster_id!==profile.roster_id||data?.class_id!==profile.class_id||!currentVocabVideo(profile,token))
       throw Error('Hồ sơ đã thay đổi. Vui lòng mở lại mục Học từ.');
     if(!window.BWVocabVideo)throw Error('Không tải được phần học qua video. Hãy tải lại trang.');
@@ -413,7 +419,9 @@ function renderHome(view='hub',preserveTarget=false){
   const canVideo=canWatchVocabVideo(classProfile);
   const savedMarkup=saved?`<div class="polar-saved"><strong>Lượt học đã lưu</strong><p>${esc(saved.learner)} · ${esc(deckOf(saved.deck)?.name||"Bộ từ")} · ${saved.screen==="cards"?`Đã xem ${saved.seen.length}/${saved.studyWords.length} thẻ`:saved.screen==="quiz"?`Đã trả lời ${saved.answers.filter(x=>x!==null).length}/15 câu`:'Chưa đạt'}</p><div class="row">${button('resume-study','Tiếp tục học',true)}${button('discard-study','Bỏ lượt đã lưu')}</div></div>`:'';
   const stats=activity?`<div class="retro-stats vc-stats" aria-label="Thống kê trên trình duyệt này"><div title="Số ngày liên tiếp học thẻ hoặc nộp bài trên trình duyệt này"><strong>${activity.streak}</strong>ngày liên tiếp</div><div title="Số từ khác nhau đã trả lời đúng trên trình duyệt này"><strong>${activity.count}</strong>từ đã thuộc</div></div>`:'';
+  // Image metadata is optional. A failed connection must not block study.
   if(view==='cards'){
+    void B.loadAssets('bw-cards').catch(()=>{});
     // Keep each set's original chronological number, and put passed sets after the others.
     const cards=published.map((d,i)=>({d,i,done:d.passed===true}));
     const incomplete=cards.filter(c=>!c.done),completed=cards.filter(c=>c.done);
@@ -454,7 +462,7 @@ async function openRequestedVocabulary(target){
   const deck=vocabularyMatch(state.decks,target);
   if(!deck?.published){renderHome('cards');notice('Bộ từ không còn mở hoặc chưa được giao cho lớp này.');return;}
   const saved=readProgress();
-  if(saved?.deck===deck.id){resumeProgress(saved);return;}
+  if(saved?.deck===deck.id)return resumeProgress(saved);
   if(saved&&!confirm('Mở bộ từ từ link này sẽ thay thế lượt học đang lưu trên thiết bị. Điểm đã nộp vẫn được giữ. Tiếp tục?')){
     renderHome('cards');return;
   }
@@ -556,11 +564,18 @@ function cardMarkup(w,motion){
 }
 function bindActiveCard(){
   bind('flip',flipCard);
-  bindCardSwipe($('flip'));
-  window.BWPhotos?.attach($('flip'),state.studyWords[state.index],state.flipped);
+  const card=$('flip'),word=state.studyWords[state.index],flipped=state.flipped;
+  bindCardSwipe(card);
+  if(window.BWPhotos){window.BWPhotos.attach(card,word,flipped);return;}
+  // A direct link or restored draft can open before the optional photo index.
+  B.loadAssets('bw-cards').then(()=>{
+    if(!card.isConnected||card.querySelector('.bw-card-photo'))return;
+    const photo=window.BWPhotos?.markup(word);
+    if(photo){card.insertAdjacentHTML('afterbegin',photo);window.BWPhotos.attach(card,word,flipped);}
+  }).catch(()=>{});
 }
 function renderCards(motion=''){
-  if(state.deck&&classProfile)setVocabularyTarget({kind:'set',id:state.deck},classProfile.class_id);
+  if(!motion&&state.deck&&classProfile)setVocabularyTarget({kind:'set',id:state.deck},classProfile.class_id);
   tick();state.screen='cards';tick();navMark('study');if(motion)scheduleProgress();else saveProgress();
   const w=state.studyWords[state.index],total=state.studyWords.length,seen=state.seen.size;
   if(!w){notice('Bộ từ trống.');return;}

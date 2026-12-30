@@ -63,10 +63,12 @@ async function library(c,kind){
 async function openClass(id){
  const c=await T.selected(db,id);
  if(!c)return;
+ if(view==='writing-library')await B.loadAssets('bw-removal');
  if(view==='vocab-library'||view==='writing-library')return library(c,view.split('-')[0]);
  if(view==='video-tracking'){
    if(!T.videoTrackingAllowed(c)){location.replace(T.links(c.id).overview);return;}
    T.mount(db,c,'video-tracking');
+   await B.loadAssets('bw-tracking');
    return BWVideoTracking.mount(db,c,app,note);
  }
  T.mount(db,c,'overview');
@@ -147,6 +149,7 @@ async function openClass(id){
    }
    if(view==='video-editor'){
      app.className='';T.mount(db,null,'video-editor');
+     await B.loadAssets('bw-editor');
      if(!window.BWVideoEditor)throw Error('Không tải được trình quản lý video. Hãy tải lại trang.');
      await window.BWVideoEditor.mount(db,app,note);
    }else{

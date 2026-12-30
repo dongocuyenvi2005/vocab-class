@@ -232,7 +232,9 @@ window.BWListening=(()=>{
     return {el,v,tests,draw};
    });
    search.value=m.query;vol.value=m.vol;if(state)state.value=m.state;
+   let searchTimer;
    function filter(){
+    clearTimeout(searchTimer);
     if(!library.isConnected)return;
     m.query=search.value;m.vol=vol.value;m.state=state?.value||'';
     const q=catalogueText(m.query),tokens=q.replace(/\b(vol|test|section) (\d+)\b/g,'$1:$2').split(' ').filter(Boolean).map(w=>w.includes(':')?' '+w.replace(':',' ')+' ':/^\d+$/.test(w)?' '+w+' ':w);
@@ -258,8 +260,9 @@ window.BWListening=(()=>{
     out.textContent=total?total+' '+sectionName:'Không có bài phù hợp.';
    }
    views.forEach(({el,v})=>el.querySelector('summary').onclick=()=>{if(!m.vol&&!m.state&&!m.query){m.open=el.open?'':v;for(const other of views)if(other.el!==el)other.el.open=false}});
-   let frame;
-   search.oninput=()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(filter)};vol.onchange=filter;if(state)state.onchange=filter;
+   // A partial query such as "v" can expand and build every volume.
+   search.oninput=()=>{clearTimeout(searchTimer);if(!search.value)return filter();searchTimer=setTimeout(filter,120)};
+   vol.onchange=filter;if(state)state.onchange=filter;
    app.querySelector('#bw-clear').onclick=()=>{search.value=vol.value='';if(state)state.value='';m.open=String(volumes[0]);filter();search.focus()};
    filter();
    if(m.last){
@@ -734,7 +737,7 @@ window.BWListening=(()=>{
   }
   async function gate(){
    clean();if(dead)return;
-   const states=await Promise.all(rows.map(r=>call(r,'bw_lis_start')));if(dead)return;
+   const [states]=await Promise.all([Promise.all(rows.map(r=>call(r,'bw_lis_start'))),ctx.loadWorksheet?.()]);if(dead)return;
    const pending=!reading&&states.some(s=>s.dictation?.pending);
    if(pending){app.innerHTML=heading()+'<section class="w-panel"><h2>Hoàn thành Dictation trước khi làm lại</h2><div class="bk-summary">'+rows.map((row,i)=>states[i].dictation?.pending?'<button data-pending="'+i+'">Part '+part(row)+' · '+esc(topic(row))+' · '+states[i].dictation.done+'/'+states[i].dictation.required+' →</button>':'').join('')+'</div></section>';menu();app.querySelectorAll('[data-pending]').forEach(b=>b.onclick=()=>run(async()=>{child=await mount({...ctx,back:()=>run(gate)},rows[+b.dataset.pending])}));return}
    const ready=states.every(s=>s.passed);
@@ -878,7 +881,7 @@ window.BWListening=(()=>{
   const media=ctx.media||lessonMedia(ctx);
   const args={p_code:profile.code,p_assignment:a.id},call=(n,x={})=>rpc(n,{...args,...x});
   const get=id=>app.querySelector('#'+id),bind=(id,fn)=>{const e=get(id);if(e)e.onclick=fn};
-  const db=await call('bw_lis_start');let closeStudio=null,closeDictation=null;
+  const [db]=await Promise.all([call('bw_lis_start'),ctx.camTitle?null:ctx.loadWorksheet?.()]);let closeStudio=null,closeDictation=null;
   const quizSize=Math.min(10,db.vocab.length);
   const required=Math.ceil(quizSize*4/5)+'/'+quizSize;
   let seen=new Set(db.seen||[]),index=db.vocab.findIndex((_,i)=>!seen.has(i)),flipped=false,quiz=db.quiz,chosen=Array(quizSize).fill(null),material=null;

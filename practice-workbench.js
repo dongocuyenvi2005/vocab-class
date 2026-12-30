@@ -50,7 +50,7 @@ window.BWWorkbench=(()=>{
  function card(a,skill,profile){
   const sections=a.sections||[],done=!!a.submitted_at,base='bw-wb:'+profile.id+':'+a.id;
   if(!sections.length)return '<div class="w-item"><div><h3>'+esc(a.title)+'</h3><p>'+a.question_count+' câu · '+(done?(a.score==null?'Đã nộp · Chờ chấm':'Điểm '+a.score+'/'+a.question_count):'Chưa nộp')+'</p></div><button type="button" class="primary" data-open="'+esc(a.id)+'">'+(done?'Xem bài':'Làm bài')+'</button></div>';
-  return '<article class="wb-test"><div class="wb-test-head"><div class="wb-book" aria-hidden="true"><span>'+esc(skill==='reading'?'R':'L')+'</span><small>IELTS</small></div><div><h2>'+esc(a.title)+'</h2><p>'+sections.length+' '+(skill==='reading'?'passage':'part')+' · '+a.question_count+' câu · '+esc(profile.class_name)+'</p></div></div><div class="wb-sections">'+sections.map((s,i)=>{const score=read(base+':practice:'+i,null)?.review?.score,attempt=read(base+':practice:'+i,null);const status=score!=null?score+'/'+(s.end-s.start+1):attempt?.answers?.some(Boolean)?'Đang luyện':'Chưa làm';return '<button class="wb-section-card" type="button" data-open="'+esc(a.id)+'" data-section="'+i+'"><span class="wb-section-no">'+(i+1)+'</span><span class="wb-section-info"><strong>'+esc(s.title)+'</strong><small>'+esc(labelFor(s,i,skill))+' · Câu '+s.start+'–'+s.end+'</small><span>'+esc((s.types||[]).join(' · '))+'</span></span><span class="wb-section-status">'+status+'</span><span class="wb-arrow" aria-hidden="true">›</span></button>'}).join('')+'</div><div class="wb-test-actions"><span>'+esc(done?(a.score==null?'Đã nộp · Chờ chấm':'Kết quả thi: '+a.score+'/'+a.question_count):'Luyện từng phần hoặc làm trọn đề.')+'</span>'+(/^Vol\s+\d+/i.test(a.title)?'':'<button type="button" data-source="'+esc(a.id)+'">PDF gốc</button>')+'<button type="button" data-open="'+esc(a.id)+'" data-mode="practice">Luyện tập</button><button class="primary" type="button" data-open="'+esc(a.id)+'" data-mode="'+(done?'result':'exam')+'">'+(done?'Xem kết quả':'Thi thử toàn đề')+'</button></div></article>';
+  return '<article class="wb-test"><div class="wb-test-head"><div class="wb-book" aria-hidden="true"><span>'+esc(skill==='reading'?'R':'L')+'</span><small>IELTS</small></div><div><h2>'+esc(a.title)+'</h2><p>'+sections.length+' '+(skill==='reading'?'passage':'part')+' · '+a.question_count+' câu · '+esc(profile.class_name)+'</p></div></div><div class="wb-sections">'+sections.map((s,i)=>{const attempt=read(base+':practice:'+i,null),score=attempt?.review?.score;const status=score!=null?score+'/'+(s.end-s.start+1):attempt?.answers?.some(Boolean)?'Đang luyện':'Chưa làm';return '<button class="wb-section-card" type="button" data-open="'+esc(a.id)+'" data-section="'+i+'"><span class="wb-section-no">'+(i+1)+'</span><span class="wb-section-info"><strong>'+esc(s.title)+'</strong><small>'+esc(labelFor(s,i,skill))+' · Câu '+s.start+'–'+s.end+'</small><span>'+esc((s.types||[]).join(' · '))+'</span></span><span class="wb-section-status">'+status+'</span><span class="wb-arrow" aria-hidden="true">›</span></button>'}).join('')+'</div><div class="wb-test-actions"><span>'+esc(done?(a.score==null?'Đã nộp · Chờ chấm':'Kết quả thi: '+a.score+'/'+a.question_count):'Luyện từng phần hoặc làm trọn đề.')+'</span>'+(/^Vol\s+\d+/i.test(a.title)?'':'<button type="button" data-source="'+esc(a.id)+'">PDF gốc</button>')+'<button type="button" data-open="'+esc(a.id)+'" data-mode="practice">Luyện tập</button><button class="primary" type="button" data-open="'+esc(a.id)+'" data-mode="'+(done?'result':'exam')+'">'+(done?'Xem kết quả':'Thi thử toàn đề')+'</button></div></article>';
  }
  function mount(ctx,a,initial,mode){
   const {app,profile,skill,rpc,back,note,run,onRoute=()=>{}}=ctx;
@@ -105,12 +105,20 @@ window.BWWorkbench=(()=>{
    if(timed&&secs===0&&!processing&&!(currentMode==='timed'&&currentReview)){clearInterval(timer);finish(true)}
   }
   function update(n,v){
-   if(isLocked())return;state.answers[n-1]=String(v).slice(0,300);if(currentMode==='practice'&&currentReview){currentReview=null;state.review=null;document.querySelectorAll('.wb-feedback').forEach(x=>x.remove());const b=$('wb-review-banner');if(b)b.innerHTML=''}persist();paintStatus();
+   if(isLocked())return;
+   const before=state.answers[n-1]||'',after=String(v).slice(0,300);
+   state.answers[n-1]=after;
+   if(currentMode==='practice'&&currentReview){currentReview=null;state.review=null;document.querySelectorAll('.wb-feedback').forEach(x=>x.remove());const b=$('wb-review-banner');if(b)b.innerHTML=''}
+   persist();
+   // The progress count ignores whitespace. Navigation tracks any nonempty input.
+   if(!!before!==!!after||!!before.trim()!==!!after.trim())paintStatus(n);
   }
-  function paintStatus(){
+  function paintStatus(changed){
    const visible=activeRange(),answered=visible.filter(n=>state.answers[n-1]?.trim()).length;
-   if($('wb-progress'))$('wb-progress').textContent=answered+'/'+visible.length+' câu';
-   app.querySelectorAll('[data-jump]').forEach(b=>{const n=Number(b.dataset.jump);b.classList.toggle('wb-filled',!!state.answers[n-1]);b.classList.toggle('wb-flagged',state.flags.includes(n));b.setAttribute('aria-label','Câu '+n+(state.answers[n-1]?', đã trả lời':'')+(state.flags.includes(n)?', đánh dấu':''))});
+   const progress=$('wb-progress'),label=answered+'/'+visible.length+' câu';
+   if(progress&&progress.textContent!==label)progress.textContent=label;
+   const selector=changed==null?'[data-jump]':'[data-jump="'+changed+'"]';
+   app.querySelectorAll(selector).forEach(b=>{const n=Number(b.dataset.jump);b.classList.toggle('wb-filled',!!state.answers[n-1]);b.classList.toggle('wb-flagged',state.flags.includes(n));b.setAttribute('aria-label','Câu '+n+(state.answers[n-1]?', đã trả lời':'')+(state.flags.includes(n)?', đánh dấu':''))});
   }
   const simple=(g)=>g.type==='tfng'?['TRUE','FALSE','NOT GIVEN'].map(v=>({value:v,label:v})):['YES','NO','NOT GIVEN'].map(v=>({value:v,label:v}));
   const mark=n=>currentReview?.marks?.find(m=>m.number===n);

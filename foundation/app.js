@@ -136,7 +136,7 @@ function studentHome(){
  </div>`);
 }
 async function dashboard(){
- clearTimeout(timer);const fresh=await api(cls?'class':'home');
+ clearTimeout(timer);const [fresh]=await Promise.all([api(cls?'class':'home'),lessons?null:loadLessons()]);
  run=null;person=null;home=fresh;
  if(cls)teacherHome();else studentHome();
  homeURL();
@@ -189,7 +189,7 @@ function localDraft(){
  if(!run||run.finished||cls)return;
  try{localStorage.setItem(localKey(run),JSON.stringify({rev:run.rev,pos:run.pos,answers:run.answers}))}catch{}
 }
-function status(t){if($('saving'))$('saving').textContent=t}
+function status(t){const el=$('saving');if(el&&el.textContent!==t)el.textContent=t}
 function changed(){
  dirty=true;localDraft();status('Đang lưu…');clearTimeout(timer);
  timer=setTimeout(()=>persist('save').catch(e=>status('Chưa đồng bộ · '+e.message)),800);
@@ -283,7 +283,11 @@ function refreshNav(){
  });
 }
 function answer(v){
- run.answers[run.pos]=v;$('feedback').textContent='';refreshNav();changed();
+ const answered=!!run.answers[run.pos].trim();
+ run.answers[run.pos]=v;
+ if($('feedback').textContent)$('feedback').textContent='';
+ if(answered!==!!v.trim())refreshNav();
+ changed();
 }
 function selectedPieces(q){
  let rest=run.answers[run.pos].trim(),indices=[];
@@ -378,7 +382,7 @@ async function login(switching=false){
  if(!deepSlot&&!params.has('topic')&&!B.linkClass()){location.replace('./');return;}
  await B.login(db,app,async p=>{
    if(!p.active||!B.foundationAllowed(p)||!B.matchesLinkClass(p)){notice('Foundation chỉ mở cho IELTS 13. Hãy chọn đúng lớp.');return;}
-   profile=p;await loadLessons();await dashboard();await restoreLesson();
+   profile=p;await dashboard();await restoreLesson();
    if(!deepSlot&&params.has('topic')){const match=home.tags.find(t=>t.slot==='w:'+params.get('work')+':'+params.get('topic'));if(match)await openRun('start',{slot:match.slot});}
  },notice,B.get());
 }
@@ -400,7 +404,7 @@ async function school(){
      cls=await T.selected(db,params.get('class')||params.get('studentClass'));
      if(!cls)return;
      if(!B.foundationAllowed(cls)){location.replace(T.links(cls.id).overview);return;}
-     T.mount(db,cls,'foundation');await loadLessons();await dashboard();await restoreLesson();return;
+     T.mount(db,cls,'foundation');await dashboard();await restoreLesson();return;
    }
  }
  if(params.has('class')||params.get('mode')==='teacher'){location.replace('./?login=teacher');return}
@@ -408,7 +412,7 @@ async function school(){
    try{profile=await B.profile(db)}catch(e){if(!/mã cá nhân/i.test(e.message))throw e}
  }
  if(!profile?.active||!B.foundationAllowed(profile)||!B.matchesLinkClass(profile)){await login();return}
- await loadLessons();await dashboard();await restoreLesson();
+ await dashboard();await restoreLesson();
  if(!deepSlot&&params.has('topic')){
    const match=home.tags.find(t=>t.slot==='w:'+params.get('work')+':'+params.get('topic'));
    if(match)await openRun('start',{slot:match.slot});

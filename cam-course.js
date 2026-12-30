@@ -242,7 +242,8 @@ window.BWCamCourse=(()=>{
    choose(selected||(bad[0]||r.marks[0]).number);
    bind('cam-paper',action(()=>paper(idx,m,x,false,current)));
   }
-  await update();if(closed)return close;
+  if(ctx.initialStatus)status=ctx.initialStatus;else await update();
+  if(closed)return close;
   onEnter?.();
   if(status.parts.some(p=>!p.live)){
    await cam.prepare(a,db,profile);
