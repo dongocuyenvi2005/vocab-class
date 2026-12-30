@@ -82,7 +82,7 @@ async function study(browser,mobile){
   assert.equal(p.url(),origin+'/');
   assert.equal(await p.isVisible('#access'),false);
   assert.equal(calls.filter(x=>x==='bw_class_claim').length,1);
-  await p.click('footer a[href="/hoc"]');
+  await p.click('#night a.quiet[href="/hoc"]');
   await wait('#vv-cards');
   assert(!files.includes('/flashcard-photos.js')&&!files.includes('/vocab-video.js'));
   await p.click('#vv-video');await wait('[data-video-index]');
