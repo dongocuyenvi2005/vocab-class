@@ -926,7 +926,7 @@ window.BWListening=(()=>{
   }
   function head(stage,sub,action=''){
    const steps=['Học từ vựng','Khảo '+quizSize+' câu',skillName,'Chữa bài'];if(!reading)steps.push('Dictation');const open=unlocked(),done=completed();currentStage=stage;
-   return '<div class="w-head"><div><h1>'+esc('Vol '+volume(a)+' · '+testLabel(a)+' · '+sectionName+' '+db.part)+'</h1><p>'+esc(db.topic+' · '+sub)+'</p></div><div class="w-actions">'+action+btn('lis-back','← Danh sách')+'</div></div><nav class="lis-steps" aria-label="Quy trình làm bài">'+steps.map((label,i)=>!quizSize&&i<2?'':'<button type="button" data-lis-stage="'+i+'" class="'+(i===stage?'current':done[i]?'complete':'')+'" '+(i===stage?'aria-current="step" disabled':!open[i]?'disabled title="Hoàn thành bước trước để mở"':'')+'><b>'+(done[i]&&i!==stage?'✓':i+(quizSize?1:-1))+'</b>'+esc(label)+(!open[i]&&!done[i]?' <small aria-label="Chưa mở">🔒</small>':'')+'</button>').join('')+'</nav>';
+   return '<div class="w-head"><div><h1>'+esc(ctx.camTitle||'Vol '+volume(a)+' · '+testLabel(a)+' · '+sectionName+' '+db.part)+'</h1><p>'+esc(db.topic+' · '+sub)+'</p></div><div class="w-actions">'+action+btn('lis-back','← Danh sách')+'</div></div><nav class="lis-steps" aria-label="Quy trình làm bài">'+steps.map((label,i)=>!quizSize&&i<2?'':'<button type="button" data-lis-stage="'+i+'" class="'+(i===stage?'current':done[i]?'complete':'')+'" '+(i===stage?'aria-current="step" disabled':!open[i]?'disabled title="Hoàn thành bước trước để mở"':'')+'><b>'+(done[i]&&i!==stage?'✓':i+(quizSize?1:-1))+'</b>'+esc(label)+(!open[i]&&!done[i]?' <small aria-label="Chưa mở">🔒</small>':'')+'</button>').join('')+'</nav>';
   }
   const set=(html)=>{if(closed)return;get('lis-player')?.pause();get('lis-review-player')?.pause();if(currentStage!==4&&closeDictation){closeDictation();closeDictation=null}if('speechSynthesis' in window)speechSynthesis.cancel();app.innerHTML=html;bind('lis-back',back);bind('lis-retake',()=>run(beginRetake));bind('lis-view-result',()=>run(()=>go(3)));app.querySelectorAll('[data-lis-stage]:not([disabled])').forEach(b=>b.onclick=()=>run(()=>go(Number(b.dataset.lisStage))))};
   const safe=fn=>()=>run(async()=>{if(!closed)await fn()});
@@ -944,7 +944,7 @@ window.BWListening=(()=>{
    const word=db.vocab[index],total=db.vocab.length;
    viewed.add(index);
    const done=viewed.size>=total;
-   set(head(0,'Học '+total+' từ và cụm từ · B2+')+'<section class="w-panel lis-study"><div class="lis-progress"><span>Đã xem '+viewed.size+'/'+total+' thẻ</span><progress aria-label="Tiến độ xem thẻ" max="'+total+'" value="'+viewed.size+'"></progress></div><button type="button" class="cardflip lis-study-card '+(flipped?'card-back':'card-front')+(motion?' motion-'+motion:'')+'" id="lis-flip" aria-label="Lật thẻ">'+artHTML(word)+'<span class="term">'+esc(flipped?word.meaning:word.word)+'</span>'+(!flipped&&word.ipa?'<span class="lis-study-ipa">'+esc(word.ipa)+'</span>':'')+'<span class="hint">Bấm để lật thẻ</span></button><div class="lis-study-actions">'+btn('lis-prev','← Trước')+btn('lis-tts','🔊 Phát âm')+'<strong aria-live="polite">'+(index+1)+' / '+total+'</strong>'+btn('lis-next','Tiếp →')+'</div>'+(db.score!=null&&!db.passed?'<p class="lis-alert">Lần trước: '+db.score+'/'+(db.score_total||10)+'. Cần đạt tối thiểu '+required+'.</p>':'')+'<button type="button" class="primary lis-quiz-start" id="lis-quiz-start" '+(done?'':'disabled')+'>Bắt đầu khảo '+quizSize+' câu</button></section>');
+   set(head(0,'Học '+total+' từ và cụm từ'+(ctx.camTitle?'':' · B2+'))+'<section class="w-panel lis-study"><div class="lis-progress"><span>Đã xem '+viewed.size+'/'+total+' thẻ</span><progress aria-label="Tiến độ xem thẻ" max="'+total+'" value="'+viewed.size+'"></progress></div><button type="button" class="cardflip lis-study-card '+(flipped?'card-back':'card-front')+(motion?' motion-'+motion:'')+'" id="lis-flip" aria-label="Lật thẻ">'+artHTML(word)+'<span class="term">'+esc(flipped?word.meaning:word.word)+'</span>'+(ctx.camTitle?'<span class="cam-pos">'+esc(flipped?[word.synonym?'≈ '+word.synonym:'',word.antonym?'↔ '+word.antonym:''].filter(Boolean).join(' · '):word.pos||'')+'</span>':'')+(!flipped&&word.ipa?'<span class="lis-study-ipa">'+esc(word.ipa)+'</span>':'')+'<span class="hint">Bấm để lật thẻ</span></button><div class="lis-study-actions">'+btn('lis-prev','← Trước')+btn('lis-tts','🔊 Phát âm')+'<strong aria-live="polite">'+(index+1)+' / '+total+'</strong>'+btn('lis-next','Tiếp →')+'</div>'+(db.score!=null&&!db.passed?'<p class="lis-alert">Lần trước: '+db.score+'/'+(db.score_total||10)+'. Cần đạt tối thiểu '+required+'.</p>':'')+'<button type="button" class="primary lis-quiz-start" id="lis-quiz-start" '+(done?'':'disabled')+'>Bắt đầu khảo '+quizSize+' câu</button></section>');
    const card=get('lis-flip');
    loadCardPhoto(card,word,flipped);
    bind('lis-flip',()=>{if(Date.now()<suppressFlipUntil)return;flipped=!flipped;study(flipped?'flip-front':'flip-back',true)});
@@ -988,6 +988,7 @@ window.BWListening=(()=>{
      chosen=Array(quizSize).fill(null);
      try{localStorage.removeItem(quizDraftKey)}catch{}
      if(!result.passed){
+      if(ctx.camTitle){seen.clear();viewed.clear()}
       note('Kết quả '+score+'. Hãy ôn lại rồi khảo lại.',true);
       index=0;flipped=false;study();return;
      }
@@ -1148,7 +1149,8 @@ window.BWListening=(()=>{
   if(ctx.studyOnly&&quizSize)study();
   else if(db.retake_started_at&&db.passed)await listening();
   else if(db.submitted_at)await result();
-  else if(db.passed)await listening();
+  else if(db.passed&&!ctx.camTitle)await listening();
+  else if(ctx.startQuiz&&seen.size===db.vocab.length)await openQuiz();
   else if(quiz)renderQuiz();
   else if(quizSize)study();
   else throw Error('Em mở lại bài để cập nhật danh sách từ.');

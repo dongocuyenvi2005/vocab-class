@@ -17,7 +17,17 @@ window.BWDictation=(()=>{
 
  // Both Hint and Check stop at the first mismatch. Repeating either
  // action without correcting the prefix never reveals a later word.
- function wordHint(line,typed,esc){
+ function wordHint(line,typed,esc,letterOnly){
+  if(letterOnly){
+   const target=normalized(line).split(' '),copy=normalized(typed).split(' ');
+   let j=0,k=0;
+   while(j<target.length&&target[j]===copy[j])j++;
+   if(j===target.length)return copy.length>j?'Em đang gõ thừa từ.':'Em bấm Enter để kiểm tra nhé.';
+   const part=copy[j]||'';
+   while(k<target[j].length&&target[j][k]===part[k])k++;
+   if(k===target[j].length)return 'Từ thứ '+(j+1)+' có ký tự thừa.';
+   return 'Từ thứ '+(j+1)+' · Chữ thứ '+(k+1)+' <b class="bw-hint-word">'+esc(target[j][k])+'</b>';
+  }
   const tokens=s=>(s.match(/[a-z0-9'’‘]+/gi)||[]).filter(normalized);
   const target=tokens(line),copy=tokens(typed);
   function aligned(a,b){
@@ -83,7 +93,7 @@ window.BWDictation=(()=>{
   for(let k=0;k<pcm.length;k++)data.setInt16(44+k*2,Math.max(-32768,Math.min(32767,Math.round(pcm[k]*32768))),true);
   return new Blob([data.buffer],{type:'audio/wav'});
  }
- function mount({app,get,bind,set,head,btn,esc,run,back,live,showReview,draftKey,source,invalidate,check,review,part}){
+ function mount({app,get,bind,set,head,btn,esc,run,back,live,showReview,draftKey,source,invalidate,check,review,part,cambridge=false}){
   let state=review.dictation,rate=1,busy=false;
   let recording=null,disposeLine=null;
   function close(){
@@ -120,11 +130,12 @@ window.BWDictation=(()=>{
    disposeLine?.();disposeLine=null;
    if(!state.pending){
     recording=null;
-    set(head(4,'Đã hoàn thành Part '+part,btn('lis-retake','Làm lại bài',true))+
+    set(head(4,cambridge?'Đã chép xong các câu sai và bỏ trống':'Đã hoàn thành Part '+part,btn('lis-retake','Làm lại bài',true))+
      '<section class="w-panel lis-dictation-finish"><h2>✓ Hoàn thành Dictation!</h2><p>Em đã chép đủ '+state.required+'/'+state.required+' đoạn dẫn chứng.</p><div class="w-actions">'+btn('lis-dictation-review','← Xem lại bài')+btn('lis-dictation-home','Về danh sách',true)+'</div></section>');
     bind('lis-dictation-review',()=>run(showReview));bind('lis-dictation-home',back);return;
    }
-   const cues=evidence.get(n)?.dictation_lines;
+   const rawCues=evidence.get(n)?.dictation_lines;
+   const cues=cambridge&&rawCues?rawCues.map(([a,b,t])=>[a,b,t.replace(/é/g,'e')]):rawCues;
    if(!validCues(cues)){
     set(head(4,'Dictation bắt buộc')+'<section class="w-panel"><p role="alert">Chưa có đoạn nghe hợp lệ cho câu '+esc(n)+'. Em báo giáo viên kiểm tra nhé.</p>'+btn('lis-dictation-review','← Xem lại bài')+'</section>');
     bind('lis-dictation-review',()=>run(showReview));return;
@@ -149,9 +160,9 @@ window.BWDictation=(()=>{
     '<textarea id="lis-dictation-input" rows="3" maxlength="500" enterkeyhint="go" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" lang="en" placeholder="Type what you hear…"></textarea>'+
     '<div id="lis-dictation-feedback" aria-live="polite"></div><div class="lis-dictation-actions">'+
     btn('lis-dictation-prev','← Câu trước')+
-    '<button type="button" id="lis-dictation-hint" disabled>Gợi ý 1 từ</button>'+
+    '<button type="button" id="lis-dictation-hint" disabled>Gợi ý 1 '+(cambridge?'chữ':'từ')+'</button>'+
     '<button class="primary" type="submit" id="lis-dictation-check" disabled>Kiểm tra</button><button type="button" class="primary" id="lis-dictation-next" hidden>Câu tiếp theo →</button></div></form>'+
-    '<p class="bw-keys"><kbd>Enter</kbd> kiểm tra. Chép đúng thì câu tiếp theo tự phát. Nếu sai, em sẽ thấy gợi ý cho một từ. <kbd>Space</kbd> nghe lại · Khi đang gõ, nhấn hai lần để cách từ rồi nghe lại.</p></div></section>');
+    '<p class="bw-keys"><kbd>Enter</kbd> kiểm tra. Chép đúng thì câu tiếp theo tự phát. '+(cambridge?'Nếu sai, em xem đáp án rồi tự sửa.':'Nếu sai, em sẽ thấy gợi ý cho một từ.')+' <kbd>Space</kbd> nghe lại · Khi đang gõ, nhấn hai lần để cách từ rồi nghe lại.</p></div></section>');
    const input=id('input'),feedback=id('feedback'),submit=id('check'),next=id('next'),player=id('player');
    const play=id('play'),replay=id('replay'),help=id('hint'),seek=id('seek'),status=id('status');
    let disposed=false;
@@ -170,7 +181,7 @@ window.BWDictation=(()=>{
    enable();
    function showHint(){
     if(!here()||busy||solved||!heard)return;
-    feedback.innerHTML='<p class="bw-word-hint">'+wordHint(line,input.value,esc)+'</p>';
+    feedback.innerHTML='<p class="bw-word-hint">'+wordHint(line,cambridge?input.value.replace(/é/g,'e'):input.value,esc,cambridge)+'</p>';
     input.focus({preventScroll:true});
    }
    help.onclick=showHint;
@@ -241,8 +252,14 @@ window.BWDictation=(()=>{
    async function verify(){
     if(!here()||busy||solved||!heard)return;
     stop();
-    const typed=input.value.trim();
-    if(!matches(typed,line)){showHint();return}
+    const typed=cambridge?input.value.trim().replace(/é/g,'e'):input.value.trim();
+    if(!matches(typed,line)){
+     if(cambridge){
+      feedback.innerHTML='<p class="bw-word-hint">Em sửa lại câu này nhé.</p><p class="cam-solution" lang="en">'+esc(rawCues[i][2])+'</p>';
+      input.focus({preventScroll:true});
+     }else showHint();
+     return;
+    }
     if(!last){
      d.answers.push(typed);d.text='';save(n,d);advance();return;
     }
@@ -331,7 +348,7 @@ window.BWDictation=(()=>{
     stop();id('clip').hidden=true;
     play.disabled=replay.disabled=seek.disabled=true;status.textContent='Đang tải bản gốc…';
     try{
-     if(!recording)recording=source().then(originalAudio);
+     if(cambridge||!recording)recording=source(n).then(originalAudio);
      const audio=await recording;
      if(!here())return;
      const validDuration=seconds=>Number.isFinite(seconds)&&cues.every(([a,b])=>a<seconds&&b<=seconds+.05);
@@ -380,7 +397,7 @@ window.BWDictation=(()=>{
    id('rate').onchange=ev=>{rate=+ev.target.value;player.playbackRate=rate};
    prepare(autoplay);
   }
-  render();
+  render(undefined,undefined,cambridge);
   return close;
  }
  return mount;

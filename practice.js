@@ -164,7 +164,7 @@
   setTarget({assignment:id,section:selected,mode:selected!=null?route.mode:''},classInfo.id,true);
   const share=a.published?button('share-test','Sao chép link bài'):'';
   const shareSections=a.published&&a.sections?.length&&!gated?'<div class="w-panel"><h3>Link từng '+(skill==='reading'?'passage':'part')+'</h3><div class="w-actions">'+a.sections.map((s,i)=>'<button type="button" data-share-section="'+i+'">Sao chép '+(skill==='reading'?'Passage ':'Part ')+(i+1)+'</button>').join(' ')+'</div></div>':'';
-  show(head(a.title,classInfo.name+' · '+a.question_count+' câu',button('back','← Danh sách đề')+share+button('refresh-report','Làm mới'))+shareSections+(a.sections?.[0]?.import_review?'<div class="w-panel"><strong>Kiểm tra bản nhập</strong><p>'+esc(a.sections[0].import_review)+'</p></div>':'')+(gated?BWListening.teacherProgress(roster,progress):'')+BWReports.overview(a,roster,data)+'<details class="w-panel w-section"><summary>Đáp án và cách chấm</summary><form id="key-form" class="w-form">'+(gated?'<p class="w-note">Đáp án '+a.question_count+' dòng tương ứng câu '+(BWListening.offset(a)+1)+'–'+(BWListening.offset(a)+a.question_count)+'.</p>':'')+keyFields(a.answer_key,a.unordered_groups)+(gated||Cam.is(a)?'':sectionsField(a.sections||[]))+'<button class="primary" type="submit">Lưu đáp án & chấm lại</button></form></details>');
+  show(head(a.title,classInfo.name+' · '+a.question_count+' câu',button('back','← Danh sách đề')+share+button('refresh-report','Làm mới'))+shareSections+(a.sections?.[0]?.import_review?'<div class="w-panel"><strong>Kiểm tra bản nhập</strong><p>'+esc(a.sections[0].import_review)+'</p></div>':'')+(gated?BWListening.teacherProgress(roster,progress):Cam.is(a)?BWCamCourse.teacher(a,roster,data):'')+BWReports.overview(a,roster,data)+'<details class="w-panel w-section"><summary>Đáp án và cách chấm</summary><form id="key-form" class="w-form">'+(gated?'<p class="w-note">Đáp án '+a.question_count+' dòng tương ứng câu '+(BWListening.offset(a)+1)+'–'+(BWListening.offset(a)+a.question_count)+'.</p>':'')+keyFields(a.answer_key,a.unordered_groups)+(gated||Cam.is(a)?'':sectionsField(a.sections||[]))+'<button class="primary" type="submit">Lưu đáp án & chấm lại</button></form></details>');
   bind('back',()=>run(teacherHome));bind('refresh-report',()=>run(()=>teacherResults(id,gated)));
   bind('share-test',()=>copyTarget({assignment:a.id,section:selected,mode:selected!=null?route.mode:''}));
   app.querySelectorAll('[data-share-section]').forEach(b=>b.onclick=()=>copyTarget({assignment:a.id,section:Number(b.dataset.shareSection)}));
@@ -212,7 +212,10 @@
    const a=await rpc('bw_practice_material',{p_code:profile.code,p_assignment:row.id});
    if(a.submitted_at){const info=await rpc('bw_practice_get_report',{p_code:profile.code,p_assignment:a.id});a.report=info.report;a.duration_seconds=info.duration_seconds;}
    let mode=t.mode||'';if(mode==='exam'||mode==='result')mode=a.submitted_at?'result':'exam';
-   if(Cam.is(a))await Cam.prepare(a,db,profile);
+   if(Cam.is(a)){
+    const controller=await BWCamCourse.mount({...ctx,skill,db,onRoute:(section,mode)=>setTarget({assignment:a.id,section,mode},profile.class_id)},a,selected,mode,push?()=>setTarget({assignment:a.id,section:selected,mode},profile.class_id,true):null);
+    workbenchClose=controller;return true;
+   }
    // Update after validation, before mounting; the workbench then keeps the part/mode current.
    setTarget({assignment:a.id,section:selected,mode},profile.class_id,push);
    workbenchClose=BWWorkbench.mount({...ctx,skill,db,onRoute:(section,mode)=>setTarget({assignment:a.id,section,mode},profile.class_id)},a,selected,mode);

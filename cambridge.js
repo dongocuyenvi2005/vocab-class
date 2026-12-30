@@ -55,8 +55,10 @@ window.BWCambridge=(()=>{
        const key='bw-wb:'+profile.id+':'+a.id+':';
        const local=['practice','timed'].map(mode=>get(key+mode+':'+i,null)).filter(Boolean);
        const last=local.map(v=>v.review).filter(Boolean).sort((a,b)=>Date.parse(b.submitted_at)-Date.parse(a.submitted_at))[0];
-       if(last)status=last.score+'/'+last.total;
+       if(a.course?.some(c=>c.pending&&(c.part===i||c.part===-1)))status='Dictation';
+       else if(last)status=last.score+'/'+last.total;
        else if(local.some(v=>v.answers?.some(Boolean)))status='Đang làm';
+       else {const c=a.course?.find(c=>c.part===i);if(c)status=c.passed?'Đã mở đề':c.score!=null?'Ôn lại':c.seen+' thẻ'}
      }
      return '<button class="bw-unit'+(status.includes('/')?' done':'')+'" type="button" '+(teacher?'data-preview':'data-open')+'="'+id+'" data-section="'+i+'"><span class="bw-n bw-n'+(i+1)+'">'+(i+1)+'</span><span class="bw-name"><small>'+tag+' · Câu '+s.start+'–'+s.end+'</small><b>'+esc(s.title)+'</b></span><span class="bw-state">'+(teacher?'Xem đề':esc(status))+'</span><span class="bw-enter">→</span></button>';
    }
@@ -93,12 +95,13 @@ window.BWCambridge=(()=>{
  }
 
  // Only load the selected test after checking the class and assignment.
- async function prepare(a,db,profile){
-   const {data,error}=await db.rpc('bw_cambridge_text',{p_assignment:a.id,p_code:profile?.code||null});
-   if(error||!Array.isArray(data)||data.length!==a.sections.length)throw Error('Không tải được nội dung đề. Vui lòng mở lại bài.');
+ async function prepare(a,db,profile,part=-1,loaded=null){
+   const {data,error}=loaded?{data:loaded}:await db.rpc('bw_cambridge_text',{p_assignment:a.id,p_code:profile?.code||null});
+   if(error||!Array.isArray(data)||data.length!==(part<0?a.sections.length:1))throw Error('Không tải được nội dung đề. Vui lòng mở lại bài.');
    let next=1;
    a.sections=a.sections.map((s,i)=>{
-     const v=data[i],numbers=[];
+     if(part>=0&&part!==i){next=s.end+1;return s}
+     const v=data[part>=0?0:i],numbers=[];
      if(!v?.blocks?.length||s.start!==next||a.skill==='reading'&&!v.paragraphs?.length)throw Error('Thiếu nội dung phần '+(i+1));
      for(const b of v.blocks){
        if(b.choice)numbers.push(...b.choice);
@@ -184,7 +187,10 @@ window.BWCambridge=(()=>{
        b.items.map((s,i)=>'<label><input '+(multi?'type="checkbox" data-multi-value':'type="radio" name="wb-q-'+n+'" data-answer="'+n+'"')+' value="'+letter(i)+'"'+(selected.includes(letter(i))?' checked':'')+active+'><b>'+letter(i)+'</b><span>'+words(s)+'</span></label>').join('')+
        ns.map(feedback).join('')+'</fieldset>';
    }
-   const passage=s.paragraphs.map(t=>t.startsWith('## ')?'<h3>'+words(t.slice(3))+'</h3>':'<p>'+words(t)+'</p>').join('');
+   // The line beginning "By far" is part of paragraph 4 on the printed page.
+   // Keep its own highlight chunk so previous selections remain in place.
+   const joined=s.edition==='93f217016ddda336'&&s.paragraphs[4]?.startsWith('By far');
+   const passage=s.paragraphs.map((t,i)=>t.startsWith('## ')?'<h3>'+words(t.slice(3))+'</h3>':(joined&&i===4?' ':'<p>')+words(t)+(joined&&i===3?'':'</p>')).join('');
    const questions=s.blocks.map(block).join('');
    const title='<h1>'+esc(s.title)+'</h1>';
    return {passage:passage?title+passage:'',questions:'<div class="ct-body">'+(passage?'':title)+questions+'</div>',chunks};
