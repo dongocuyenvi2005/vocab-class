@@ -25,7 +25,8 @@ main:has(.results){--penguin:url(/mascots/results.webp)}
 .lesson{--gap:clamp(14px,1.5vw,24px);width:min(60%,950px);font-size:clamp(16px,1.14vw,19px);position:relative}
 .top{position:absolute;right:0;top:.5em;display:flex;align-items:center;justify-content:flex-end;gap:10px;z-index:1}
 .top button{font-size:clamp(14px,1.15vw,19px);padding:.5em .95em}
-.modes,.meta,.heading,.quote,.listen,.actions,.word,.choices,.progress,.track,.badges,.question,.listening,.recording,.tags,.metrics,.choose,.notice label,.word-main>div,.model-line{display:flex;align-items:center}
+/* The lesson stage also has class "listen" while a question is playing. */
+.modes,.meta,.heading,.quote,button.listen,.actions,.word,.choices,.progress,.track,.badges,.question,.listening,.recording,.tags,.metrics,.choose,.notice label,.word-main>div,.model-line{display:flex;align-items:center}
 .modes{gap:10px}
 .top:has(.modes:not([hidden])){right:auto;left:calc(100vw - max(72px,var(--edge)) - var(--edge));transform:translateX(-100%);width:max-content}
 .hero h1,.progress>span,#stage:not([class]) h1{color:var(--yellow);font:400 clamp(32px,4vw,76px)/1.22 var(--display);letter-spacing:.015em;-webkit-text-stroke:.074em var(--ink);paint-order:stroke fill;text-shadow:.08em .08em #f5371d}
@@ -51,11 +52,11 @@ main:has(.results){--penguin:url(/mascots/results.webp)}
 .quote small{font-size:.9em}
 .utter{grid-area:2/3/3/-1}
 .utter b,.model-line mark{color:var(--ink);background:#ffdc6d;padding:0 3px;box-decoration-break:clone;-webkit-box-decoration-break:clone}
-.sound,.listen{flex:none;padding:0;width:44px;height:44px;font-size:18px;box-shadow:2px 2px var(--ink);border-radius:50%}
+.sound,button.listen{flex:none;padding:0;width:44px;height:44px;font-size:18px;box-shadow:2px 2px var(--ink);border-radius:50%}
 .demo .listen{grid-area:2/2/3/3;background:var(--step)}
 .demo .listen:hover,.demo .listen.playing{background:var(--navy);color:white}
 .play{display:grid;place-items:center}
-.flow,.bubble,.listen .wave,.listen .pill{display:none}
+.flow,.bubble,button.listen .wave,button.listen .pill{display:none}
 .demo>[data-do=focus]{grid-column:1/-1;font-size:14px;font-family:var(--bandwing-hand);padding:7px 14px;margin-top:4px}
 .demo.chosen>[data-do=focus]{background:var(--step)}
 .start{display:grid;gap:14px;margin-top:clamp(20px,2.15vw,36px);padding:clamp(15px,1.5vw,25px) clamp(15px,1.7vw,30px)}

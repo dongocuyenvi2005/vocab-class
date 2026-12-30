@@ -138,6 +138,17 @@ async function exit(){
   await click('leave');assert.equal($('#exit').open,true);
   $('#exit').close('exit');await flush();screen('home');
 }
+test('demo play button styles cannot shrink the lesson during question playback',()=>{
+  const css=readFileSync(new URL('../../speaking/free-time.css', import.meta.url),'utf8')
+    .replace(/\/\*[\s\S]*?\*\//g,'');
+  // #stage.listen is a section until the microphone starts. Even descendant
+  // rules such as ".listen .wave" must be scoped to the sample button.
+  assert.equal(list('.demo .listen').length,3);
+  for(const selector of css.split(/[{},]/)){
+    assert.doesNotMatch(selector.trim(),/^\.listen\b/);
+  }
+});
+
 test('guided, 5 rounds, real follow-up suppression, vocabulary hit, skip, miss, recap and restart',async ()=>{
   screen('home');assert.equal(list('.demo').length,3);
   await click('type-start');screen('review');
