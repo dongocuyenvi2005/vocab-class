@@ -5,7 +5,7 @@
   --ice-edge:#0a1738;
   --ice-shadow:#91c7e2;
   --ice-lift:6px 7px 0 var(--ice-shadow);
-  --ice-action-radius:9px;
+  --ice-action-radius:0;
   --book-light:#ffe297;
  }
  @media(max-width:780px){
