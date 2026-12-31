@@ -48,7 +48,7 @@
     if(rows&&S.fullURL){const link=S.fullURL(skill,classKey,rows);if(link)return new URL(link,location.origin);}
    }
   }
-  const u=new URL('/practice.html',location.origin);u.searchParams.set('skill',skill);
+  const u=new URL('/practice',location.origin);u.searchParams.set('skill',skill);
   if(classKey)u.searchParams.set(teacherList?'class':'studentClass',classKey);
   if(t.assignment)u.searchParams.set('assignment',t.assignment);
   else if(t.full)u.searchParams.set('full',t.full);

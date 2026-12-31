@@ -59,11 +59,11 @@ window.BWShort=(()=>{
  function fullURL(skill,classId,rows){
   const slug=fullSlug(rows);
   if(slug&&classId&&matchesFull(rows,slug)){const u=rootURL();u.pathname='/'+classToken(classId)+'/'+skill+'/'+slug;return u;}
-  return legacyURL('practice.html',{skill,studentClass:classId,full:rows.map(r=>r.id).join(',')});
+  return legacyURL('/practice',{skill,studentClass:classId,full:rows.map(r=>r.id).join(',')});
  }
  function foundationURL(classId,slot,activity=''){
   const u=rootURL(),slug=slot==='test'?'kiem-tra-dau-vao':slot==='daily'?'daily-practice':/^u\d+$/.test(slot)?'unit'+Number(slot.slice(1)):'';
-  if(!classId||!slug)return legacyURL('foundation.html',{studentClass:classId,lesson:slot,activity});
+  if(!classId||!slug)return legacyURL('/foundation',{studentClass:classId,lesson:slot,activity});
   u.pathname='/'+classToken(classId)+'/foundation/'+slug;
   if(activity==='practice'&&/^u\d+$/.test(slot))u.pathname+='-practice';
   return u;

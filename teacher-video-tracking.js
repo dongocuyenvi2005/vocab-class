@@ -103,7 +103,7 @@ window.BWVideoTracking=(()=>{
   async function mount(db,c,app,note){
     if(!BWTeacher.videoTrackingAllowed(c))throw Error('Mục này chỉ bật cho các lớp học sinh đang hoạt động.');
     app.className='t-class tvt-page';
-    app.innerHTML='<div class="w-head tvt-head"><div><h1>THEO DÕI VIDEO</h1><p>'+esc(c.name)+' · Học từ qua video &amp; quiz</p></div><div class="w-actions"><a class="tvt-back" href="'+esc(BWTeacher.links(c.id).overview)+'">← Về lớp</a><a class="tvt-back" href="classes.html?view=video-editor">Quản lý video</a><button type="button" id="tvt-refresh">Làm mới</button></div></div>'+
+    app.innerHTML='<div class="w-head tvt-head"><div><h1>THEO DÕI VIDEO</h1><p>'+esc(c.name)+' · Học từ qua video &amp; quiz</p></div><div class="w-actions"><a class="tvt-back" href="'+esc(BWTeacher.links(c.id).overview)+'">← Về lớp</a><a class="tvt-back" href="/classes?view=video-editor">Quản lý video</a><button type="button" id="tvt-refresh">Làm mới</button></div></div>'+
       '<section class="w-panel tvt-report" aria-label="Theo dõi tiến độ"><div id="tvt-loading" role="status">Đang tải tiến độ…</div><div id="tvt-body" hidden>'+
       '<div class="tvt-filters"><label>Video<select id="tvt-lesson" aria-label="Chọn video"></select></label><label>Học sinh<input id="tvt-search" placeholder="Tìm họ tên…" type="search" autocomplete="off"></label><label>Trạng thái<select id="tvt-status"><option value="">Tất cả trạng thái</option>'+
       Object.entries(states).map(([id,s])=>'<option value="'+id+'">'+s.label+'</option>').join('')+'</select></label></div>'+

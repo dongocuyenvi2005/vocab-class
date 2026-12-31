@@ -20,7 +20,7 @@ const deepSlot=params.get('lesson')||'',deepActivity=params.get('activity')||'';
 const publicSlot=s=>isUnit(s)&&+s.slice(1)>=1&&+s.slice(1)<=10?s:s==='test'?'test':s==='daily'||/^d:\d{4}-\d{2}-\d{2}$/.test(s)?'daily':'';
 function foundationLink(slot,activity=''){return BWShort.foundationURL(cls?.id||profile?.class_id,slot,activity);}
 function lessonURL(slot,activity=''){const safe=publicSlot(slot);if(safe)window.history.replaceState(null,'',foundationLink(safe,activity));}
-function homeURL(){const u=BWShort.legacyURL('foundation.html');if(cls){u.searchParams.set('mode','teacher');u.searchParams.set('class',cls.id)}window.history.replaceState(null,'',u);}
+function homeURL(){const u=BWShort.legacyURL('/foundation');if(cls){u.searchParams.set('mode','teacher');u.searchParams.set('class',cls.id)}window.history.replaceState(null,'',u);}
 async function restoreLesson(){
  if(!deepSlot)return;
  const slot=publicSlot(deepSlot);

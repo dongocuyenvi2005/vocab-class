@@ -5,20 +5,20 @@ window.BWTeacher=(()=>{
   // Match the shared student catalog's class eligibility; server checks teachers' access.
   function videoTrackingAllowed(c){return !!c?.active&&!!c.id&&c.id!=='053431ea-dd1b-42ba-b352-c0085224d59c'&&!['','teacher','admin'].includes(String(c.name??'').trim().toLowerCase());}
   function links(id){
-    const key=encodeURIComponent(id), overview='classes.html?class='+key;
+    const key=encodeURIComponent(id), overview='/classes?class='+key;
     return {
       overview,students:overview+'#students',
       vocab:'/hoc?mode=teacher&class='+key,
       results:'/hoc?mode=teacher&class='+key+'&view=results',
-      videoTracking:overview+'&view=video-tracking',videoEditor:'classes.html?view=video-editor',
-      writing:'writing.html?mode=teacher&class='+key,
-      foundation:'foundation.html?mode=teacher&class='+key,
-      reading:'practice.html?skill=reading&class='+key,
-      listening:'practice.html?skill=listening&class='+key,
+      videoTracking:overview+'&view=video-tracking',videoEditor:'/classes?view=video-editor',
+      writing:'/writing?mode=teacher&class='+key,
+      foundation:'/foundation?mode=teacher&class='+key,
+      reading:'/practice?skill=reading&class='+key,
+      listening:'/practice?skill=listening&class='+key,
       vocabLibrary:overview+'&view=vocab-library',writingLibrary:overview+'&view=writing-library'
     };
   }
-  const goHome=()=>location.replace('classes.html');
+  const goHome=()=>location.replace('/classes');
   async function selected(db,id){
     if(!id){goHome();return null;}
     const {data,error}=await db.from('bw_classes').select('id,name,active').eq('id',id).maybeSingle();
@@ -28,7 +28,7 @@ window.BWTeacher=(()=>{
   }
   function mount(db,c,area){
     const rail=document.querySelector('.sidebar'), home=rail.querySelector('.brand');
-    home.href='classes.html';home.title='Danh sách lớp';home.setAttribute('aria-label',home.title);
+    home.href='/classes';home.title='Danh sách lớp';home.setAttribute('aria-label',home.title);
     rail.querySelectorAll('.nav,.sidebottom').forEach(x=>x.remove());
     document.body.classList.add('teacher-mode');
     if(area==='vocab'&&new URLSearchParams(location.search).get('view')==='results')area='results';
@@ -44,12 +44,12 @@ window.BWTeacher=(()=>{
         speakingPreview+link(url.writing,'Writing','writing')+
         group('Bổ trợ')+link(url.vocab,'Từ vựng','vocab')+
         (BWClass.foundationAllowed(c)?link(url.foundation,'Foundation','foundation'):'')+
-        group('Quản lý')+link('classes.html','Đổi lớp','pick')+link(url.students,'Học sinh','students')+
+        group('Quản lý')+link('/classes','Đổi lớp','pick')+link(url.students,'Học sinh','students')+
         (videoTrackingAllowed(c)?link(url.videoTracking,'Theo dõi video','video-tracking'):'')+
         link(url.videoEditor,'Quản lý video','video-editor');
       document.title=c.name+' | '+({vocab:'Học từ',results:'Kết quả học từ',writing:'Writing',reading:'Reading',listening:'Listening',foundation:'Foundation',overview:'Lớp học','video-tracking':'Theo dõi video'}[area]||'Giáo viên')+' · Bandwing IELTS';
     }else{
-      nav=link('classes.html','Lớp học','pick')+link('classes.html?view=video-editor','Quản lý video','video-editor')+
+      nav=link('/classes','Lớp học','pick')+link('/classes?view=video-editor','Quản lý video','video-editor')+
         group('Luyện kỹ năng')+speakingPreview;
       if(area==='video-editor')document.title='Quản lý video · Bandwing IELTS';
     }

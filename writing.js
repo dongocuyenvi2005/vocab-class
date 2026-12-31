@@ -13,7 +13,7 @@ let identity=get(identityKey), db, teacher=false, busy=false, studentHome=null, 
 const B=window.BWClass;
 const assignmentLink=(a,school,rows=[])=>BWShort.lessonURL('writing',school,a,{rows});
 function lessonURL(a,school,rows=[]){window.history.replaceState(null,'',assignmentLink(a,school,rows));}
-function listURL(){const u=BWShort.legacyURL('writing.html');if(teacher&&teacherClass){u.searchParams.set('mode','teacher');u.searchParams.set('class',teacherClass)}window.history.replaceState(null,'',u);}
+function listURL(){const u=BWShort.legacyURL('/writing');if(teacher&&teacherClass){u.searchParams.set('mode','teacher');u.searchParams.set('class',teacherClass)}window.history.replaceState(null,'',u);}
 
 const errorText=e=>e?.message||String(e);
 const must=r=>{if(r.error)throw r.error;return r.data;};
@@ -311,7 +311,7 @@ const foundationTopics=['','Danh từ và đại từ','Động từ','Tính t�
 function foundationLabel(m,i,editable,submission){
  if(!B.foundationAllowed(teacher?teacherClass:classProfile))return '';
  const u=Number(m.foundation)||0;
- if(!editable)return foundationTopics[u]?'<p><a class="w-link" href="foundation.html?work='+encodeURIComponent(submission||'')+'&amp;topic='+u+'">Foundation · '+esc(foundationTopics[u])+' →</a></p>':'';
+ if(!editable)return foundationTopics[u]?'<p><a class="w-link" href="/foundation?work='+encodeURIComponent(submission||'')+'&amp;topic='+u+'">Foundation · '+esc(foundationTopics[u])+' →</a></p>':'';
  return '<label style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px">Foundation<select aria-label="Nhãn lỗi Foundation '+(i+1)+'" style="width:auto;max-width:100%;font-size:14px;padding:5px" data-fdn="'+i+'">'+foundationTopics.map((name,n)=>'<option value="'+n+'"'+(n===u?' selected':'')+'>'+esc(name||'Không giao bài ôn')+'</option>').join('')+'</select></label>';
 }
 function annotationsHTML(s,editable=false){
@@ -382,7 +382,7 @@ async function teacherDashboard(restore=false){
  if(!deadlineReady)note('Chạy writing-deadline.sql để kích hoạt hạn nộp. Các chức năng cũ vẫn sử dụng được.');
  app.querySelectorAll('[data-deadline]').forEach(b=>b.onclick=()=>editDeadline(list.find(a=>a.id===b.dataset.deadline),teacherDashboard));
  bind('assign-classes',()=>location.href=BWTeacher.links(teacherClass).writingLibrary);
- bind('refresh-teacher',()=>run(teacherDashboard));bind('new-assignment',()=>{if(teacherClass)createAssignment();else location.href='classes.html';});
+ bind('refresh-teacher',()=>run(teacherDashboard));bind('new-assignment',()=>{if(teacherClass)createAssignment();else location.href='/classes';});
  app.querySelectorAll('[data-assignment]').forEach(b=>b.onclick=()=>run(()=>teacherAssignment(b.dataset.assignment)));
  app.querySelectorAll('[data-toggle]').forEach(b=>b.onclick=()=>run(async()=>{const a=list.find(x=>x.id===b.dataset.toggle);if(!confirmShared(a))return;must(await db.from('bw_writing_assignments').update({published:!a.published}).eq('id',a.id));await teacherDashboard();}));
  if(restore&&(restoreAssignment||restoreSlug)){
@@ -414,7 +414,7 @@ async function imageToJpeg(file){
  }finally{URL.revokeObjectURL(url);}
 }
 function createAssignment(){
- if(!teacherClass){location.href='classes.html';return;}
+ if(!teacherClass){location.href='/classes';return;}
  let imageData='',imageGeneration=0,imagePending=false;
  show(header('Tạo đề Writing',teacherClassName||'Hỗ trợ cả Task 1 và Task 2, có thể kèm ảnh biểu đồ hoặc bản đồ.',button('back-teacher','← Danh sách đề'))+
  '<div class="w-panel"><form id="assignment-form" class="w-form"><label>Tên bài<input name="title" required maxlength="160" placeholder="Ví dụ: Writing Task 1 – Museum visitors"></label><label>Loại bài<select name="task"><option value="1">Task 1</option><option value="2">Task 2</option></select></label><label>Hạn nộp (giờ Việt Nam, tùy chọn)<input type="datetime-local" name="deadline"></label><p class="w-note">Để trống nếu không cần deadline. Quá hạn vẫn nhận bài và đánh dấu nộp trễ.</p><label>Nội dung đề<textarea name="prompt" required maxlength="15000" placeholder="Nhập câu hỏi IELTS Writing…"></textarea></label><div class="w-image-field"><strong>Ảnh đề / biểu đồ (tùy chọn)</strong><div id="image-paste-zone" class="w-image-paste" tabindex="0" role="group" aria-label="Dán ảnh đề bài"><strong>Bấm vào đây rồi dán ảnh</strong><span>Command + V (Mac) / Ctrl + V (Windows)</span><small>Hoặc kéo thả ảnh vào khung này</small><img id="image-preview" alt="Ảnh đề xem trước" hidden></div><div class="w-actions"><label class="w-file-label">Chọn file nếu cần<input type="file" id="assignment-image-file" accept="image/png,image/jpeg,image/webp"></label><button type="button" id="remove-assignment-image" hidden>Xóa ảnh</button></div><p class="w-note" id="image-status" role="status">Có thể copy ảnh từ PDF, Word, Google Docs hoặc ảnh chụp màn hình.</p></div><label class="w-inline" style="display:flex"><input type="checkbox" name="published" checked> Mở đề cho học sinh ngay</label><p class="w-note">Đề được lưu cố định để học sinh làm và viết lại cùng một đề. Có thể ẩn đề để ngừng nhận bài mới; học sinh đã nộp vẫn xem lại được.</p><button class="primary" type="submit">Lưu đề</button></form></div>');
@@ -911,7 +911,7 @@ async function teacherGrade(id,a){
  form('grade-form',async()=>{if(session)return;if(selection&&(voice!==(editing?.voice||'')||replacement.value!==(editing?.replacement||'')||comment.value!==(editing?.comment||''))&&!apply())return;flushWrite();saveGrade();if(['ta','cc','lr','gra'].some(k=>draft[k]===''))throw Error('Nhập đủ 4 tiêu chí.');if((draft.aiVersion||draft.aiUpgradeApplied)&&!$('ai-approved').checked)throw Error('Hãy kiểm tra và xác nhận bản chấm AI trước khi trả bài.');if(!confirm('Trả bài và điểm cho học sinh? '+(draft.rewrite?'Học sinh sẽ phải viết lại.':'Bài sẽ được đánh dấu hoàn thành.')))return;const b=$('return-button');b.disabled=true;try{await rpc('bw_writing_return_with_upgrade',{p_submission:id,p_ta:Number(draft.ta),p_cc:Number(draft.cc),p_lr:Number(draft.lr),p_gra:Number(draft.gra),p_feedback:draft.feedback,p_band_upgrade:draft.bandUpgrade,p_annotations:pack(draft.annotations),p_rewrite:draft.rewrite});cancelWrite();discardUnused();remove(gradeKey(id));await teacherAssignment(a.id);note('Đã trả bài cho học sinh.');}finally{b.disabled=false;}});
 }
 $('go-vocab').onclick=()=>{location.href='/hoc';};
-$('go-classes').onclick=()=>{location.href='classes.html';};
+$('go-classes').onclick=()=>{location.href='/classes';};
 $('go-writing').onclick=()=>{restoreAssignment='';restoreSlug='';run(teacher?teacherDashboard:studentDashboard)};
 $('go-teacher').onclick=()=>run(teacherDashboard);
 $('teacher-login').onclick=teacherLogin;

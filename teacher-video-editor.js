@@ -364,7 +364,7 @@ window.BWVideoEditor=(()=>{
       const url=new URL('/hoc',location.href);url.searchParams.set('video',row.id);return url;
     }
     function setEditorUrl(row=null){
-      const url=row?.id?publicVideoUrl(row):new URL('/classes.html?view=video-editor',location.href);
+      const url=row?.id?publicVideoUrl(row):new URL('/classes?view=video-editor',location.href);
       if(url.href!==location.href)history.replaceState(null,'',url);
     }
     async function copyStudentVideo(){

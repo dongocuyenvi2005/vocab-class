@@ -11,7 +11,7 @@
 <script defer src="sidebar.js?v=51ec447cd222"></script>
 <script defer src="vendor/supabase-2.121.0.js"></script>
 <script defer src="config.js"></script>
-<script defer src="short-links.js?v=short-links-1"></script>
+<script defer src="short-links.js?v=483040ac780d"></script>
 <script defer src="classroom.js?v=30c5eadd334d"></script>
 <template data-bw-assets="bw-catalog"><script defer src="practice-reports.js?v=required-dictation-1"></script></template>
 <template data-bw-assets="bw-catalog"><script defer src="/winter/books.js?v=cream-shelf-1"></script></template>
@@ -22,9 +22,9 @@
 <template data-bw-assets="bw-drill"><script defer src="cam-dictation.js?v=3bc1d4a6ba62"></script></template>
 <script defer src="flashcard-speech.js?v=dc6a42cb8f8b"></script>
 <template data-bw-assets="bw-catalog"><script defer src="listening-vol3.js?v=bc926f4fd38c"></script></template>
-<script defer src="teacher-nav.js?v=fb95baf80161"></script>
+<script defer src="teacher-nav.js?v=ce4dac6845c0"></script>
 <template data-bw-assets="bw-cam"><script defer src="cam-course.js?v=2bbd542b9c64"></script></template>
-<script defer src="practice.js?v=f3f15895570f"></script>
+<script defer src="practice.js?v=76fefa7b7c7b"></script>
 <style>
 *{box-sizing:border-box} :root{--ink:#111;--muted:#686868;--line:#141414;--soft:#f4f4f4}
 body{margin:0;background:#fff;color:var(--ink);font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
@@ -263,14 +263,14 @@ button.primary,.nav button.active,.w-nav-link.active{font-weight:700}
 <a data-side="overview" href="/">Tổng quan</a>
 <button type="button" data-side="results" id="side-results" hidden>Kết quả</button>
 <div class="side-section">Luyện kỹ năng</div>
-<button data-side="listening" type="button" onclick="location.href='/practice.html?skill=listening'" id="practice-listening">Listening</button>
-<button data-side="reading" type="button" onclick="location.href='/practice.html?skill=reading'" id="practice-reading">Reading</button>
+<button data-side="listening" type="button" onclick="location.href='/practice?skill=listening'" id="practice-listening">Listening</button>
+<button data-side="reading" type="button" onclick="location.href='/practice?skill=reading'" id="practice-reading">Reading</button>
 <a data-side="speaking" href="/speaking/free-time">Speaking</a>
-<button data-side="writing" type="button" onclick="location.href='/writing.html'">Writing</button>
+<button data-side="writing" type="button" onclick="location.href='/writing'">Writing</button>
 <div class="side-section">Bổ trợ</div>
 <button data-side="vocab" type="button" onclick="location.href='/hoc'">Từ vựng</button>
-<button data-side="foundation" type="button" id="nav-foundation" hidden style="display:none" onclick="location.href='/foundation.html'">Foundation</button>
-<button type="button" id="practice-classes" hidden onclick="location.href='/classes.html'"> Lớp học</button>
+<button data-side="foundation" type="button" id="nav-foundation" hidden style="display:none" onclick="location.href='/foundation'">Foundation</button>
+<button type="button" id="practice-classes" hidden onclick="location.href='/classes'"> Lớp học</button>
 </nav>
 </dialog>
 <main><div class="retro-art" aria-hidden="true"></div><div class="w-page"><div id="practice-note" class="w-notice" role="status" aria-live="polite"></div><section id="practice-app">Đang kết nối…</section></div></main>

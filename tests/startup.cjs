@@ -65,7 +65,7 @@ async function study(browser,mobile){
   }
   if(path==='/config.js')return route.fulfill({contentType:'text/javascript',body:"window.VOCAB_CONFIG={url:location.origin,key:'local'}"});
   files.push(path);
-  const page=path==='/'?'index.html':path==='/hoc'||path.includes('/flashcard/')||path.includes('/video/')?'hoc.html':path.match(/\/(reading|listening)\//)?'practice.html':path.includes('/writing/')?'writing.html':null;
+  const page=path==='/'?'index.html':path==='/hoc'||path.includes('/flashcard/')||path.includes('/video/')?'hoc.html':path==='/practice'||path.match(/\/(reading|listening)\//)?'practice.html':path==='/writing'||path.includes('/writing/')?'writing.html':null;
   return route.fulfill({path:join(__dirname,'..',page||path)});
  });
  const wait=selector=>p.waitForSelector(selector);
@@ -186,6 +186,7 @@ async function study(browser,mobile){
    await p.fill('#bw-find','V2 T1 P1');await wait('#vol-tests [data-lis="unit2"]');
    assert.equal(await p.locator('#vol-tests [data-lis]').count(),1);
    await p.fill('#bw-find','');await wait('#vol-tests [data-lis="unit9"]');
+   assert.equal(new URL(p.url()).pathname,'/practice');
    await p.reload();await wait('#vol-books [data-volume="9"][aria-pressed=true]');
    await p.click('#bw-all');
    assert.equal(await p.locator('#vol-tests [data-lis]').count(),9);

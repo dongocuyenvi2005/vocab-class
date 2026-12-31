@@ -27,9 +27,9 @@ async function home(){
    const name=sessionStorage.getItem(deletedNotice);
    if(name){sessionStorage.removeItem(deletedNotice);note('Đã xóa lớp “'+name+'”.')}
  }catch{}
- bind('hidden-classes',()=>location.href='classes.html?view=hidden');
- bind('active-classes',()=>location.href='classes.html');
- bind('video-editor',()=>location.href='classes.html?view=video-editor');
+ bind('hidden-classes',()=>location.href='/classes?view=hidden');
+ bind('active-classes',()=>location.href='/classes');
+ bind('video-editor',()=>location.href='/classes?view=video-editor');
  bind('create-class-btn',()=>{
    app.className='';
    app.innerHTML=head('Tạo lớp','Ví dụ: IELTS 10, IEC',btn('back','← Danh sách lớp'))+'<div class="w-panel w-auth"><form id="create-class" class="w-form"><label>Tên lớp<input name="name" required maxlength="100"></label><button class="primary">Tạo lớp</button></form></div>';
@@ -220,7 +220,7 @@ async function openClass(id){
      if(selected)await openClass(selected);else await home();
    }
  }catch(e){
-   app.innerHTML='<div class="w-panel"><h2>Chưa tải được lớp học</h2><a href="classes.html">Về danh sách lớp</a></div>';
+   app.innerHTML='<div class="w-panel"><h2>Chưa tải được lớp học</h2><a href="/classes">Về danh sách lớp</a></div>';
    note(e.message||String(e),true);
  }
 })();

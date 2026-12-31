@@ -708,7 +708,7 @@ function renderManage(){
   <input id="search-words"  placeholder="Tìm từ hoặc nghĩa..." style="margin-top:18px"><div id="word-list" class="wordlist"></div>`:'<p class="muted">Tạo bộ từ để bắt đầu.</p>'}</div></div>`);
   bind('deck-results',()=>location.href=BWTeacher.links(teacherClass).results);
   bind('existing-decks',()=>location.href=BWTeacher.links(teacherClass).vocabLibrary);
-  bind('new-deck',()=>{if(!teacherClass){location.href='/classes.html';return;}modal('Bộ từ mới',field('name','Tên bộ từ','','text','required maxlength="160"'),async f=>{
+  bind('new-deck',()=>{if(!teacherClass){location.href='/classes';return;}modal('Bộ từ mới',field('name','Tên bộ từ','','text','required maxlength="160"'),async f=>{
     const name=clean(f.get('name'));if(!name)throw Error('Nhập tên bộ từ.');
     const id=await B.rpc(db,'bw_create_class_vocab',{p_class:teacherClass,p_name:name});state.deck=id;await navigate('manage',false);notice('Đã tạo và giao bộ từ cho lớp. Hãy nhập từ rồi mở bộ.');
   });});
@@ -906,7 +906,7 @@ function exportReport(){
     if(state.admin){
       const direct=vocabularyTarget();
       if(direct?.kind==='video'){
-        const url=new URL('/classes.html',location.href);url.searchParams.set('view','video-editor');
+        const url=new URL('/classes',location.href);url.searchParams.set('view','video-editor');
         url.searchParams.set(direct.slug?'videoSlug':'video',direct.slug||direct.id);location.replace(url.href);return;
       }
       if(direct?.kind==='set'){

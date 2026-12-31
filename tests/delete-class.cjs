@@ -45,9 +45,9 @@ test('only teachers can confirm deletion of the selected class',async t=>{
     errors.push(name);
     return route.abort();
    }
-   return route.fulfill({path:join(__dirname,'..',path)});
+   return route.fulfill({path:join(__dirname,'..',path==='/classes'?'classes.html':path)});
   });
-  const list=origin+'/classes.html';
+  const list=origin+'/classes';
   await page.goto(list);
   if(!role.startsWith('teacher')){
    await page.waitForURL(origin+'/hoc?login=teacher');
