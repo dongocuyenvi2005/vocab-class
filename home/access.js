@@ -1,7 +1,8 @@
 'use strict';
 (()=>{
   const $=id=>document.getElementById(id), B=window.BWClass;
-  const dialog=$('access'), home=!!dialog, authKey='vocab-class-auth-v1';
+  const dialog=$('access'), authKey='vocab-class-auth-v1';
+  if(!dialog)return;
   const must=r=>{if(r.error)throw r.error;return r.data};
   let db, user=null, staff=false, version=0;
   function client(){
@@ -27,18 +28,6 @@
     if(!profile?.active){B.clear();return null}
     return profile;
   }
-  // Speaking is a standalone local lesson. Only start the module after verification.
-  async function startSpeaking(){
-    try{
-      db=client();
-      user=await verify();
-      if(!user){location.replace('/');return}
-      await import('/speaking/free-time.mjs?v=8');
-    }catch{
-      const retry=$('retry-load');
-      if(retry)retry.hidden=false;
-    }
-  }
   // Discard stale account UI on browser Back and on account changes in other tabs.
   window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
   window.addEventListener('storage',e=>{
@@ -47,7 +36,6 @@
       if(e.key===null||owner(e.oldValue)!==owner(e.newValue))location.reload();
     }
   });
-  if(!home){startSpeaking();return}
 
   const campus=$('campus'), title=$('welcome'), account=$('account'), choice=$('class-choice');
   const staffForm=$('staff-form'), student=$('student-form'), message=$('access-error');

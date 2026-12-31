@@ -18,12 +18,12 @@
 <title>Bandwing IELTS • Học IELTS cùng Bandwing</title>
 <link rel="preconnect" href="https://szjlglfofuqpapoqapmw.supabase.co" crossorigin>
 <link rel="icon" href="/bandwing-icon.webp">
-<link rel="stylesheet" href="/home/home.css?v=811574c6cace">
+<link rel="stylesheet" href="/home/home.css?v=6d0efac2e1da">
 <link rel="stylesheet" href="/home/access.css?v=460bbafe23bf">
 <script defer src="/vendor/supabase-2.121.0.js"></script>
 <script defer src="/config.js?v=596bfa93b7b2"></script>
 <script defer src="/classroom.js?v=7d9d86fc7f59"></script>
-<script defer src="/home/access.js?v=836152565a6b"></script>
+<script defer src="/home/access.js?v=523c9a0f35fe"></script>
 </head>
 <body id="home">
 <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -36,7 +36,6 @@
 <symbol id="snow" viewBox="0 0 24 24"><path d="M12 1v22M9 3l3 3 3-3M9 21l3-3 3 3M2.47 6.5l19.06 11M2.7 10l4-1.1-1.1-4M18.4 19.1l-1.1-4 4-1.1M2.47 17.5l19.06-11M5.6 19.1l1.1-4-4-1.1M21.3 10l-4-1.1 1.1-4"/></symbol>
 <symbol id="sound" viewBox="0 0 24 24"><path d="M11 4 5.9 8.5H2.5v7h3.4L11 20ZM15 8q4 4 0 8M18 4.5q7 7.5 0 15"/></symbol>
 <symbol id="listen" viewBox="0 0 24 24"><path d="M3 15v-3a9 9 0 0 1 18 0v3M3 13h4v8H5a2 2 0 0 1-2-2v-6Zm18 0h-4v8h2a2 2 0 0 0 2-2v-6Z"/></symbol>
-<symbol id="mic" viewBox="0 0 24 24"><rect x="8.5" y="2" width="7" height="13" rx="3.5"/><path d="M5 10v1.5a7 7 0 0 0 14 0V10M12 19v3M9 22h6"/></symbol>
 <symbol id="pen" viewBox="0 0 24 24"><path d="m3 20 2-6L16 3a3.2 3.2 0 0 1 4.5 4.5L9.5 18.6 3 20Zm11-15 4.5 4.5M5 14l4.5 4.6M13 21h8"/></symbol>
 <symbol id="close" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></symbol>
 <symbol id="steps" viewBox="0 0 24 24"><path d="M2 20h7v-6h6V8h7M3 11l5-6m-5 0h5v5"/></symbol>
@@ -49,7 +48,7 @@
   <nav aria-label="Điều hướng chính" id="nav">
    <a href="#home" aria-current="page">Trang chủ</a>
    <div class="select"><button id="selector" aria-expanded="false" aria-controls="submenu">Kỹ năng <svg class="ico" aria-hidden="true"><use href="#chev"/></svg></button>
-    <div id="submenu" hidden><a href="/practice?skill=listening"><svg class="ico" aria-hidden="true"><use href="#listen"/></svg> Listening</a><a href="/practice?skill=reading"><svg class="ico" aria-hidden="true"><use href="#book"/></svg> Reading</a><a href="/speaking/free-time"><svg class="ico" aria-hidden="true"><use href="#mic"/></svg> Speaking</a><a href="/writing"><svg class="ico" aria-hidden="true"><use href="#pen"/></svg> Writing</a></div>
+    <div id="submenu" hidden><a href="/practice?skill=listening"><svg class="ico" aria-hidden="true"><use href="#listen"/></svg> Listening</a><a href="/practice?skill=reading"><svg class="ico" aria-hidden="true"><use href="#book"/></svg> Reading</a><a href="/writing"><svg class="ico" aria-hidden="true"><use href="#pen"/></svg> Writing</a></div>
    </div>
    <a href="/hoc">Từ vựng</a>
    <button data-dialog="help">Hướng dẫn</button>
@@ -79,7 +78,7 @@
     <div class="lead">
      <div class="flourish" aria-hidden="true"><i></i><svg class="ico" aria-hidden="true"><use href="#star"/></svg><i></i></div>
      <h1>Học IELTS<br><em>cùng Bandwing</em></h1>
-     <p>Luyện bốn kỹ năng, học từ vựng theo chủ đề và nhận góp ý cho từng bài viết.</p>
+     <p>Luyện nghe và đọc, học từ vựng theo chủ đề và nhận góp ý cho từng bài viết.</p>
      <div class="call">
       <a class="sun" href="#skills">Bắt đầu học <svg class="ico" aria-hidden="true"><use href="#arrow"/></svg></a>
       <a class="quiet" href="/hoc"><svg class="ico" aria-hidden="true"><use href="#book"/></svg> Học từ vựng</a>
@@ -88,14 +87,12 @@
    </div>
  </section>
  <section id="skills" class="shell">
-  <h2><span class="trim" aria-hidden="true"><svg class="ico" aria-hidden="true"><use href="#star"/></svg></span>Luyện 4 kỹ năng<span class="trim back" aria-hidden="true"><svg class="ico" aria-hidden="true"><use href="#star"/></svg></span></h2>
+  <h2><span class="trim" aria-hidden="true"><svg class="ico" aria-hidden="true"><use href="#star"/></svg></span>Luyện kỹ năng<span class="trim back" aria-hidden="true"><svg class="ico" aria-hidden="true"><use href="#star"/></svg></span></h2>
   <div id="selection"><a href="/practice?skill=listening" class="skill listen" aria-label="Listening – Nghe và chép chính tả">
 <div class="picture"><div class="paint"></div><div class="lights"></div></div>
 <div class="caption"><div class="skillName"><h3>Listening</h3><svg class="ico" aria-hidden="true"><use href="#arrow"/></svg></div><p>Nghe và chép chính tả</p></div></a><a href="/practice?skill=reading" class="skill book" aria-label="Reading – Đọc và tìm dẫn chứng">
 <div class="picture"><div class="paint"></div><div class="lights"></div></div>
-<div class="caption"><div class="skillName"><h3>Reading</h3><svg class="ico" aria-hidden="true"><use href="#arrow"/></svg></div><p>Đọc và tìm dẫn chứng</p></div></a><a href="/speaking/free-time" class="skill mic" aria-label="Speaking – Phản xạ · Free Time">
-<div class="picture"><div class="paint"></div><div class="lights"></div></div>
-<div class="caption"><div class="skillName"><h3>Speaking</h3><svg class="ico" aria-hidden="true"><use href="#arrow"/></svg></div><p>Phản xạ · Free Time</p></div></a><a href="/writing" class="skill pen" aria-label="Writing – Viết và nhận góp ý">
+<div class="caption"><div class="skillName"><h3>Reading</h3><svg class="ico" aria-hidden="true"><use href="#arrow"/></svg></div><p>Đọc và tìm dẫn chứng</p></div></a><a href="/writing" class="skill pen" aria-label="Writing – Viết và nhận góp ý">
 <div class="picture"><div class="paint"></div><div class="lights"></div></div>
 <div class="caption"><div class="skillName"><h3>Writing</h3><svg class="ico" aria-hidden="true"><use href="#arrow"/></svg></div><p>Viết và nhận góp ý</p></div></a></div>
  </section>
@@ -159,7 +156,7 @@
 <template id="help">
  <h2>Học cùng Bandwing</h2>
  <ol>
-  <li><b>Chọn kỹ năng</b><p>Chọn Listening, Reading, Speaking hoặc Writing. Tên tài khoản ở góc trên bên phải. Bấm vào đó khi cần đổi người học.</p></li>
+  <li><b>Chọn kỹ năng</b><p>Chọn Listening, Reading hoặc Writing. Tên tài khoản ở góc trên bên phải. Bấm vào đó khi cần đổi người học.</p></li>
   <li><b>Làm bài</b><p>Chọn bài được giao. Nếu bài nghe có phần từ vựng bắt buộc, hãy học thẻ từ và đạt ít nhất 8/10 để mở đề.</p></li>
   <li><b>Xem lại câu sai</b><p>Đối chiếu đáp án với dẫn chứng. Với bài nghe, ghi dẫn chứng câu sai vào Read&amp;Fix rồi luyện chép chính tả.</p></li>
  </ol>

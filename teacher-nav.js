@@ -34,14 +34,13 @@ window.BWTeacher=(()=>{
     if(area==='vocab'&&new URLSearchParams(location.search).get('view')==='results')area='results';
     const link=(href,title,key)=>'<a data-side="'+key+'" href="'+esc(href)+'"'+(key===area?' aria-current="page"':'')+'>'+esc(title)+'</a>';
     const group=title=>'<div class="side-section">'+title+'</div>';
-    const speakingPreview='<a data-side="speaking" href="/speaking/free-time" target="_blank" rel="noopener" title="Mở bài luyện thử ở thẻ mới">Speaking · Thử nghiệm</a>';
     let nav;
     if(c){
       const url=links(c.id);
       nav=link(url.overview,c.name+(c.active?'':' · Đã ẩn'),'overview')+
         link(url.results,'Kết quả học từ','results')+group('Luyện kỹ năng')+
         link(url.listening,'Listening','listening')+link(url.reading,'Reading','reading')+
-        speakingPreview+link(url.writing,'Writing','writing')+
+        link(url.writing,'Writing','writing')+
         group('Bổ trợ')+link(url.vocab,'Từ vựng','vocab')+
         (BWClass.foundationAllowed(c)?link(url.foundation,'Foundation','foundation'):'')+
         group('Quản lý')+link('/classes','Đổi lớp','pick')+link(url.students,'Học sinh','students')+
@@ -49,8 +48,7 @@ window.BWTeacher=(()=>{
         link(url.videoEditor,'Quản lý video','video-editor');
       document.title=c.name+' | '+({vocab:'Học từ',results:'Kết quả học từ',writing:'Writing',reading:'Reading',listening:'Listening',foundation:'Foundation',overview:'Lớp học','video-tracking':'Theo dõi video'}[area]||'Giáo viên')+' · Bandwing IELTS';
     }else{
-      nav=link('/classes','Lớp học','pick')+link('/classes?view=video-editor','Quản lý video','video-editor')+
-        group('Luyện kỹ năng')+speakingPreview;
+      nav=link('/classes','Lớp học','pick')+link('/classes?view=video-editor','Quản lý video','video-editor');
       if(area==='video-editor')document.title='Quản lý video · Bandwing IELTS';
     }
     rail.insertAdjacentHTML('beforeend','<nav class="nav t-nav" aria-label="Quản lý lớp">'+nav+'</nav><div class="sidebottom"><button data-side="logout" id="t-logout" type="button">Đăng xuất giáo viên</button></div>');

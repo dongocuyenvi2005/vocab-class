@@ -2,92 +2,11 @@
 <html lang="vi">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0975b5">
-  <link rel="preconnect" href="https://szjlglfofuqpapoqapmw.supabase.co" crossorigin>
-  <title>Speaking · Free Time | Bandwing IELTS</title>
-  <link rel="icon" href="/bandwing-icon.webp">
-  <link rel="preload" href="/lexend.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="/bungee.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/retro.css?v=ff33ba3ccd37">
-  <link rel="stylesheet" href="/speaking/free-time.css?v=fc4f85095f1a">
-  <script defer src="/sidebar.js?v=51ec447cd222"></script>
-  <link rel="modulepreload" href="/speaking/activities.mjs?v=6">
-  <link rel="modulepreload" href="/speaking/context.mjs?v=6">
-  <link rel="modulepreload" href="/speaking/language.mjs?v=6">
-  <link rel="modulepreload" href="/speaking/coach.mjs?v=6">
-  <link rel="modulepreload" href="/speaking/voice.mjs">
-  <link rel="modulepreload" href="/speaking/words.mjs?v=7">
-  <link rel="modulepreload" href="/speaking/player.mjs?v=7">
-  <link rel="modulepreload" href="/speaking/clips.mjs?v=7">
-  <link rel="modulepreload" href="/speaking/meaning.mjs?v=7">
-  <link rel="modulepreload" href="/speaking/develop.mjs?v=7">
-  <link rel="modulepreload" href="/speaking/refine.mjs?v=7">
-  <link rel="modulepreload" href="/speaking/respond.mjs?v=7">
-  <link rel="modulepreload" href="/speaking/materials.mjs?v=7">
-  <link rel="modulepreload" href="/speaking/ideas-hobby.mjs?v=7">
-  <link rel="modulepreload" href="/speaking/ideas-company.mjs?v=7">
-  <link rel="modulepreload" href="/speaking/ideas-goals.mjs?v=7">
-  <link rel="modulepreload" href="/speaking/probes.mjs?v=7">
-  <link rel="modulepreload" href="/speaking/personal.mjs?v=7">
-  <script defer src="/vendor/supabase-2.121.0.js"></script>
-  <script defer src="/config.js?v=596bfa93b7b2"></script>
-  <script defer src="/classroom.js?v=7d9d86fc7f59"></script>
-  <script defer src="/home/access.js?v=836152565a6b"></script>
-<link rel="stylesheet" href="/winter/inner.css?v=82e37971bf3e">
-<script defer src="/winter/scene.js?v=e428a135f152"></script>
-<script defer src="/winter/inner.js?v=f24e53857fd0"></script>
-<link rel="stylesheet" href="/sidebar.css?v=392fdef51fb9">
-<link rel="stylesheet" href="/winter/cards.css?v=69dbca0927be">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Bandwing IELTS</title>
+  <script>location.replace('/')</script>
+  <meta http-equiv="refresh" content="0;url=/">
 </head>
-<body data-page="speaking">
-  <button type="button" id="menu-toggle" aria-label="Mở menu" title="Mở menu" aria-haspopup="dialog" aria-controls="site-menu" aria-expanded="false"></button>
-  <dialog class="sidebar" id="site-menu" aria-label="Menu Bandwing">
-<div class="side-brand"><button type="button" class="menu-close" aria-label="Đóng menu" title="Đóng menu"></button><a class="brand bandwing-brand" href="/" aria-label="Về trang chủ Bandwing IELTS"><img src="/bandwing-icon.webp" width="40" height="40" alt=""><span>Bandwing <b>IELTS</b></span></a></div>
-<nav class="nav" aria-label="Điều hướng">
-<a data-side="overview" href="/">Tổng quan</a>
-<button type="button" data-side="results" id="side-results" hidden>Kết quả</button>
-<div class="side-section">Luyện kỹ năng</div>
-<a data-side="listening" href="/practice?skill=listening">Listening</a>
-<a data-side="reading" href="/practice?skill=reading">Reading</a>
-<a data-side="speaking" href="/speaking/free-time" aria-current="page">Speaking</a>
-<a data-side="writing" href="/writing">Writing</a>
-<div class="side-section">Bổ trợ</div>
-<a data-side="vocab" href="/hoc">Từ vựng</a>
-<a data-side="foundation" href="/foundation" id="nav-foundation" hidden>Foundation</a>
-</nav>
-</dialog>
-  <main>
-    <div class="retro-art" aria-hidden="true"></div>
-    <div class="lesson">
-      <header class="top">
-        <div class="modes" role="group" aria-label="Cách luyện">
-          <button data-do="guided" aria-pressed="true">Luyện theo lượt</button>
-          <button data-do="solo" aria-pressed="false">Luyện riêng</button>
-        </div>
-        <button class="quiet" id="leave" data-do="leave" hidden>Thoát buổi luyện</button>
-      </header>
-      <section id="stage" tabindex="-1" aria-label="Luyện nói">
-        <h1>Speaking · Free Time</h1>
-        <p>Đang mở bài luyện…</p>
-        <p id="retry-load" hidden>Bài chưa tải xong. <button class="outline" onclick="location.reload()">Tải lại</button></p>
-        <noscript>Bật JavaScript để luyện Speaking trên Bandwing.</noscript>
-      </section>
-    </div>
-  </main>
-  <div role="status" aria-live="polite" id="toast" hidden></div>
-  <dialog id="exit">
-    <form method="dialog">
-      <h2>Thoát buổi luyện?</h2>
-      <p>Các câu trả lời và bản ghi trong buổi này sẽ bị xóa khỏi trang.</p>
-      <div class="actions"><button value="stay" class="outline" autofocus>Ở lại</button><button value="exit" class="solid">Thoát và xóa</button></div>
-    </form>
-  </dialog>
-  <script>
-    setTimeout(function(){
-      const retry = document.getElementById('retry-load');
-      if(retry) retry.hidden = false;
-    },8000);
-  </script>
-</body>
+<body><a href="/">Về trang chủ Bandwing IELTS</a></body>
 </html>

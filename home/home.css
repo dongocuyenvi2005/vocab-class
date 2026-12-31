@@ -89,7 +89,7 @@ h1 em{font-size:.97em;display:inline-block;white-space:nowrap;letter-spacing:-.0
 .trim:before{content:"";width:clamp(46px,7vw,122px);height:1px;background:linear-gradient(90deg,transparent,#eab867c7)}
 .trim svg{width:.4em;height:.4em;filter:drop-shadow(0 0 8px #ffc56899)}
 .back{transform:scaleX(-1)}
-#selection{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(16px,1.68vw,30px);padding-top:clamp(27px,2.55vw,46px)}
+#selection{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(16px,1.68vw,30px);padding-top:clamp(27px,2.55vw,46px)}
 .skill{position:relative;isolation:isolate;display:flex;align-items:flex-end;aspect-ratio:1/1.17;border-radius:clamp(16px,1.7vw,28px);background:#092135;box-shadow:0 11px 30px #00000026;overflow:hidden;transition:transform .42s cubic-bezier(.22,1,.36,1),box-shadow .3s;--fx:50%;--fy:50%;--highlight:#ffcf81}
 .skill:after{content:"";position:absolute;inset:0;border:1px solid #cde8ff45;border-radius:inherit;pointer-events:none;transition:border-color .34s}
 .picture{position:absolute;inset:0;z-index:-1}
@@ -181,7 +181,7 @@ dialog li,dialog>div>p{margin-bottom:21px}
  nav>[aria-current]:after{display:none}
  #submenu{position:static;width:100%;background:#ffffff08;box-shadow:none;border:0}
  #submenu a{padding-block:8px;font-size:16px}
- #selection{grid-template-columns:repeat(2,1fr);gap:22px}
+ #selection{gap:15px}
  .skill{aspect-ratio:1/1.08}
  .skillName h3{font-size:clamp(23px,4vw,32px)}
  .caption p{font-size:15px;min-height:0}
@@ -331,4 +331,14 @@ nav .select:has([aria-current]) #selector:after{content:"";display:block;positio
  .lead .sun{gap:8px}
  .lead .call{gap:14px}
  .land:after{background:linear-gradient(#021320,transparent 12% 82%,#031624),linear-gradient(90deg,#02131fda 2%,#02131f83 36%,transparent 54%)}
+}
+
+@media(max-width:740px){
+ #selection{grid-template-columns:minmax(0,1fr)}
+ #selection .skill{aspect-ratio:auto;align-items:center;min-height:clamp(112px,27vw,150px)}
+ #selection .paint{width:clamp(112px,27vw,150px);height:100%}
+ #selection .picture:after{background:linear-gradient(90deg,transparent 68%,#061b2a);width:clamp(112px,27vw,150px)}
+ #selection .caption{padding:14px 5% 14px calc(clamp(112px,27vw,150px) + 3%)}
+ #selection .caption p{min-height:0;margin:4px 0 0;font-size:clamp(13px,2.6vw,16px)}
+ #selection .skillName h3{font-size:clamp(21px,4.2vw,30px)}
 }
