@@ -5,6 +5,7 @@
   --ice-edge:#0a1738;
   --ice-lift:6px 7px 0 #c3edff,5px 12px 18px #010e2647;
   --ice-radius:22px;
+  --ice-action-radius:9px;
   --book-light:radial-gradient(ellipse at 50% 46%,#fffce6 5%,#fff1c0 58%,#ffda84 100%);
  }
  @media(max-width:780px){
@@ -56,7 +57,15 @@
   background:var(--book-light);
   color:var(--ice-edge);
   border-color:var(--ice-edge);
+  border-radius:var(--ice-action-radius);
   box-shadow:3px 3px 0 var(--ice-edge),inset 0 0 0 2px #fff9de90,0 0 14px #ffd57075;
+ }
+ /* Companion actions use the same corners without changing their colours. */
+ body[data-page] main :is(#w-app,#practice-app) :is(.w-item .w-actions,.wb-test-actions) button,
+ body[data-page] main #app :is(.vc-item-actions button,#resume-study),
+ body[data-page=foundation] main #app button:is([data-act=start],[data-act=read],[data-act=retry]),
+ body[data-page=speaking] main #stage .start .actions button{
+  border-radius:var(--ice-action-radius);
  }
  body[data-page] main :is(#w-app,#practice-app,#app,#stage) :is(.w-item,.wb-test,.vc-item,.start,.hero) button.primary:hover:not(:disabled),
  body[data-page] main #practice-app .bw-test :is([data-full],.bw-unit[data-shelf-part] .bw-enter):hover{
