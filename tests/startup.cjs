@@ -33,7 +33,7 @@ function response(name,args){
  }
 }
 async function study(browser,mobile){
- const p=await browser.newPage({viewport:{width:mobile?390:1366,height:844},isMobile:mobile,hasTouch:mobile,reducedMotion:'reduce'});
+ const p=await browser.newPage({viewport:{width:mobile?390:1366,height:844},isMobile:mobile,hasTouch:mobile,reducedMotion:'reduce',serviceWorkers:'block'});
  p.setDefaultTimeout(5000);
  // Leave each utterance pending so rapid navigation exposes any speech queue.
  await p.addInitScript(()=>{

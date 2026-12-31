@@ -19,6 +19,59 @@ const reportClass=teacherClass;
 let classProfile=null,reportClasses=[],reportRoster=[],assignedReportDecks=[],sharedDecks=new Set();
 let progressKey='vocab-class-learner-v2';
 const B=window.BWClass;
+const O=window.BWOfflineCards;
+let offlineProfile=false;
+const isOffline=()=>offlineProfile||navigator.onLine===false;
+const localSession=id=>typeof id==='string'&&id.startsWith('offline:');
+function prepareOffline(profile){
+  if(!profile?.active||state.admin)return;
+  O?.prepare(profile,deck=>B.rpc(db,'bw_class_words',{p_code:profile.code,p_deck:deck}));
+}
+function offlineStatus(){
+  if(!classProfile||state.admin)return '';
+  const s=O?.info(classProfile);
+  if(isOffline())return 'Đang học offline · Kiểm tra khi có mạng.';
+  if(!s||!O.supported()||!s.total)return '';
+  if(s.loading)return 'Đang tự lưu Flashcard để học offline ('+s.count+'/'+s.total+')';
+  if(s.ready&&s.count===s.total)return '✓ Sẵn sàng học offline · '+s.count+'/'+s.total+' bộ';
+  if(s.ready&&s.count)return 'Đã lưu '+s.count+'/'+s.total+' bộ để học offline.';
+  return s.ready?'Chưa có bộ từ offline.':'Flashcard offline chưa sẵn sàng trên thiết bị này.';
+}
+function offlineStatusMarkup(){const t=offlineStatus();return '<small id="offline-card-status" role="status" class="offline-card-status"'+(t?'':' hidden')+'>'+esc(t)+'</small>'}
+function refreshOfflineStatus(){
+  const el=$('offline-card-status');if(el){const t=offlineStatus();el.textContent=t;el.hidden=!t;}
+  if($('quiz-start'))$('quiz-start').disabled=isOffline();
+  if($('submit-q'))$('submit-q').disabled=isOffline()||state.answers.some(a=>a===null);
+  if($('vv-video'))$('vv-video').disabled=isOffline();
+  if($('change-class-profile'))$('change-class-profile').disabled=isOffline();
+  $('app').querySelectorAll('[data-study-mode=quiz]').forEach(b=>b.disabled=isOffline());
+}
+window.addEventListener('bw-offline-cards',refreshOfflineStatus);
+window.addEventListener('offline',refreshOfflineStatus);
+let reconnecting=false;
+async function reconnectCards(){
+  // Revalidate on reconnect without replacing the student's current card.
+  if(state.admin||!classProfile||navigator.onLine===false||reconnecting||busy)return;
+  const profile=classProfile;
+  if(state.screen==='study'){await run(()=>navigate('study',false,$('vv-cards')?'hub':'cards'));return;}
+  reconnecting=true;
+  try{
+    const p=await B.profile(db,profile);
+    if(classProfile!==profile||B.get()?.code!==profile.code)return;
+    if(!p?.active||!matchesLinkClass(p)){
+      offlineProfile=false;void O?.forget();classProfile=null;state.session=null;renderHome('hub');return;
+    }
+    classProfile=p;offlineProfile=false;B.save(p);state.decks=p.decks;prepareOffline(p);
+    if(['cards','quiz','score'].includes(state.screen)&&!p.decks.some(d=>d.id===state.deck&&d.published)){
+      clearProgress(state.session);state.session=null;renderHome('cards');notice('Bộ từ không còn được giao.');return;
+    }
+    refreshOfflineStatus();void syncTimes();
+  }catch(e){
+    if(O?.isDenied(e)&&classProfile===profile){void O.forget();classProfile=null;state.session=null;offlineProfile=false;renderHome('hub');}
+  }finally{reconnecting=false;}
+}
+window.addEventListener('online',()=>void reconnectCards());
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&offlineProfile&&navigator.onLine!==false)void reconnectCards()});
 // Public deep links contain only stable lesson and optional class IDs (never identity codes).
 function vocabularyTarget(){
   const p=vocabParams();
@@ -59,13 +112,21 @@ async function copyVocabularyLink(target,classId=''){
 }
 async function loadClassProfile(freshPassProfile=null){
   const requested=B.get();
+  offlineProfile=false;
+  async function cached(){
+    const p=await O?.restore(requested);
+    if(B.get()?.code!==requested?.code||!p||!matchesLinkClass(p))return null;
+    offlineProfile=true;progressKey='vocab-class-learner-v3:'+p.id;
+    B.foundationVisibility?.(null);return p;
+  }
+  if(navigator.onLine===false){classProfile=await cached();return;}
   try{
     const profile=await B.profile(db);
     // An identity changed during the request must never inherit another student's badges.
     if(B.get()?.code!==requested?.code){classProfile=null;return;}
     classProfile=profile?.active&&matchesLinkClass(profile)?profile:null;
-    if(classProfile){B.save(classProfile);progressKey='vocab-class-learner-v3:'+classProfile.id;}
-    else B.foundationVisibility?.(null);
+    if(classProfile){B.save(classProfile);progressKey='vocab-class-learner-v3:'+classProfile.id;prepareOffline(classProfile);}
+    else{B.foundationVisibility?.(null);if(!profile?.active)void O?.forget();}
   }catch(e){
     const current=B.get();
     // Only a just-confirmed submission may supply a fallback after a refresh failure.
@@ -73,17 +134,21 @@ async function loadClassProfile(freshPassProfile=null){
     const same=freshPassProfile?.active&&current?.code===freshPassProfile.code&&
       current?.roster_id===freshPassProfile.roster_id&&current?.class_id===freshPassProfile.class_id;
     const denied=['P0001','42501','28000','PGRST301','PGRST302'].includes(e?.code)||[401,403].includes(e?.status);
+    if(denied)void O?.forget();
+    if(!denied&&O?.isTransport(e)){classProfile=await cached();if(classProfile)return;if(!freshPassProfile)offlineProfile=true;}
     classProfile=same&&!denied&&matchesLinkClass(freshPassProfile)?freshPassProfile:null;
     if(classProfile)notice('Điểm đã lưu. Chưa tải được danh sách mới nhất.');
   }
 }
 function studentClassLogin(){B.login(db,$('app'),async p=>{
+  offlineProfile=false;
   classProfile=p.active&&matchesLinkClass(p)?p:null;
   if(!classProfile){B.foundationVisibility?.(null);notice('Hãy đăng nhập đúng lớp được giao bài.');return;}
   progressKey='vocab-class-learner-v3:'+p.id;state.deck=null;state.learner=p.name;
   // bw_class_claim already returned this student's server-verified profile.
   if(!Array.isArray(p.decks)||B.get()?.code!==p.code)return navigate('study',false,'hub',null,true);
   state.decks=p.decks;
+  prepareOffline(p);
   const target=vocabularyTarget();
   renderHome('hub',!!target);
   if(target)await run(()=>openRequestedVocabulary(target));
@@ -97,24 +162,35 @@ function tick(){
   }
   tickAt=now;wasCounting=!document.hidden&&!busy&&['cards','quiz'].includes(state.screen);
 }
-function readProgress(){
+function readStoredProgress(storageKey){
   try{
-    const p=JSON.parse(localStorage.getItem(progressKey)||'null');
+    const p=JSON.parse(localStorage.getItem(storageKey)||'null');
     if(!p)return null;
-    if(!p.session||!p.deck||!p.learner||!p.time||!Number.isFinite(p.time.created)||Date.now()-p.time.created>=86400000||
+    if(!p.session||!p.deck||!p.learner||!p.time||!Number.isFinite(p.time.created)||(!localSession(p.session)&&Date.now()-p.time.created>=86400000)||
        !['cards','quiz','score'].includes(p.screen)||!Array.isArray(p.studyWords)||!p.studyWords.length||
        !Number.isInteger(p.index)||p.index<0||p.index>=p.studyWords.length||
        !Array.isArray(p.seen)||!Array.isArray(p.quiz)||!Array.isArray(p.answers)||
        (p.screen==='quiz'&&(p.quiz.length!==15||p.answers.length!==15||!Number.isInteger(p.question)||p.question<0||p.question>14))||
        (p.screen==='score'&&typeof p.result?.score!=='number')){
-      localStorage.removeItem(progressKey);return null;
+      localStorage.removeItem(storageKey);return null;
     }
     return p;
   }catch{return null;}
 }
+function readProgress(){
+  const online=readStoredProgress(progressKey),local=readStoredProgress(progressKey+':offline');
+  if(isOffline())return local||(online?.screen==='cards'?online:null);
+  return !online||local?.time.created>online.time.created?local:online;
+}
 function clearProgress(session){
   clearTimeout(progressTimer);
-  try{const p=readProgress();if(!session||p?.session===session)localStorage.removeItem(progressKey);}catch{}
+  try{
+    const p=session?{session}:readProgress();
+    if(p?.session){
+      const k=progressKey+(localSession(p.session)?':offline':'');
+      if(readStoredProgress(k)?.session===p.session)localStorage.removeItem(k);
+    }
+  }catch{}
 }
 let progressTimer;
 function scheduleProgress(){
@@ -125,7 +201,7 @@ function saveProgress(){
   clearTimeout(progressTimer);
   if(!state.session||!['cards','quiz','score'].includes(state.screen))return;
   if(state.screen==='score'&&state.result?.score>=10){clearProgress(state.session);return;}
-  try{localStorage.setItem(progressKey,JSON.stringify({screen:state.screen,deck:state.deck,learner:state.learner,session:state.session,studyWords:state.studyWords,index:state.index,seen:[...state.seen],flipped:state.flipped,quiz:state.quiz,answers:state.answers,question:state.question,result:state.result,time:timeState}));}catch{}
+  try{localStorage.setItem(progressKey+(localSession(state.session)?':offline':''),JSON.stringify({screen:state.screen,deck:state.deck,learner:state.learner,session:state.session,studyWords:state.studyWords,index:state.index,seen:[...state.seen],flipped:state.flipped,quiz:state.quiz,answers:state.answers,question:state.question,result:state.result,time:timeState}));}catch{}
 }
 function resumeProgress(p){
   if(!classProfile||B.get()?.code!==classProfile.code)return;
@@ -136,7 +212,7 @@ function resumeProgress(p){
   if(p.screen==='cards'){vocabActivity('study');renderCards();}else if(p.screen==='quiz')renderQuiz();else renderScore();
 }
 async function syncTimes(strict=false){
-  if(!db||!state.session||!timeAvailable)return;
+  if(!db||!state.session||!timeAvailable||localSession(state.session)||isOffline())return;
   const sid=state.session,study=Math.min(86400,Math.floor(timeState.study)),quiz=Math.min(86400,Math.floor(timeState.quiz));
   try{
     const res=await db.rpc('ev_save_time',{p_session:sid,p_study:study,p_quiz:quiz});
@@ -199,8 +275,9 @@ function vocabCatalogTitle(title,detail){
   return `<div class="vc-list-head"><div><h2>${title}</h2><small>${detail}</small></div>${button('vc-back','← Học từ')}</div>`;
 }
 function switchVocabStudent(){
+  if(isOffline()){notice('Kết nối Internet để đổi học sinh.');return;}
   if(!confirm('Đổi học sinh?'))return;
-  ++generation;leaveVocabVideo();B.clear();classProfile=null;state.deck=null;state.learner='';state.decks=[];renderHome('hub',!!vocabularyTarget());
+  ++generation;leaveVocabVideo();void O?.forget();B.clear();classProfile=null;state.deck=null;state.learner='';state.decks=[];renderHome('hub',!!vocabularyTarget());
 }
 function currentVocabVideo(profile,token){
   return token===generation&&classProfile===profile&&canWatchVocabVideo(profile)&&B.get()?.code===profile.code;
@@ -283,8 +360,8 @@ function openVocabVideoLesson(lesson,lessons,profile,token,completedKeys=new Set
 }
 window.addEventListener('storage',e=>{
   if(e.key!==null&&e.key!=='bandwing-writing-identity-v1')return;
-  if(!state.admin&&classProfile&&(state.screen==='study'||state.screen==='video')&&B.get()?.code!==classProfile.code){
-    ++generation;leaveVocabVideo();location.reload();
+  if(!state.admin&&classProfile&&B.get()?.code!==classProfile.code){
+    ++generation;leaveVocabVideo();state.session=null;location.reload();
   }
 });
 window.addEventListener('pagehide',leaveVocabVideo);
@@ -403,8 +480,17 @@ function vocabActivity(event) {
 function renderHome(view='hub',preserveTarget=false){
   ++generation;state.screen='study';navMark('study');
   if(!preserveTarget)setVocabularyTarget();
-  if(!classProfile){studentClassLogin();return;}
-  const published=chronologicalVocab(state.decks.filter(d=>d.published)),saved=readProgress(),activity=vocabActivity();
+  if(!classProfile){
+    if(isOffline()){
+      html('<div class="panel narrow stack"><h2>Chưa có Flashcard offline trên thiết bị này</h2><p>Kết nối Internet, đăng nhập và mở Học từ để Bandwing tự lưu các bộ từ.</p>'+button('offline-retry','Thử lại',true)+'</div>');
+      bind('offline-retry',()=>location.reload());return;
+    }
+    studentClassLogin();return;
+  }
+  if(isOffline())view='cards';
+  const published=chronologicalVocab(state.decks.filter(d=>d.published)),activity=vocabActivity();
+  let saved=readProgress();
+  if(saved&&!deckOf(saved.deck)?.published){clearProgress(saved.session);saved=null;}
   const canVideo=canWatchVocabVideo(classProfile);
   const savedMarkup=saved?`<div class="polar-saved"><strong>Lượt học đã lưu</strong><p>${esc(saved.learner)} · ${esc(deckOf(saved.deck)?.name||"Bộ từ")} · ${saved.screen==="cards"?`Đã xem ${saved.seen.length}/${saved.studyWords.length} thẻ`:saved.screen==="quiz"?`Đã trả lời ${saved.answers.filter(x=>x!==null).length}/15 câu`:'Chưa đạt'}</p><div class="row">${button('resume-study','Tiếp tục học',true)}${button('discard-study','Bỏ lượt đã lưu')}</div></div>`:'';
   const stats=activity?`<div class="retro-stats vc-stats" aria-label="Thống kê trên trình duyệt này"><div title="Số ngày liên tiếp học thẻ hoặc nộp bài trên trình duyệt này"><strong>${activity.streak}</strong>ngày liên tiếp</div><div title="Số từ khác nhau đã trả lời đúng trên trình duyệt này"><strong>${activity.count}</strong>từ đã thuộc</div></div>`:'';
@@ -417,10 +503,12 @@ function renderHome(view='hub',preserveTarget=false){
     const ordered=[...incomplete,...completed];
     html(vocabHead()+`<section class="vc-catalog" aria-label="Danh sách Flashcard">
       ${vocabCatalogTitle('Flashcard',`${published.length} bộ từ vựng · ${completed.length} đã đạt`)}
+      ${offlineStatusMarkup()}
       ${savedMarkup}
       ${published.length?`<div class="vc-item-grid">${ordered.map(({d,i,done})=>`<article class="vc-item vc-deck-item${done?' is-completed':''}">
         <div class="vc-item-top"><span class="vc-number">${vocabNumber(i)}</span>${done?'<span class="vc-complete-badge">✓ Đã đạt</span>':vocabGlyph()}</div>
         <h3 class="vc-item-name">${esc(d.name)}</h3>
+        ${isOffline()&&!O?.words(classProfile,d.id)?'<small>Chưa lưu bộ này · Cần Internet</small>':''}
         <div class="vc-item-actions"><button type="button" class="primary" data-study-deck="${esc(d.id)}" data-study-mode="cards">Học Flashcard</button><button type="button" data-study-deck="${esc(d.id)}" data-study-mode="quiz">Kiểm tra ngay</button></div>
       </article>`).join('')}</div>`:'<p class="vc-empty">Chưa có bộ từ nào được mở.</p>'}
     </section>`);
@@ -433,23 +521,26 @@ function renderHome(view='hub',preserveTarget=false){
       run(()=>startStudy(deck.id,clean(classProfile.name),b.dataset.studyMode==='cards'));
     });
   }else{
-    html(vocabHead()+`<section class="vc-catalog vc-hub" aria-label="Chọn cách học từ"><div class="vc-hub-grid">
+    html(vocabHead()+`<section class="vc-catalog vc-hub" aria-label="Chọn cách học từ">${offlineStatusMarkup()}<div class="vc-hub-grid">
       <button type="button" id="vv-cards" class="vc-mode vc-mode-cards">${vocabGlyph()}<span class="vc-mode-copy"><strong>Flashcard</strong><small>${published.length} bộ từ vựng${saved?' · Có lượt học đã lưu':''}</small></span><span class="vc-mode-arrow" aria-hidden="true">→</span></button>
       ${canVideo?`<button type="button" id="vv-video" class="vc-mode vc-mode-video">${vocabGlyph(true)}<span class="vc-mode-copy"><strong>Học qua video</strong><small>Phụ đề song ngữ · Luyện từ vựng</small></span><span class="vc-mode-arrow" aria-hidden="true">→</span></button>`:''}
     </div></section>${stats}`);
     bind('vv-cards',()=>renderHome('cards'));bind('vv-video',()=>run(openVocabVideo));
   }
   bind('change-class-profile',switchVocabStudent);
+  refreshOfflineStatus();
   window.scrollTo(0,0);
 }
 // Use the class profile's published catalog before opening any direct link.
 async function openRequestedVocabulary(target){
   if(target.kind==='video'){
+    if(isOffline()){renderHome('cards');notice('Học qua video cần Internet.');return;}
     if(!canWatchVocabVideo(classProfile)){setVocabularyTarget();notice('Lớp này không được học video.');return;}
     await openVocabVideo(target);return;
   }
   const deck=vocabularyMatch(state.decks,target);
   if(!deck?.published){renderHome('cards');notice('Bộ từ không còn mở hoặc chưa được giao cho lớp này.');return;}
+  if(target.quiz&&isOffline()){renderHome('cards');notice('Bài kiểm tra cần Internet. Em có thể ôn Flashcard trước.');return;}
   const saved=readProgress();
   if(saved?.deck===deck.id)return resumeProgress(saved);
   if(saved&&!confirm('Mở bộ từ từ link này sẽ thay thế lượt học đang lưu trên thiết bị. Điểm đã nộp vẫn được giữ. Tiếp tục?')){
@@ -464,10 +555,25 @@ async function startStudy(deck,name,withCards){
   const profile=classProfile,token=generation;
   if(!profile?.active||!deckOf(deck)?.published)throw Error('Bộ từ chưa được giao hoặc đã đóng.');
   const current=()=>classProfile===profile&&token===generation&&B.get()?.code===profile.code;
-  const {session,words,questions}=await B.rpc(db,'bw_class_study',{p_code:profile.code,p_deck:deck,p_quiz:!withCards});
+  async function local(){
+    if(!withCards)throw Error('Bài kiểm tra cần Internet.');
+    if(!O?.words(profile,deck))await O?.restore(profile);
+    const words=O?.words(profile,deck);
+    if(!words?.length)throw Error('Bộ từ này chưa lưu offline. Hãy kết nối Internet để tải.');
+    if(!current())throw Error('Hồ sơ đã thay đổi.');
+    setVocabSession(deck,'offline:'+crypto.randomUUID());state.studyWords=words;state.index=0;state.seen=new Set();
+    vocabActivity('study');renderCards();
+  }
+  if(isOffline())return local();
+  let payload;
+  try{payload=await B.rpc(db,'bw_class_study',{p_code:profile.code,p_deck:deck,p_quiz:!withCards});}
+  catch(e){if(withCards&&!O?.isDenied(e)&&O?.isTransport(e)){offlineProfile=true;return local()}throw e;}
+  const {session,words,questions}=payload;
   if(!current())throw Error('Hồ sơ đã thay đổi. Hãy mở lại bài học.');
   if(words.length<15||new Set(words.map(w=>key(w.meaning))).size<4)throw new Error('Bộ từ chưa đủ 15 từ và 4 nghĩa khác nhau.');
   if(!withCards)validateQuiz(questions);
+  const prior=readProgress();if(localSession(prior?.session))clearProgress(prior.session);
+  void O?.saveDeck(profile,deck,words).catch(()=>{});
   setVocabSession(deck,session);
   state.studyWords=words;state.index=0;state.seen=new Set();
   if(withCards){vocabActivity('study');renderCards()}
@@ -580,6 +686,7 @@ function renderCards(motion='',autoplay=!motion.startsWith('flip')){
     return;
   }
   html(`<div class="study"><div class="head"><div><h1>Thẻ ghi nhớ</h1><small>${esc(deckOf(state.deck)?.name||'')} · ${esc(state.learner)}</small></div><small id="card-seen">Đã xem ${seen}/${total} thẻ</small></div>
+  ${offlineStatusMarkup()}
   <div class="progress" id="card-progress" role="progressbar" aria-label="Thẻ đã xem" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${seen}"><div style="width:${seen/total*100}%"></div></div>
   ${cardMarkup(w,motion)}
   <div class="study-actions"><div class="row">${button('prev-card','←',false,state.index===0?'disabled':'')}${button('speak-card',icons.audio,false,'aria-label="Phát âm"')}<strong id="card-position">${state.index+1} / ${total}</strong>${button('next-card','→',false,state.index===total-1?'disabled':'')}</div>
@@ -590,8 +697,19 @@ function renderCards(motion='',autoplay=!motion.startsWith('flip')){
   bind('next-card',()=>moveCard(1));
   bind('speak-card',()=>speak(state.studyWords[state.index].english));
   bind('quiz-start',()=>run(beginQuiz));
+  refreshOfflineStatus();
 }
 async function beginQuiz(){
+  if(isOffline())throw Error('Kết nối Internet để làm bài kiểm tra.');
+  if(localSession(state.session)){
+    const old=state.session,deck=state.deck,profile=classProfile;
+    tick();saveProgress();const studySeconds=timeState.study;
+    const verified=await B.profile(db,profile);
+    if(!verified?.active||!verified.decks?.some(d=>d.id===deck&&d.published))throw Error('Bộ từ không còn được giao. Hãy mở lại Học từ.');
+    if(state.session!==old||classProfile!==profile||B.get()?.code!==profile.code)throw Error('Hồ sơ đã thay đổi.');
+    classProfile=verified;B.save(verified);state.decks=verified.decks;
+    await startStudy(deck,verified.name,false);timeState.study=studySeconds;saveProgress();void syncTimes();clearProgress(old);return;
+  }
   window.BWCardSpeech?.stop();
   tick();saveProgress();
   const session=state.session,profile=classProfile;
@@ -654,7 +772,7 @@ function renderQuiz(){
     progress.setAttribute('aria-valuenow',count);
     progress.firstElementChild.style.width=`${count/15*100}%`;
     $('quiz-answered').textContent=`Đã trả lời ${count}/15`;
-    if(i===14)$('submit-q').disabled=count!==15;
+    if(i===14)$('submit-q').disabled=count!==15||isOffline();
     else $('next-q').disabled=false;
     scheduleProgress();
   });
@@ -662,6 +780,7 @@ function renderQuiz(){
   bind('prev-q',()=>{if(i>0){state.question--;renderQuiz();}});
   bind('next-q',()=>{if(state.answers[i]!==null&&i<14){state.question++;renderQuiz();}});
   bind('submit-q',()=>{if(state.answers.every(a=>a!==null))run(async()=>{
+    if(isOffline())throw Error('Kết nối Internet để nộp bài kiểm tra.');
     const profile=classProfile,session=state.session,deckId=state.deck,answers=state.answers;
     const current=()=>!!profile?.active&&classProfile===profile&&B.get()?.code===profile.code&&state.session===session&&state.deck===deckId;
     if(!current())throw Error('Hồ sơ đã thay đổi. Vui lòng mở lại mục Học từ.');
@@ -677,6 +796,7 @@ function renderQuiz(){
     vocabActivity('submit');
     renderScore(result.score>=10&&deck?profile:null);
   });});
+  refreshOfflineStatus();
 }
 function renderScore(freshPassProfile=null){
   if(state.deck&&classProfile)setVocabularyTarget({kind:'set',id:state.deck,quiz:true},classProfile.class_id);
@@ -902,7 +1022,7 @@ function exportReport(){
   if(!window.supabase||!cfg.url||!cfg.key||cfg.key.includes('YOUR_')||cfg.url.includes('YOUR_')){
     html('<div class="head"><h1>Học từ</h1></div><div class="panel narrow"><strong>Chưa kết nối cơ sở dữ liệu.</strong><p>Giáo viên cần điền URL và Publishable key vào config.js.</p></div>');navMark('study');return;
   }
-  try{db=window.supabase.createClient(cfg.url,cfg.key,{auth:{storageKey:'vocab-class-auth-v1',persistSession:true,autoRefreshToken:true}});await detectAdmin();
+  try{db=window.supabase.createClient(cfg.url,cfg.key,{auth:{storageKey:'vocab-class-auth-v1',persistSession:true,autoRefreshToken:true}});if(navigator.onLine!==false)await detectAdmin();
     if(state.admin){
       const direct=vocabularyTarget();
       if(direct?.kind==='video'){
