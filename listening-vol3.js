@@ -767,107 +767,6 @@ window.BWListening=(()=>{
   await gate();return stop;
  }
 
-
-
- // Wikimedia Commons: use photographs with a verifiable, relevant filename and a reusable licence.
- // No emoji fallback: it is better to omit an uncertain picture than teach the wrong meaning.
- const photoCache=new Map();
- const photoQueries={
-  "harvest":["fruit harvesting","harvest","fruit"],"cultivation":["crop cultivation","crop"],
-  "agriculture":["agricultural field","agricultur"],"farmland":["farmland","farmland"],
-  "landscape":["landscape","landscape"],"woodland":["woodland","woodland"],"vegetation":["vegetation","vegetation"],
-  "conservation":["wildlife conservation","conservation"],"habitat":["wildlife habitat","habitat"],
-  "archaeologist":["archaeological excavation","excavat"],"archaeological":["archaeological excavation","archaeolog"],
-  "bacteria":["bacteria microscopy","bacter"],"fertilizer":["fertilizer","fertiliz"],"fertiliser":["fertiliser","fertilis"],
-  "footwear":["footwear shoes","shoe"],"physiotherapy":["physiotherapy exercise","physiotherap"],
-  "voucher":["voucher coupon","voucher"],"documentation":["paper documents","document"],
-  "identification":["identity card","identity card"],"deposit":["security deposit receipt","deposit"],
-  "residential":["residential building","residential"],"construction":["building construction","construction"],
-  "manufacturer":["factory manufacturing","manufactur"],"manufacturing":["factory manufacturing","manufactur"],
-  "manufacture":["factory manufacturing","manufactur"],"machinery":["industrial machinery","machinery"],
-  "appliance":["household appliance","appliance"],"antique":["antique furniture","antique"],
-  "consultation":["medical consultation","consultation"],"childcare":["childcare centre","childcare"],
-  "refreshments":["refreshment table","refreshment"],"rehearsal":["orchestra rehearsal","rehearsal"],
-  "migration":["bird migration","migration"],"species":["wildlife species","species"],
-  "satellite":["artificial satellite","satellite"],"trail":["hiking trail","trail"],
-  "textile":["textile weaving","textile"],"geology":["geological rock layers","geolog"],
-  "altitude":["mountain altitude","altitude"],"nutrient":["food nutrients","nutrient"],
-  "component":["electronic component","component"],"emissions":["vehicle exhaust emissions","emission"],
-  "endangered":["endangered species","endangered"],"layout":["floor plan layout","floor plan"],
-  "organic":["organic produce","organic"],"calculation":["mathematical calculation","calculat"],
-  "observation":["scientific observation","observation"],"demonstration":["science demonstration","demonstration"],
-  "interviewee":["job interview","interview"],"applicant":["job interview","interview"],
-  "recruitment":["job interview","interview"],"refurbish":["building renovation","renovat"]
- };
- function photoQuery(word){
-  const term=String(word.word||'').toLowerCase().trim().replace(/\s*\([^)]*\)\s*$/,'');
-  if(!term||term.length>80)return null;
-  const meaning=String(word.meaning||'').toLowerCase();
-  // A word with several senses is searched only when its Vietnamese sense fits the illustration.
-  if(term==='deposit'&&!/cọc|gửi tiền/.test(meaning))return null;
-  if(term==='construction'&&!/xây|thi công/.test(meaning))return null;
-  if(term==='migration'&&/người|dân số|lao động/.test(meaning))return ['human migration','migration'];
-  if(term==='migration'&&!/chim|di cư/.test(meaning))return null;
-  if(term==='consultation'&&!/khám|tư vấn/.test(meaning))return null;
-  if(photoQueries[term])return photoQueries[term];
-  // The definition must signal something concrete; abstract vocabulary remains text-only.
-  if(!/^(?:cái |con |chiếc |loài )?(?:cây|hoa|quả|chim|cá|côn trùng|động vật|thực vật|nấm|vi khuẩn|núi|đồi|sông|hồ|bãi biển|rừng|đầm|đảo|đất|đá|khoáng|mỏ|hang|tàu|xe|máy|thiết bị|dụng cụ|công cụ|tòa nhà|cầu|nhà máy|bến|cảng|đường|vườn|trang trại|giày|áo|quần|mũ|bánh|thực phẩm|thức ăn|đồ uống|bảo tàng|nhà kho|sân vận động|bệnh viện|thư viện|tháp|lều|bàn|ghế|giường|vải|đồ gỗ|kính|hộp|túi)(?:\b|$|\s)/u.test(meaning))return null;
-  if(!/^[a-z][a-z -]+$/.test(term))return null;
-  const words=term.split(/[\s-]+/).filter(x=>x.length>2&&!['the','and','with','for','from'].includes(x));
-  return words.length?[term,...words]:null;
- }
- const plainMeta=s=>new DOMParser().parseFromString(String(s||''),'text/html').body.textContent.trim();
- function validCommonsUrl(value,host){try{const u=new URL(value);return u.protocol==='https:'&&u.hostname===host?u.href:''}catch{return ''}}
- function getPhoto(spec){
-  const key=spec.join('|');if(photoCache.has(key))return photoCache.get(key);
-  const task=(async()=>{
-   const params=new URLSearchParams({action:'query',format:'json',origin:'*',generator:'search',gsrnamespace:'6',gsrlimit:'12',gsrsearch:spec[0],prop:'imageinfo',iiprop:'url|mime|extmetadata',iiurlwidth:'420',iiextmetadatafilter:'LicenseShortName|Artist|Attribution|ImageDescription'});
-   const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),6500);
-   try{
-    const response=await fetch('https://commons.wikimedia.org/w/api.php?'+params,{signal:abort.signal,credentials:'omit',referrerPolicy:'no-referrer'});
-    if(!response.ok)return null;
-    const result=await response.json();
-    for(const page of Object.values(result.query?.pages||{}).sort((a,b)=>(a.index||0)-(b.index||0))){
-     const i=page.imageinfo?.[0],meta=i?.extmetadata||{},file=String(page.title||'').toLowerCase().replace(/[_-]/g,' ');
-     if(!i||!/^image\/(?:jpeg|png|webp)$/.test(i.mime||'')||!spec.slice(1).every(word=>file.includes(word.toLowerCase())))continue;
-     if(/\b(?:logo|icon|flag|poster|stamp|screenshot|coat of arms|map|chart)\b/.test(file))continue;
-     const licence=plainMeta(meta.LicenseShortName?.value);
-     if(!/^(?:CC BY(?:-SA)?(?: [234]\.\d)?|CC0(?: 1\.0)?|Public domain|PDM(?: 1\.0)?)$/i.test(licence))continue;
-     const url=validCommonsUrl(i.thumburl,'thumb.wikimedia.org')||validCommonsUrl(i.thumburl,'upload.wikimedia.org')||validCommonsUrl(i.url,'upload.wikimedia.org'),source=validCommonsUrl(i.descriptionurl,'commons.wikimedia.org');
-     if(!url||!source)continue;
-     const credit=plainMeta(meta.Attribution?.value||meta.Artist?.value);
-     if(/^CC BY/i.test(licence)&&!credit)continue;
-     return {url,source,credit,licence};
-    }
-    return null;
-   }catch{return null}finally{clearTimeout(timer)}
-  })();
-  photoCache.set(key,task);return task;
- }
- function artHTML(word){const local=window.BWPhotos?.markup(word);if(local)return local;return photoQuery(word)?'<span class="bk-photo" hidden><img alt="" referrerpolicy="no-referrer" decoding="async"></span>':''}
- function loadCardPhoto(card,word,flipped){
-  if(window.BWPhotos?.attach(card,word,flipped))return;
-  const spec=photoQuery(word),slot=card.querySelector('.bk-photo');
-  if(!spec||!slot)return;
-  const credit=document.createElement('small');credit.className='bk-credit';credit.hidden=true;
-  card.insertAdjacentElement('afterend',credit);
-  // Painting the current card never waits on a third-party image.
-  setTimeout(async()=>{
-   if(!card.isConnected)return;
-   const data=await getPhoto(spec);if(!data||!card.isConnected)return;
-   const img=slot.querySelector('img');
-   img.onload=()=>{
-    if(!card.isConnected)return;
-    slot.hidden=false;credit.hidden=false;
-    const link=document.createElement('a');link.href=data.source;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Nguồn ảnh · Wikimedia Commons · '+data.licence;
-    credit.replaceChildren(link);
-    if(data.credit)credit.append(document.createTextNode(' · '+data.credit));
-   };
-   img.onerror=()=>{slot.hidden=true;credit.hidden=true};
-   img.alt='Ảnh minh họa: '+word.word;img.src=data.url;
-  },160);
- }
-
  function teacherProgress(roster,progress){
   const map=new Map(progress.map(p=>[p.roster_id,p]));
   const rows=roster.map(r=>{
@@ -955,9 +854,9 @@ window.BWListening=(()=>{
    const word=db.vocab[index],total=db.vocab.length;
    viewed.add(index);
    const done=viewed.size>=total;
-   set(head(0,'Học '+total+' từ và cụm từ'+(ctx.camTitle?'':' · B2+'))+'<section class="w-panel lis-study"><div class="lis-progress"><span>Đã xem '+viewed.size+'/'+total+' thẻ</span><progress aria-label="Tiến độ xem thẻ" max="'+total+'" value="'+viewed.size+'"></progress></div><button type="button" class="cardflip lis-study-card '+(flipped?'card-back':'card-front')+(motion?' motion-'+motion:'')+'" id="lis-flip" aria-label="Lật thẻ">'+artHTML(word)+'<span class="term">'+esc(flipped?word.meaning:word.word)+'</span>'+(ctx.camTitle?'<span class="cam-pos">'+esc(flipped?[word.synonym?'≈ '+word.synonym:'',word.antonym?'↔ '+word.antonym:''].filter(Boolean).join(' · '):word.pos||'')+'</span>':'')+(!flipped&&word.ipa?'<span class="lis-study-ipa">'+esc(word.ipa)+'</span>':'')+'<span class="hint">Bấm để lật thẻ</span></button><div class="lis-study-actions">'+btn('lis-prev','← Trước')+btn('lis-tts','🔊 Phát âm')+'<strong aria-live="polite">'+(index+1)+' / '+total+'</strong>'+btn('lis-next','Tiếp →')+'</div>'+(db.score!=null&&!db.passed?'<p class="lis-alert">Lần trước: '+db.score+'/'+(db.score_total||10)+'. Cần đạt tối thiểu '+required+'.</p>':'')+'<button type="button" class="primary lis-quiz-start" id="lis-quiz-start" '+(done?'':'disabled')+'>Bắt đầu khảo '+quizSize+' câu</button></section>');
+   set(head(0,'Học '+total+' từ và cụm từ'+(ctx.camTitle?'':' · B2+'))+'<section class="w-panel lis-study"><div class="lis-progress"><span>Đã xem '+viewed.size+'/'+total+' thẻ</span><progress aria-label="Tiến độ xem thẻ" max="'+total+'" value="'+viewed.size+'"></progress></div><button type="button" class="cardflip lis-study-card '+(flipped?'card-back':'card-front')+(motion?' motion-'+motion:'')+'" id="lis-flip" aria-label="Lật thẻ">'+(window.BWPhotos?.markup(word)||'')+'<span class="term">'+esc(flipped?word.meaning:word.word)+'</span>'+(ctx.camTitle?'<span class="cam-pos">'+esc(flipped?[word.synonym?'≈ '+word.synonym:'',word.antonym?'↔ '+word.antonym:''].filter(Boolean).join(' · '):word.pos||'')+'</span>':'')+(!flipped&&word.ipa?'<span class="lis-study-ipa">'+esc(word.ipa)+'</span>':'')+'<span class="hint">Bấm để lật thẻ</span></button><div class="lis-study-actions">'+btn('lis-prev','← Trước')+btn('lis-tts','🔊 Phát âm')+'<strong aria-live="polite">'+(index+1)+' / '+total+'</strong>'+btn('lis-next','Tiếp →')+'</div>'+(db.score!=null&&!db.passed?'<p class="lis-alert">Lần trước: '+db.score+'/'+(db.score_total||10)+'. Cần đạt tối thiểu '+required+'.</p>':'')+'<button type="button" class="primary lis-quiz-start" id="lis-quiz-start" '+(done?'':'disabled')+'>Bắt đầu khảo '+quizSize+' câu</button></section>');
    const card=get('lis-flip');
-   loadCardPhoto(card,word,flipped);
+   window.BWPhotos?.attach(card,word,flipped);
    bind('lis-flip',()=>{if(Date.now()<suppressFlipUntil)return;flipped=!flipped;study(flipped?'flip-front':'flip-back',true)});
    let touch=null;
    card.addEventListener('touchstart',e=>{touch=e.touches.length===1?{x:e.touches[0].clientX,y:e.touches[0].clientY,id:e.touches[0].identifier}:null},{passive:true});

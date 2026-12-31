@@ -54,14 +54,13 @@
  #w-app .w-item .w-tag.done{background:#d6f6ea;color:#075f4b}
  #w-app .w-item .w-tag.wait{background:#fff1d4;color:#835106}
 
- /* Only the reverse face changes colour when the card flips. */
+ /* Both faces use solid ice blues. Keep the front and outer panel lighter. */
  body[data-page] main :is(#app,#practice-app) .cardflip.card-back{
-  background:#061529;
-  border-color:#a6d9fb;
-  color:#f1f8ff;
+  background:#acd3ec;
+  border-color:#78b7dd;
  }
- #practice-app .cardflip.card-back .cam-pos{color:#b7ddf6}
- :is(#app,#practice-app) .cardflip.card-back:focus-visible{outline-color:var(--ice-shadow);outline-offset:-8px}
+ #practice-app .cardflip.card-back .cam-pos{color:#173f62}
+ :is(#app,#practice-app) .cardflip.card-back:focus-visible{outline-color:var(--ice-edge);outline-offset:-8px}
 
  /* Keep the active step and action hints yellow on the ice background. */
  #practice-app .lis-steps:has(+ .lis-study),
@@ -69,7 +68,7 @@
   --cream:var(--ice-face);
   --ink:var(--ice-edge);
  }
- main :is(#app,#practice-app) .cardflip :is(.hint,.lexical-item,.bw-card-photo,.bk-photo),
+ main :is(#app,#practice-app) .cardflip :is(.hint,.lexical-item,.bw-card-photo),
  main #app .study:has(>.cardflip) :is(.head small,.progress,.progress>div,.study-actions button,.study-actions strong),
  main #practice-app .w-head:has(+ .lis-steps) :is(p,button),
  main #practice-app .lis-steps :is(button,span,b),

@@ -325,7 +325,6 @@ body.bk-mode #practice-app.bk-wide{position:fixed!important;inset:0!important;z-
 #practice-app .bk-illustration{display:grid;place-items:center;isolation:isolate;max-width:100%;font-size:64px;line-height:1.2;margin:0 auto 14px;position:relative;width:142px;height:98px;flex:none}
 .bk-illustration:before{content:'';position:absolute;inset:0 7px;border-radius:53% 47% 60% 40%;background:#e6f4fc;transform:rotate(-9deg);z-index:-1}
 #practice-app .bk-illustration img{width:76px;height:76px;border:0;box-shadow:none;object-fit:contain;background:none}
-.bk-credit{display:block;color:#65748c;font:11px/1.3 system-ui;margin-top:14px}
 @media(max-width:1000px){.bw-grid{grid-template-columns:1fr}.bk-top{flex-wrap:wrap}.bk-numbers{order:5;flex-basis:100%}.bk-heading{flex:1}.bk-bar{gap:5px}.bk-colors{margin-left:0}}
 @media(max-width:680px){
 .bw-grid{padding:10px;gap:14px}#practice-app .bw-test{padding:12px;border-radius:14px}#practice-app .bw-unit{gap:8px;padding:10px}#practice-app .bw-name b{font-size:14px}.bw-enter{display:none}
@@ -347,12 +346,7 @@ body.bk-mode #menu-toggle{display:none!important}
 .bk-top .bk-heading small{white-space:nowrap}
 @media(max-height:540px) and (orientation:landscape){#practice-app .bk-spread.bw-panes{grid-template-rows:auto;grid-template-columns:1fr 1fr}.bk-top .bk-heading,.bk-top #lis-count{display:none}.bk-top .bk-numbers{order:initial;flex:1}.bk-top,.bk-bar{padding:3px 8px}.bk-bar{max-height:80px;overflow:auto}}
 
-/* Source context and relevant, openly licensed photo flashcards. */
-#practice-app .bk-photo{display:block;width:min(100%,300px);height:clamp(118px,24vw,178px);margin:0 auto 12px;flex:none;border-radius:14px;overflow:hidden;background:#edf4f8}
-#practice-app .bk-photo img{display:block;width:100%;height:100%;object-fit:contain;box-shadow:none;border:0}
-#practice-app .bk-photo[hidden],#practice-app .bk-credit[hidden]{display:none!important}
-#practice-app .bk-credit{max-width:100%;margin:8px auto 0;overflow-wrap:anywhere;font-size:.72rem;line-height:1.45}
-#practice-app .lis-study-card:has(.bk-photo:not([hidden])){min-height:360px;height:auto;padding-top:22px;padding-bottom:22px}
+/* Source context during review. */
 .lis-script-source{font-size:.84rem;color:#465f6d;margin:4px 0 10px;line-height:1.5}
 .lis-review-pane .lis-long-script{font-size:1.1rem;line-height:1.8;padding:16px;white-space:normal}
 .lis-core-quote{margin:10px 0 16px}
@@ -361,7 +355,7 @@ body.bk-mode #menu-toggle{display:none!important}
 .lis-nearby section small{display:block;color:#465f6d;margin:0 0 5px}
 .lis-nearby .lis-quote{font-size:.98rem;line-height:1.65}
 #lis-play-context{font-size:.83rem;white-space:normal}
-@media(max-width:480px){#practice-app .bk-photo{height:145px;width:min(100%,240px)}#practice-app .lis-study-card:has(.bk-photo:not([hidden])){min-height:320px}.lis-review-pane .lis-long-script{font-size:1rem}}
+@media(max-width:480px){.lis-review-pane .lis-long-script{font-size:1rem}}
 
 /* Required evidence dictation in Bandwing's existing design. */
 #practice-app .lis-dictation-callout{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin:16px 0;padding:18px;background:var(--cream,#fff5da);border-left:5px solid var(--accent,#207c9a)}

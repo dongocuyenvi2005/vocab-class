@@ -5,5 +5,4 @@
 .bw-card-photo[hidden],.bw-photo-credit[hidden]{display:none!important}
 .bw-photo-credit{display:block;max-width:100%;font-size:11px;line-height:1.35;margin:-6px auto 12px;text-align:center;color:inherit;opacity:.84;overflow-wrap:anywhere}
 .bw-photo-credit a{text-decoration:underline;text-underline-offset:2px}
-.bw-photo-context{display:block;font-size:13px;font-weight:600;margin-bottom:5px;opacity:1}
 @media(max-width:600px){#app .bw-card-photo,#practice-app .bw-card-photo{height:146px;width:min(100%,240px)}#app .cardflip:has(.bw-card-photo:not([hidden])),#practice-app .lis-study-card:has(.bw-card-photo:not([hidden])){min-height:310px}}
