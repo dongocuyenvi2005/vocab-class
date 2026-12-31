@@ -11,6 +11,7 @@ const sections=['Coffee shop','University','Teamwork','Research'].map((title,i)=
 const row={id:'one',published:true,title:'Cambridge IELTS 15 · Test 1',sections,question_count:40};
 const rows=[row,{...row,id:'two',title:'Cambridge IELTS 21 · Test 4'}];
 const lines=[[.20,.95,'One letter for Jamieson.'],[1.4,2.4,'Three samples of calcium hydroxide!']];
+const translations=['Một lá thư gửi cho Jamieson.','Ba mẫu canxi hiđroxit!'];
 const spellings=[{names:['Jamieson']},{terms:['calcium hydroxide']}];
 const source='https://ieltsxuanphi.edu.vn/fixture.wav';
 function silence(){
@@ -30,7 +31,7 @@ async function run(browser,width,teacher=false){
   if(!teacher)localStorage.setItem('bandwing-writing-identity-v1',JSON.stringify(profile));
   Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>window.copied=text}});
  },{profile,teacher});
- const payload=()=>({audio:source,lines:lines.map((c,i)=>i<done?c:c.slice(0,2)),done,attempt,edition:'unit',spelling:spellings[done]});
+ const payload=()=>({audio:source,lines:lines.map((c,i)=>i<done?c:c.slice(0,2)),done,attempt,edition:'unit',translations:translations.slice(0,done),spelling:spellings[done]});
  function response(name,a){
   if(name==='bw_class_profile')return profile;
   if(name==='bw_class_list')return [{id:classId,name:profile.class_name}];
@@ -39,7 +40,7 @@ async function run(browser,width,teacher=false){
   const {p_action:action,p_data:d}=a;calls.push(action);
   if(teacher){
    assert.equal(action,'teacher');assert.equal(a.p_code,null);
-   return {audio:source,lines,spellingByLine:spellings,roster:[{name:'A',done:1,attempt:1},{name:'B',done:null,attempt:null}]};
+   return {audio:source,lines,translations,spellingByLine:spellings,roster:[{name:'A',done:1,attempt:1},{name:'B',done:null,attempt:null}]};
   }
   assert.equal(a.p_code,profile.code);
   if(action==='summary')return done?[{assignment_id:'one',part:0,attempt,done,total:2}]:[];
@@ -52,7 +53,7 @@ async function run(browser,width,teacher=false){
   assert.equal(action,'check');
   const line=lines[done][2],correct=d.text===line;
   if(correct)done++;
-  return {line,correct,done,spelling:correct?spellings[done]:undefined};
+  return {line,correct,done,translation:correct?translations[done-1]:undefined,spelling:correct?spellings[done]:undefined};
  }
  await p.route('**/*',async route=>{
   const req=route.request(),url=new URL(req.url()),path=url.pathname;
@@ -121,8 +122,10 @@ async function run(browser,width,teacher=false){
    assert.equal(await p.locator('.drill-report tbody tr').count(),2);
    assert.equal(await el('input').inputValue(),lines[0][2]);
    assert(await el('input').evaluate(e=>e.readOnly));
+   assert.equal(await el('translation').textContent(),translations[0]);
    await el('next').click();assert.equal(await el('input').inputValue(),lines[1][2]);
    assert.deepEqual(await hintWords(),['Thuật ngữ','calcium hydroxide']);
+   assert.equal(await el('translation').textContent(),translations[1]);
    await p.click('#drill-copy');assert.equal(await p.evaluate(()=>window.copied),deep);
    await p.reload();await wait('.drill-report');assert.deepEqual(calls,['teacher','teacher']);
    await p.click('#lis-back');await wait('#cam-drill-intro');
@@ -136,18 +139,44 @@ async function run(browser,width,teacher=false){
    assert.equal(await p.locator('.bw-hint-word').textContent(),'n');
    await p.keyboard.type('ne');assert.equal(await el('feedback').innerText(),'');
    assert.deepEqual(await hintWords(),['Tên riêng','Jamieson']);
-   await p.keyboard.press('Space');await p.keyboard.press('Space');assert.equal(await el('input').inputValue(),'One ');
+   assert.equal(await el('replay').getAttribute('aria-keyshortcuts'),'Tab');
+   assert.match(await el('replay').textContent(),/Tab/);
+   await el('replay').evaluate(b=>{window.replays=0;b.addEventListener('click',()=>window.replays++)});
+   await p.keyboard.press('Space');await p.keyboard.press('Space');assert.equal(await el('input').inputValue(),'One  ');
+   assert.equal(await p.evaluate(()=>window.replays),0);
+   await p.keyboard.press('Tab');assert.equal(await p.evaluate(()=>window.replays),1);
+   assert.equal(await el('input').inputValue(),'One  ');
+   assert.equal(await p.evaluate(()=>document.activeElement.id),'lis-dictation-input');
    await p.keyboard.press('Enter');await wait('.cam-solution');
    assert.equal(await p.locator('.cam-solution').textContent(),lines[0][2]);assert.equal(done,0);
+   assert.equal(await el('translation').count(),0);
    await el('input').fill(lines[0][2]);await p.keyboard.press('Enter');
+   await wait('#lis-dictation-translation');await fits();
+   assert.equal(await el('translation').textContent(),translations[0]);
+   assert.equal(await el('input').inputValue(),lines[0][2]);assert.equal(done,1);
+   assert(await el('input').evaluate(t=>t.readOnly));
+   assert(await el('player').evaluate(a=>a.paused));
+   assert.equal(await p.evaluate(()=>document.activeElement.id),'lis-dictation-next');
+   assert.match(await el('counter').innerText(),/1\/2/);
+   assert(!await p.locator('body').innerText().then(t=>t.includes(translations[1])));
+   await p.keyboard.press('Tab');assert.equal(await p.evaluate(()=>window.replays),2);
+   assert(await el('player').evaluate(a=>a.currentTime>=.19&&a.currentTime<1));
+   if(width===390){
+    await p.reload();await wait('#lis-dictation-translation');
+    assert.equal(await el('translation').textContent(),translations[0]);
+    assert(await el('player').evaluate(a=>a.paused));await el('rate').selectOption('0.75');
+   }
+   await p.keyboard.press('Enter');
    await wait('[data-dictation-line="2"][aria-current]');await wait('#lis-dictation-check:enabled');
    assert.equal(await el('rate').inputValue(),'0.75');assert.equal(await p.evaluate(()=>document.activeElement.id),'lis-dictation-input');
    assert.equal(await el('input').inputValue(),'');assert.equal(done,1);
+   assert.equal(await el('translation').count(),0);
    assert.deepEqual(await hintWords(),['Thuật ngữ','calcium hydroxide']);await fits();
    assert(await p.locator('.lis-dictation-audio button').evaluateAll(buttons=>buttons.every(b=>b.scrollWidth<=b.clientWidth+1)));
    assert(await el('player').evaluate(a=>a.currentTime>=1.38&&a.currentTime<=2.5));
    await el('input').fill('Thr');await el('prev').click();
-   assert(!await el('spelling').isVisible());await el('next').click();
+   assert(!await el('spelling').isVisible());assert.equal(await el('translation').textContent(),translations[0]);
+   await el('next').click();
    assert.equal(await el('input').inputValue(),'Thr');
    await p.reload();await wait('#lis-dictation-check:enabled');
    assert.equal(await el('input').inputValue(),'Thr');assert.match(await el('counter').innerText(),/2\/2/);
@@ -157,7 +186,15 @@ async function run(browser,width,teacher=false){
    await p.getByText('Tiếp tục · 1/2',{exact:true}).waitFor();
    await p.click('#cam-tests [data-mode=dictation][data-open=one][data-section="0"]');
    await wait('#lis-dictation-check:enabled');
-   await el('input').fill(lines[1][2]);await p.keyboard.press('Enter');await wait('#drill-review');
+   await el('input').fill(lines[1][2]);await p.keyboard.press('Enter');
+   await wait('#lis-dictation-translation');assert(!await p.locator('#drill-review').count());
+   assert.equal(await el('translation').textContent(),translations[1]);await fits();
+   if(width===320){
+    await p.reload();await wait('#lis-dictation-translation');
+    assert.equal(await el('translation').textContent(),translations[1]);
+    await el('next').click();
+   }else await p.keyboard.press('Enter');
+   await wait('#drill-review');
    assert.equal(done,2);await fits();await p.click('#drill-review');await wait('#lis-dictation-input[readonly]');
    await p.click('#lis-back');await p.click('#drill-repeat');await wait('#lis-dictation-check:enabled');assert.equal(done,0);
    assert.equal(await el('input').inputValue(),'');assert.equal(attempt,2);
@@ -188,7 +225,7 @@ test('required Cambridge and VOL dictation still submit per question',async()=>{
    await page.route('**/*',route=>route.abort());
    await page.setContent('<main></main>');
    await page.addScriptTag({path:join(__dirname,'..','listening-dictation.js')});
-   await page.evaluate(({cambridge,lines,bytes})=>{
+   await page.evaluate(({cambridge,lines,bytes,translations})=>{
     const app=document.querySelector('main'),get=id=>document.getElementById(id);
     const url=URL.createObjectURL(new Blob([Uint8Array.from(bytes)],{type:'audio/wav'}));
     const dictation={pending:true,done:0,required:1,numbers:[23],items:{}};
@@ -197,11 +234,11 @@ test('required Cambridge and VOL dictation still submit per question',async()=>{
      app,get,cambridge,part:3,head:()=>'',set:html=>{app.innerHTML=html},
      bind:(id,fn)=>{get(id).onclick=fn},btn:(id,t)=>'<button type="button" id="'+id+'">'+t+'</button>',
      esc:v=>String(v),run:fn=>fn(),live:()=>true,source:async()=>url,
-     review:{dictation,review:[{number:23,dictation_lines:lines}],
+     review:{dictation,review:[{number:23,dictation_lines:lines}],translations:{23:translations},
       spelling:{22:[{names:['Other question']}],23:[{names:['Jamieson'],terms:['A & B']},{}]}},draftKey:'required:',
      check:async(...args)=>{window.checked.push(args);return {done:1,required:1,items:{23:{done:true}},pending:false}}
     });
-   },{cambridge,lines,bytes:[...silence()]});
+   },{cambridge,lines,translations,bytes:[...silence()]});
    await page.waitForSelector('#lis-dictation-play:enabled');
    assert.equal(await page.inputValue('#lis-dictation-question'),'23');
    assert.deepEqual(await page.locator('#lis-dictation-spelling span').allTextContents(),['Jamieson','A & B']);
@@ -210,7 +247,13 @@ test('required Cambridge and VOL dictation still submit per question',async()=>{
     await page.waitForSelector('#lis-dictation-check:enabled');
     assert.equal(await page.isVisible('#lis-dictation-spelling'),line===lines[0]);
     assert.equal(await page.evaluate(()=>window.checked.length),0);
+    assert.equal(await page.locator('#lis-dictation-translation').count(),0);
     await page.fill('#lis-dictation-input',line[2]);await page.keyboard.press('Enter');
+    await page.waitForSelector('#lis-dictation-translation');
+    assert.equal(await page.textContent('#lis-dictation-translation'),translations[lines.indexOf(line)]);
+    assert.equal(await page.evaluate(()=>window.checked.length),line===lines[0]?0:1);
+    assert(!await page.locator('.lis-dictation-finish').count());
+    await page.keyboard.press('Enter');
    }
    await page.waitForSelector('.lis-dictation-finish');
    assert.deepEqual(await page.evaluate(()=>window.checked),[[23,lines.map(l=>l[2]).join(' ')]]);
