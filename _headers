@@ -99,3 +99,19 @@
   Cache-Control: public, max-age=86400
 /home/assets/*
   Cache-Control: public, max-age=31536000, immutable
+/winter/*
+  Cache-Control: public, max-age=86400
+/home/home.js
+  Cache-Control: public, max-age=86400
+/home/home.css
+  Cache-Control: public, max-age=86400
+/home/access.js
+  Cache-Control: public, max-age=86400
+/home/access.css
+  Cache-Control: public, max-age=86400
+/sidebar.css
+  Cache-Control: public, max-age=86400
+/cam-dictation.js
+  Cache-Control: public, max-age=86400
+/flashcard-speech.js
+  Cache-Control: public, max-age=86400

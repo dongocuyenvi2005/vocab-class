@@ -5,7 +5,7 @@ const main=document.querySelector('body[data-page] > main');
 if(!main||document.getElementById('bw-night'))return;
 const layer=document.createElement('div');
 layer.id='bw-night';
-layer.innerHTML='<div id="readingScene" hidden><img id="readingBg" width="1881" height="836" alt="" decoding="async" draggable="false"><img hidden id="readingArt" alt="" decoding="async"></div><canvas aria-hidden="true" class="bw-flurry"></canvas>';
+layer.innerHTML='<div id="readingScene" hidden><img id="readingBg" width="1881" height="836" alt="" decoding="async" fetchpriority="low" draggable="false"><img hidden id="readingArt" alt="" decoding="async" fetchpriority="low"></div><canvas aria-hidden="true" class="bw-flurry"></canvas>';
 main.append(layer);
 const cast=layer.firstElementChild,snow=layer.lastElementChild,ctx=snow.getContext('2d');
 const query=s=>main.querySelector(s);
@@ -13,96 +13,6 @@ const reduced=matchMedia('(prefers-reduced-motion:reduce)');
 const economical=navigator.connection?.saveData||navigator.hardwareConcurrency<=2;
 const clamp=(a,l,r)=>Math.min(r,Math.max(l,a));
 let scene;
-// Scarf on the 1881 × 836 painted scene. Canvas origin is (1440, 100).
-function createScarf(canvas, image) {
-  const ctx = canvas.getContext('2d');
-  const x0 = 1472, y0 = 220, w = 352, h = 234, pin = 1544;
-  const sprite = document.createElement('canvas');
-  sprite.width = w; sprite.height = h;
-  const source = sprite.getContext('2d', {willReadFrequently:true});
-  source.drawImage(image, 0, 0, image.naturalWidth || image.width, image.naturalHeight || image.height, -x0, -y0, 1881, 836);
-  const pixels = source.getImageData(0, 0, w, h), data = pixels.data;
-  const clamp = (n, lo, hi) => Math.max(lo, Math.min(n, hi));
-  function sample(x, list) {
-    for (let i = 2; i < list.length; i += 2) {
-      if (x <= list[i]) return list[i-1] + (list[i+1]-list[i-1]) * (x-list[i-2]) / (list[i]-list[i-2]);
-    }
-    return list[list.length-1];
-  }
-  // Preserve the fine yarn against the blue sky. A tight boundary around the
-  // stationary knot keeps the fox's ear and the collar on the background layer.
-  const ear = [1472,384,1490,392,1500,388,1508,382,1514,379,1521,384,1530,393,1535,383,1555,395,1570,404,1590,412,1620,421,1660,429,1740,430,1765,451];
-  for (let i = 0; i < w; i++) {
-    const x = x0+i, end = sample(x,ear), fade = clamp((x-x0)/11,0,1);
-    for (let j = 0; j < h; j++) {
-      const p = (j*w+i)*4, y=y0+j, r=data[p], g=data[p+1], b=data[p+2];
-      let matte = clamp((r - Math.max(b*1.07,g*1.09) - 3) / 22,0,1);
-      if (x < 1540) matte *= clamp((end+1-y)*.6,0,1) * (y<297 ? 0 : 1);
-      if (y > end+2) matte = 0;
-      data[p+3] = Math.round(255*fade*matte);
-    }
-  }
-  source.putImageData(pixels,0,0);
-  const split = [1544,358,1568,361,1590,366,1620,368,1650,357,1680,341,1720,326,1760,328,1824,343];
-  const center = [
-    [1544,348,1570,336,1595,332,1620,318,1650,300,1680,284,1710,271,1740,271,1775,273,1824,285],
-    [1544,373,1570,382,1600,394,1630,400,1660,395,1690,382,1720,376,1750,381,1780,395,1824,401]
-  ];
-  // Precompute the ribbon sections and length of the relaxed centerline.
-  const n = 56, dx = (w+x0-pin)/n;
-  const bands = center.map((line, layer) => Array.from({length:n}, (_,i) => {
-    const x = pin+i*dx, mid = x+dx*.5, seam = Math.round(sample(mid,split));
-    const top = layer ? seam : y0, bottom = layer ? y0+h : seam;
-    const q = (i+1)/n;
-    return {x,top,height:bottom-top,q,weight:q**1.48,dy:sample(x+dx,line)-sample(x,line)};
-  }));
-  const pull = new Float32Array(6), speed = new Float32Array(6);
-  let last = null;
-  return function renderScarf(t, wind, motion) {
-    let dt = last == null ? 1/60 : clamp(t-last,0,.09);
-    last = t;
-    ctx.setTransform(1,0,0,1,0,0);
-    ctx.clearRect(0,0,canvas.width,canvas.height);
-    if (!motion) {
-      pull.fill(0); speed.fill(0);
-      ctx.drawImage(sprite,x0-1440,y0-100);
-      return;
-    }
-    // Damped tension along the length of the wool. The fringes respond last.
-    const steps = Math.max(1,Math.ceil(dt*180));
-    dt /= steps;
-    for (let k=0; k<steps; k++) {
-      let goal = clamp(wind || 0,-1,1);
-      for (let i=0;i<pull.length;i++) {
-        speed[i] += dt*(1650*(goal-pull[i])-62*speed[i]);
-        pull[i] += dt*speed[i];
-        goal = pull[i];
-      }
-    }
-    ctx.drawImage(sprite,0,0,pin-x0,h,x0-1440,y0-100,pin-x0,h);
-    for (let layer=1; layer>=0; layer--) {
-      let X=pin-1440, offset=0;
-      const band = bands[layer];
-      for (let i=0;i<n;i++) {
-        const a=band[i], q=a.q, joint=q*5, j=Math.min(4,Math.floor(joint));
-        const gust = clamp(pull[j]+(pull[j+1]-pull[j])*(joint-j),-1,1);
-        const wave = Math.sin(3.1*t-6.2*q-.94*layer);
-        const ripple = Math.sin(5.8*t-10.7*q-1.7*layer);
-        const breeze = (8+4*Math.abs(gust))*wave + (2+2*q)*ripple;
-        const next = a.weight*(gust*(layer ? 44 : 52)+breeze);
-        const delta = next-offset;
-        // Compensate for vertical displacement along the arc to avoid stretching the knit.
-        const run = Math.sqrt(clamp(dx*dx - delta*(2*a.dy+delta),.54*dx*dx,1.44*dx*dx));
-        const overlap=.68;
-        ctx.setTransform(run/dx,delta/dx,0,1,X,a.top-100+offset);
-        ctx.drawImage(sprite,a.x-x0,a.top-y0,dx+overlap,a.height,0,0,dx+overlap,a.height);
-        X+=run;
-        offset=next;
-      }
-    }
-    ctx.setTransform(1,0,0,1,0,0);
-  };
-}
 
 ;(() => {
   'use strict';
@@ -132,21 +42,15 @@ function createScarf(canvas, image) {
     plane.clip(new Path2D('M851 87L978 106L948 122L948 152L923 140L912 152L851 87Z'));
     plane.drawImage(art,0,0,1881,836);
     plane.restore();
-    scarf=createScarf(cloth,art);
+    scarf=BWWinter.createScarf(cloth,art);
     scarf(phase,0,false);
   }
-  function star(x,y,r,a){
-    ctx.globalAlpha=a;
-    ctx.beginPath();
-    ctx.moveTo(x,y-r);ctx.lineTo(x+r*.19,y-r*.17);ctx.lineTo(x+r*.76,y);
-    ctx.lineTo(x+r*.16,y+r*.16);ctx.lineTo(x,y+r);
-    ctx.lineTo(x-r*.18,y+r*.17);ctx.lineTo(x-r*.75,y);ctx.lineTo(x-r*.2,y-r*.17);
-    ctx.closePath();ctx.fill();
-  }
+  let star;
   function dust(t){
-    ctx.setTransform(1,0,0,1,-700,0);
+    const sx=ctx.canvas.width/760,sy=ctx.canvas.height/582;
+    ctx.setTransform(sx,0,0,sy,-700*sx,0);
     ctx.clearRect(700,0,760,582);
-    ctx.fillStyle='#fff1ad';ctx.shadowColor='#ff9e1f';ctx.shadowBlur=7;
+    star??=BWWinter.createStars(ctx);
     for(let n=0;n<46;n++){
       const q=(n*.618+t*(.13+.009*(n%4)))%1;
       const f=q*(trail.length-1),i=Math.min(trail.length-2,Math.floor(f)),a=trail[i],b=trail[i+1];
@@ -161,7 +65,7 @@ function createScarf(canvas, image) {
       const power=Math.sin(Math.PI*q);
       star(p.x+Math.sin(q*3+p.d)*q*82,p.y-(160+p.v)*q,2+p.size*power,.94*power);
     }
-    ctx.globalAlpha=1;ctx.shadowBlur=0;
+    ctx.globalAlpha=1;
     ctx.setTransform(1,0,0,1,0,0);
   }
   function wish(){
@@ -198,7 +102,14 @@ function createScarf(canvas, image) {
     flight.style.transform='translate('+x+'%,'+y+'%) rotate('+angle+'deg)';
     hit*=Math.exp(-dt*1.75);
   }
-  scene={render,wish};
+  function resize(width){
+    // Only draw the star field at the resolution of the small header art.
+    const scale=clamp(width*(devicePixelRatio||1)/1881,.35,1);
+    if(ctx.canvas.width===Math.round(760*scale))return;
+    ctx.canvas.width=Math.round(760*scale);
+    ctx.canvas.height=Math.round(582*scale);
+  }
+  scene={render,wish,resize};
   if(art.complete&&art.naturalWidth)load();else art.addEventListener('load',load,{once:true});
 })();
 
@@ -235,7 +146,7 @@ main.addEventListener('click',e=>{
  else home.click();
 });
 let w=0,h=0,dots=[],time=0,last=0,scrollPos=scrollY,wind=0,goal=0,gust=0,breeze=0,frame=0,bright=false,special=false,hideTimer,period=0;
-let pending=0,active=true,inView=true;
+let pending=0,active=false,inView=true,paused=true;
 function loadArt(){
  if(cast.firstElementChild.hasAttribute('src'))return;
  cast.firstElementChild.src='/home/assets/hero-ba0c217a7733.webp';
@@ -249,9 +160,9 @@ function place(){
  if(w!==nextW||h!==nextH){
   w=nextW;h=nextH;
   if(ctx){
-   const scale=Math.min(devicePixelRatio||1,economical?1:1.4,Math.sqrt(1550000/(w*h||1)));
+   const scale=Math.min(devicePixelRatio||1,economical ? .9 : 1,Math.sqrt(960000/(w*h||1)));
    snow.width=Math.round(w*scale);snow.height=Math.round(h*scale);ctx.setTransform(scale,0,0,scale,0,0);
-   const n=clamp(Math.round(w*h/(economical?14000:8400)),35,175);
+   const n=clamp(Math.round(w*h/(economical?14000:9600)),35,145);
    dots=Array.from({length:n},()=>{const z=Math.random()**1.8;return{x:Math.random()*w,y:Math.random()*h,phi:Math.random()*6.28,speed:16+z*29,r:.75+z*(w<=780?1.28:1.72)}});
   }
  }
@@ -262,7 +173,7 @@ function place(){
  const buttons=rect('.w-head .w-actions,.vc-head-right,.head .actions,.head .row,.vv-profile');
  const tag=rect('.w-head p,.head small');
  const tools=rect(':is(#vol-panel,#cam-panel):not([hidden]) .cam-tools,.vc-catalog,.vv-shell>div:nth-child(2)');
- const work=document.body.classList.contains('wb-active')||!!query('.wb-shell,.wr-page,.wb-mode-wrap');
+ const work=document.body.classList.contains('wb-active')||document.body.classList.contains('bk-mode')||!!query('.wb-shell,.wr-page,.wb-mode-wrap,.bk-wide');
  const login=!!query('#bw-claim-form');
  let width=0,right=0,top=0,beside=false;
  if(!work&&w>780&&form&&form.width>0&&w-form.right>190){
@@ -295,21 +206,30 @@ function place(){
  cast.hidden=width<130;
  if(cast.hidden){pressed=null;hover(false)}
  if(!cast.hidden){
+  scene.resize(width);
   loadArt();
   cast.classList.toggle('beside',beside);
   Object.assign(cast.style,{width:width+'px',right:right+'px',top:top+'px'});
  }
- active=!(work||reduced.matches||navigator.connection?.saveData);
- if(!active&&ctx)ctx.clearRect(0,0,w,h);
- if(!cast.hidden&&!active)scene.render(time,0,true);
+ // Hold the last frame while studying. Do not compete with video decoding,
+ // switching cards, typing an essay or moving between audio cues.
+ const still=work||reduced.matches||navigator.connection?.saveData;
+ const studying=!!query('.vv-stage,.lis-study,.study #flip,.study .quiz-head,.lis-dictation,.w-compose,#original[contenteditable]');
+ active=!(still||studying);
+ layer.classList.toggle('quiet',!active);
+ syncPause();
+ if(still&&ctx)ctx.clearRect(0,0,w,h);
+ if(!cast.hidden&&still)scene.render(time,0,true);
  start();
 }
 function schedule(){if(!pending)pending=requestAnimationFrame(place)}
-function start(){if(!frame&&active&&!document.hidden&&ctx)frame=requestAnimationFrame(draw)}
+function start(){if(!frame&&active&&!paused&&ctx)frame=requestAnimationFrame(draw)}
 function draw(ms){
- frame=0;if(document.hidden||!active)return;
- if(last&&ms-last<(economical?58:w<781?39:31)){start();return}
- const dt=last?clamp((ms-last)*.001,0,.066):.016;last=ms;time+=dt;
+ frame=0;if(paused||!active)return;
+ const moving=Math.abs(gust)+Math.abs(goal)+Math.abs(wind)>.02;
+ const interval=economical?75:moving?32:w<781?61:48;
+ if(last&&ms-last<interval){start();return}
+ const dt=last?clamp((ms-last)*.001,0,.1):.016;last=ms;time+=dt;
  wind+=(clamp(goal+gust,-1,1)-wind)*(1-Math.exp(-dt*18));
  goal*=Math.exp(-dt*4.6);gust*=Math.exp(-dt*2.7);breeze*=Math.exp(-dt*3.6);
  if(inView&&!cast.hidden)scene.render(time,wind,false);
@@ -325,10 +245,14 @@ function draw(ms){
 function point(e){
  if(pressed&&Math.hypot(e.clientX-pressed.x,e.clientY-pressed.y)>10)pressed=null;
  if(cast.hidden||(!inView&&e.type==='pointermove'))return;
+ if(e.target.closest(controls)){
+  if(e.type==='pointerdown')pressed=null;
+  hover(false);return;
+ }
  const b=cast.getBoundingClientRect(),over=onMascot(e,b);
  if(e.type==='pointerdown')pressed=over&&e.isPrimary&&e.button===0?{x:e.clientX,y:e.clientY}:null;
  if(e.pointerType!=='touch')hover(over);
- if(!active||!inView||e.target.closest('button,input,textarea,a,select,[contenteditable]'))return;
+ if(paused||!active||!inView||!b.width||!b.height)return;
  const x=(e.clientX-b.left)/b.width,y=(e.clientY-b.top)/b.height;
  const hit=x>.42&&x<1.02&&y>.09&&y<.92;
  gust=hit?clamp((y-.45)*2.6+(e.movementY||0)*.035,-1,1):0;
@@ -339,9 +263,21 @@ function point(e){
  if(e.pointerType==='touch'){clearTimeout(hideTimer);hideTimer=setTimeout(()=>{cast.classList.remove('rdBright','rdShimmer');bright=special=false},1800)}
 }
 window.addEventListener('scroll',()=>{const y=scrollY;goal=clamp((y-scrollPos)*.16,-1,1);scrollPos=y;hover(false)},{passive:true});
-document.addEventListener('pointermove',point,{passive:true});
-document.addEventListener('pointerdown',point,{passive:true});
-document.addEventListener('visibilitychange',()=>{last=0;start()});
+let moveFrame=0,lastMove;
+document.addEventListener('pointermove',e=>{
+ if(cast.hidden||!inView||paused)return;
+ lastMove=e;
+ if(!moveFrame)moveFrame=requestAnimationFrame(()=>{moveFrame=0;point(lastMove);lastMove=null});
+},{passive:true});
+document.addEventListener('pointerdown',e=>{
+ cancelAnimationFrame(moveFrame);moveFrame=0;lastMove=null;point(e);
+},{passive:true});
+const syncPause=BWWinter.watchPause(value=>{
+ paused=value;last=0;
+ layer.classList.toggle('paused',paused);
+ if(paused){cancelAnimationFrame(frame);frame=0}
+ else start();
+});
 window.addEventListener('resize',schedule,{passive:true});
 reduced.addEventListener('change',schedule);
 if('IntersectionObserver' in window)new IntersectionObserver(entries=>{inView=entries[0].isIntersecting}).observe(cast);

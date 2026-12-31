@@ -16,9 +16,14 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#031724">
 <title>Bandwing IELTS • Học IELTS cùng Bandwing</title>
+<link rel="preconnect" href="https://szjlglfofuqpapoqapmw.supabase.co" crossorigin>
 <link rel="icon" href="/bandwing-icon.webp">
-<link rel="stylesheet" href="/home/home.css?v=f5016b28fbec">
+<link rel="stylesheet" href="/home/home.css?v=811574c6cace">
 <link rel="stylesheet" href="/home/access.css?v=460bbafe23bf">
+<script defer src="/vendor/supabase-2.121.0.js"></script>
+<script defer src="/config.js"></script>
+<script defer src="/classroom.js?v=30c5eadd334d"></script>
+<script defer src="/home/access.js?v=836152565a6b"></script>
 </head>
 <body id="home">
 <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -60,8 +65,8 @@
  <section id="night" aria-label="Chào mừng đến Bandwing">
    <div class="panorama" id="view">
     <div class="land" id="land">
-     <img class="scenery" alt="Chim cánh cụt khăn đỏ và cáo tuyết cùng đọc sách dưới cực quang." width="1882" height="836" src="/home/assets/hero-ba0c217a7733.webp" fetchpriority="high">
-     <img id="texture" hidden src="/home/assets/scarf-dc594bc27ed5.webp" alt="">
+     <img class="scenery" alt="Chim cánh cụt khăn đỏ và cáo tuyết cùng đọc sách dưới cực quang." width="1882" height="836" src="/home/assets/hero-ba0c217a7733.webp" decoding="async" fetchpriority="low">
+     <img id="texture" decoding="async" fetchpriority="low" hidden src="/home/assets/scarf-dc594bc27ed5.webp" alt="">
      <canvas id="cloth" aria-hidden="true" width="441" height="410"></canvas>
      <div class="lantern"></div><div class="aura"></div>
      <canvas id="dust" width="760" height="582" aria-hidden="true"></canvas>
@@ -96,7 +101,7 @@
  </section>
  <section id="vocab" class="shell">
    <div class="fabric">
-    <img src="/home/assets/silk-308819967710.webp" alt="Chim cánh cụt cầm kén tằm bên khung dệt lụa vàng." width="1672" height="941">
+    <img loading="lazy" decoding="async" fetchpriority="low" data-src="/home/assets/silk-308819967710.webp" alt="Chim cánh cụt cầm kén tằm bên khung dệt lụa vàng." width="1672" height="941">
     <div class="ray"></div>
     <div class="deck">
      <h2><svg class="ico" aria-hidden="true"><use href="#book"/></svg> Từ vựng <span>·</span> Nghề dệt lụa</h2>
@@ -165,11 +170,8 @@
  <p>Phần ôn ngữ pháp và cấu trúc câu này dành cho lớp IELTS 13.</p>
  <a class="sun" href="/foundation">Mở Foundation <svg class="ico" aria-hidden="true"><use href="#arrow"/></svg></a>
 </template>
-<script src="/home/home.js?v=100bad81d916" defer></script>
-<script defer src="/vendor/supabase-2.121.0.js"></script>
-<script defer src="/config.js"></script>
-<script defer src="/classroom.js?v=57e2e52f9bd7"></script>
-<script defer src="/home/access.js?v=836152565a6b"></script>
+<script defer src="/winter/scene.js?v=b709c920f6e9"></script>
+<script src="/home/home.js?v=6f2f2e9893fe" defer></script>
 <!-- Font licenses in /home/font-licenses.txt -->
 </body>
 </html>

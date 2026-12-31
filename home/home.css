@@ -95,6 +95,7 @@ h1 em{font-size:.97em;display:inline-block;white-space:nowrap;letter-spacing:-.0
 .picture{position:absolute;inset:0;z-index:-1}
 .picture:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 37%,#03152008 45%,#041623b8 69%,#061b2af5 86%,#061b2a)}
 .paint{background-image:url(/home/assets/skills-d0f9430ff89f.webp);background-repeat:no-repeat;background-size:200% 200%;position:absolute;inset:0 0 auto;aspect-ratio:1;transition:transform .8s cubic-bezier(.18,.72,.24,1);transform:scale(1.001)}
+#campus[inert] .paint{background-image:none}
 .book .paint{background-position:100% 0}.mic .paint{background-position:0 100%}.pen .paint{background-position:100% 100%}
 .listen{--highlight:#8ce9d8}.mic{--highlight:#ffb47e}.pen{--highlight:#aad8ff}
 .lights{position:absolute;inset:0;background:radial-gradient(circle at var(--fx) var(--fy),var(--highlight),transparent 52%);opacity:0;mix-blend-mode:soft-light;transition:opacity .32s}

@@ -464,18 +464,16 @@ async function startStudy(deck,name,withCards){
   const profile=classProfile,token=generation;
   if(!profile?.active||!deckOf(deck)?.published)throw Error('Bộ từ chưa được giao hoặc đã đóng.');
   const current=()=>classProfile===profile&&token===generation&&B.get()?.code===profile.code;
-  const words=await loadWords(deck);
+  const {session,words,questions}=await B.rpc(db,'bw_class_study',{p_code:profile.code,p_deck:deck,p_quiz:!withCards});
   if(!current())throw Error('Hồ sơ đã thay đổi. Hãy mở lại bài học.');
   if(words.length<15||new Set(words.map(w=>key(w.meaning))).size<4)throw new Error('Bộ từ chưa đủ 15 từ và 4 nghĩa khác nhau.');
-  await startVocabSession(deck);
-  if(!current())throw Error('Hồ sơ đã thay đổi. Hãy mở lại bài học.');
+  if(!withCards)validateQuiz(questions);
+  setVocabSession(deck,session);
   state.studyWords=words;state.index=0;state.seen=new Set();
-  if(withCards)vocabActivity('study');
-  renderCards('',withCards);if(!withCards)await beginQuiz();
+  if(withCards){vocabActivity('study');renderCards()}
+  else showQuiz(questions);
 }
-async function startVocabSession(deck){
-  if(!classProfile)throw Error('Chọn lớp và họ tên trước.');
-  const id=await B.rpc(db,'bw_class_start',{p_code:classProfile.code,p_deck:deck});
+function setVocabSession(deck,id){
   state.deck=deck;state.learner=classProfile.name;state.session=id;
   state.flipped=false;state.quiz=[];state.answers=[];state.result=null;state.question=0;
   timeState={study:0,quiz:0,created:Date.now()};tickAt=performance.now();wasCounting=false;
@@ -595,16 +593,32 @@ function renderCards(motion='',autoplay=!motion.startsWith('flip')){
 }
 async function beginQuiz(){
   window.BWCardSpeech?.stop();
-  tick();saveProgress();if(timeState.study>=1||timeState.quiz>=1)await syncTimes(true);
-  const questions=requireOK(await db.rpc('ev_quiz',{p_session:state.session}));
+  tick();saveProgress();
+  const session=state.session,profile=classProfile;
+  const [questions]=await Promise.all([
+    B.rpc(db,'ev_quiz',{p_session:session}),
+    timeState.study>=1||timeState.quiz>=1?syncTimes(true):null
+  ]);
+  if(session!==state.session||!profile||profile!==classProfile||B.get()?.code!==profile.code)throw Error('Hồ sơ đã thay đổi. Hãy mở lại bài học.');
+  validateQuiz(questions);
+  showQuiz(questions);
+}
+function validateQuiz(questions){
   if(!Array.isArray(questions)||questions.length!==15||questions.some(q=>q.options?.length!==4))throw new Error('Bài kiểm tra không hợp lệ.');
+}
+function showQuiz(questions){
+  window.BWCardSpeech?.stop();
   state.quiz=questions;state.answers=Array(15).fill(null);state.question=0;renderQuiz();
 }
 async function returnToCards(){
   saveProgress();
   void syncTimes();
   // ev_quiz reuses the session's questions. Keep the cards but start a fresh session.
-  await startVocabSession(state.deck);
+  const profile=classProfile,deck=state.deck;
+  if(!profile)throw Error('Chọn lớp và họ tên trước.');
+  const id=await B.rpc(db,'bw_class_start',{p_code:profile.code,p_deck:deck});
+  if(profile!==classProfile||deck!==state.deck||B.get()?.code!==profile.code)throw Error('Hồ sơ đã thay đổi. Hãy mở lại bài học.');
+  setVocabSession(deck,id);
   vocabActivity('study');
   renderCards();
   $('flip').focus({preventScroll:true});

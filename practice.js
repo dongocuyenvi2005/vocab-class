@@ -216,9 +216,30 @@
   const id=B.get();
   const login=()=>B.login(db,app,p=>studentHome(restore,p),e=>note(e,true));
   if(!id?.code){await login();return}
+  // For a direct visit to the practice shelf overlap its progress with
+  // catalogue loading. Never delay entry into a lesson on a summary request.
+  const loadDrills=()=>rpc('bw_cam_dictation',{p_code:id.code,p_action:'summary'});
+  let earlySummary=skill==='listening'&&restore&&!targetPresent(initial)&&routeParams().get('series')==='dictation'
+   ?loadDrills().then(data=>({data}),error=>({error})):null;
+  async function summary(){
+   if(!earlySummary)return loadDrills();
+   const result=await earlySummary;earlySummary=null;
+   if(result.error)throw result.error;
+   return result.data;
+  }
+  const catalog=loadCatalog();
+  // Only warm static scripts and styles for a specific shared lesson. Data
+  // and audio still wait for the current class and assignment checks below.
+  if(restore&&id.active&&B.matchesLinkClass(id)&&!navigator.connection?.saveData){
+   const slug=initial.lessonSlug||initial.fullSlug||'';
+   if(/^cam\d+test/.test(slug)){
+    if(initial.mode==='dictation')void B.loadAssets('bw-dictation','bw-drill').catch(()=>{});
+    else void lessonAssets(true).catch(()=>{});
+   }else if(/^vol\d+test/.test(slug))void lessonAssets(false).catch(()=>{});
+  }
   const [student,home,assets]=await Promise.allSettled([
    claimed?.code===id.code?claimed:B.profile(db,id),
-   rpc('bw_practice_home',{p_code:id.code,p_skill:skill}),loadCatalog()
+   rpc('bw_practice_home',{p_code:id.code,p_skill:skill}),catalog
   ]);
   if(B.get()?.code!==id.code){await login();return}
   try{if(student.status==='rejected')throw student.reason;profile=student.value}catch(e){if(/mã cá nhân/i.test(e.message||'')){B.clear();await login();return}throw e}
@@ -231,11 +252,20 @@
   const list=home.value;
   routeCatalog=list;
   const gated=list.filter(BWListening.is),cam=list.filter(Cam.is),legacy=list.filter(a=>visible(a)&&!BWListening.is(a)&&!Cam.is(a));
-  const render=a=>BWWorkbench.card(a,skill,profile),empty='<div class="w-panel">Chưa có đề '+label+' được giao.</div>';
-  const library=BWListening.catalog(gated);
+  function mountVol(panel){
+   const render=a=>BWWorkbench.card(a,skill,profile),empty='<div class="w-panel">Chưa có đề '+label+' được giao.</div>';
+   const library=BWListening.catalog(gated);
+   panel.innerHTML=library.html+(legacy.length||!gated.length?BWWorkbench.catalog(legacy,render,empty):'');
+   library.bind(app,'student:'+skill+':'+profile.class_id+':'+profile.id,b=>run(async()=>{
+    if(!await openTarget({assignment:b.dataset.lis,full:b.dataset.full},true))note('Bài tập không còn được mở cho lớp này.',true);
+   }));
+   BWWorkbench.bindCatalog(legacy,render,()=>{$('vol-panel').querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>run(async()=>{
+    if(!await openTarget({assignment:b.dataset.open,section:b.dataset.section==null?null:Number(b.dataset.section),mode:b.dataset.mode||''},true))note('Bài tập không còn được mở cho lớp này.',true);
+   }));app.querySelectorAll('[data-source]').forEach(b=>b.onclick=()=>{const tab=window.open('about:blank','_blank');if(tab)tab.opener=null;originalPdf(b.dataset.source,tab)});},empty);
+  }
   const collections=Cam.catalog({rows:cam,skill,scope:'student:'+skill+':'+profile.id,profile,teacher:false,
-   loadDrills:()=>rpc('bw_cam_dictation',{p_code:profile.code,p_action:'summary'}),
-   vol:library.html+(legacy.length||!gated.length?BWWorkbench.catalog(legacy,render,empty):'')});
+   loadDrills:summary,
+   mountVol});
   show(head(label,profile.name+' · '+profile.class_name,button('switch','Đổi học sinh'))+collections.html);
   bind('switch',()=>{if(confirm('Đổi học sinh?')){B.clear();run(studentHome)}});
   const back=()=>run(studentHome),ctx={app,profile,rpc,back,note,run,loadWorksheet:()=>lessonAssets(false)};
@@ -279,12 +309,6 @@
    workbenchClose=BWWorkbench.mount({...ctx,skill,db,onRoute:(section,mode)=>setTarget({assignment:a.id,section,mode},profile.class_id)},a,selected,mode);
    return true;
   }
-  library.bind(app,'student:'+skill+':'+profile.class_id+':'+profile.id,b=>run(async()=>{
-   if(!await openTarget({assignment:b.dataset.lis,full:b.dataset.full},true))note('Bài tập không còn được mở cho lớp này.',true);
-  }));
-  BWWorkbench.bindCatalog(legacy,render,()=>{$('vol-panel').querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>run(async()=>{
-   if(!await openTarget({assignment:b.dataset.open,section:b.dataset.section==null?null:Number(b.dataset.section),mode:b.dataset.mode||''},true))note('Bài tập không còn được mở cho lớp này.',true);
-  }));app.querySelectorAll('[data-source]').forEach(b=>b.onclick=()=>{const tab=window.open('about:blank','_blank');if(tab)tab.opener=null;originalPdf(b.dataset.source,tab)});},empty);
   collections.bind(b=>run(async()=>{
    const {open,section,mode}=b.dataset;
    if(!await openTarget({assignment:open,section:section==null?0:Number(section),mode:mode||''},true))note('Bài này chưa được mở cho lớp.',true);

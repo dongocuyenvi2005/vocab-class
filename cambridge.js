@@ -24,7 +24,7 @@ window.BWCambridge=(()=>{
  }
  // Persist the collection in the catalogue URL. Shared lesson paths never contain a profile.
  const memory=new Map();
- function catalog({rows,skill,scope,profile,vol,teacher,loadDrills}){
+ function catalog({rows,skill,scope,profile,vol='',mountVol,teacher,loadDrills}){
    const query=new URLSearchParams(location.search);
    const slug=BWShort.params().get('lessonSlug')||'';
    const m=/^cam(1[5-9]|2[01])test/.exec(slug);
@@ -55,6 +55,7 @@ window.BWCambridge=(()=>{
        if(state.drill)void refreshDrills();
      }
      $('vol-panel').hidden=state.cam;$('cam-panel').hidden=!state.cam;
+     if(!state.cam&&mountVol){mountVol($('vol-panel'));mountVol=null}
      const u=new URL(location.href);
      if(!/^\/practice(?:\.html)?\/?$/.test(u.pathname))return;
      if(state.cam){u.searchParams.set('series',state.drill?'dictation':'cambridge');u.searchParams.set('book',state.book)}
@@ -70,16 +71,25 @@ window.BWCambridge=(()=>{
        if(!grid.isConnected)return;
        for(const row of data)progress.set(row.assignment_id+':'+row.part,row);
        loaded=true;
-       if(state.drill)draw();
+       // Preserve the selected book, keyboard focus and controls when the
+       // network response arrives. Only the small status labels change.
+       if(state.drill)for(const unit of grid.querySelectorAll('[data-mode="dictation"]')){
+         const {complete,status}=drillState(unit.dataset.open,unit.dataset.section);
+         unit.classList.toggle('done',complete);
+         unit.querySelector('.bw-state').textContent=status;
+       }
      }catch{
        if(grid.isConnected&&state.drill)$('cam-drill-intro').append(' Chưa tải được tiến độ. Mở Part để đồng bộ lại.');
      }finally{loading=false}
    }
+   function drillState(id,i){
+     const p=progress.get(id+':'+i),complete=!!p&&p.done===p.total;
+     return {complete,status:teacher?'Xem tiến độ':complete?'✓ Đã xong':p?'Tiếp tục · '+p.done+'/'+p.total:loaded?'Chưa luyện':''};
+   }
    function part(a,s,i){
      const tag=name(skill)+' '+(i+1),id=esc(a.id);
      if(state.drill){
-       const p=progress.get(a.id+':'+i),complete=p&&p.done===p.total;
-       const status=teacher?'Xem tiến độ':complete?'✓ Đã xong':p?'Tiếp tục · '+p.done+'/'+p.total:loaded?'Chưa luyện':'';
+       const {complete,status}=drillState(a.id,i);
        return '<button class="bw-unit'+(complete?' done':'')+'" type="button" data-open="'+id+'" data-mode="dictation" data-section="'+i+'"><span class="bw-n bw-n'+(i+1)+'">'+(i+1)+'</span><span class="bw-name"><small>Dictation · '+tag+'</small><b>'+esc(s.title)+'</b></span><span class="bw-state">'+esc(status)+'</span><span class="bw-enter">→</span></button>';
      }
      let status='';

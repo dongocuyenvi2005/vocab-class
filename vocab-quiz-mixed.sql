@@ -3,7 +3,7 @@
 create or replace function bw_study.ev_mixed_questions(p_deck uuid)
 returns jsonb language plpgsql security invoker set search_path='' as $$
 declare
- w public.ev_words%rowtype;
+ w public.ev_words%rowtype; candidate record; chosen text[];
  slots text[]; wanted text; kind text; fallback text;
  used uuid[]:='{}'; target text; prompt text; opts text[];
  qs jsonb:='[]'; picked boolean;
@@ -21,26 +21,27 @@ begin
        order by random() loop
        target:=case kind when 'en-vi' then w.meaning when 'en-ipa' then btrim(w.ipa) else w.english end;
        prompt:=case kind when 'vi-en' then w.meaning when 'ipa-en' then btrim(w.ipa) else w.english end;
-       select array_agg(val order by random()) into opts from (
-        select target as val
-        union all
-        select val from (
-          select val from (
-            select distinct on(lower(btrim(c.val))) c.val
-            from (
-              select case kind when 'en-vi' then ew.meaning when 'en-ipa' then btrim(ew.ipa) else ew.english end val
-              from public.ev_words ew
-              where ew.deck_id=p_deck and ew.id<>w.id
-              and (kind not in ('ipa-en','en-ipa') or
-                   (nullif(btrim(ew.ipa),'') is not null and lower(btrim(ew.ipa))<>lower(btrim(w.ipa))))
-              and not public.ev_meaning_conflict(w.english,w.meaning,w.synonym_group,ew.english,ew.meaning,ew.synonym_group)
-              and not public.ev_synonym_conflict(w.english,w.synonyms,ew.english,ew.synonyms)
-            ) c where nullif(btrim(c.val),'') is not null and lower(btrim(c.val))<>lower(btrim(target))
-            order by lower(btrim(c.val)),c.val
-          ) d order by random() limit 3
-        ) x
-       ) choices;
+       -- Shuffle within the deck first. Stop the expensive meaning and synonym
+       -- checks as soon as we have three valid, distinct alternatives.
+       opts:=array[target]; chosen:=array[lower(btrim(target))];
+       for candidate in
+         select ew.english,ew.meaning,ew.synonym_group,ew.synonyms,
+           case kind when 'en-vi' then ew.meaning when 'en-ipa' then btrim(ew.ipa) else ew.english end as val
+         from public.ev_words ew
+         where ew.deck_id=p_deck and ew.id<>w.id
+           and (kind not in ('ipa-en','en-ipa') or
+             (nullif(btrim(ew.ipa),'') is not null and lower(btrim(ew.ipa))<>lower(btrim(w.ipa))))
+         order by random()
+       loop
+         if nullif(btrim(candidate.val),'') is null or lower(btrim(candidate.val))=any(chosen) then continue; end if;
+         if public.ev_meaning_conflict(w.english,w.meaning,w.synonym_group,candidate.english,candidate.meaning,candidate.synonym_group) is not false
+           or public.ev_synonym_conflict(w.english,w.synonyms,candidate.english,candidate.synonyms) is not false then continue; end if;
+         opts:=array_append(opts,candidate.val);
+         chosen:=array_append(chosen,lower(btrim(candidate.val)));
+         exit when cardinality(opts)=4;
+       end loop;
        if cardinality(opts)<>4 then continue;end if;
+       select array_agg(val order by random()) into opts from unnest(opts) val;
        qs:=qs||jsonb_build_array(jsonb_build_object('prompt',prompt,'direction',kind,'options',to_jsonb(opts),'correct',array_position(opts,target)-1));
        used:=array_append(used,w.id); picked:=true; exit;
      end loop;

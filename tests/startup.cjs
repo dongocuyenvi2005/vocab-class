@@ -15,7 +15,7 @@ function response(name,args){
  switch(name){
   case 'bw_class_list':return [{id:classId,name:'IE11'}];
   case 'bw_class_claim':case 'bw_class_profile':return learner;
-  case 'bw_class_words':return words;
+  case 'bw_class_study':return {session:'session',words,questions:args.p_quiz?response('ev_quiz',{}):null};
   case 'bw_class_start':return 'session';
   case 'ev_save_time':return true;
   case 'ev_quiz':return words.map(w=>({direction:'en-vi',prompt:w.english,options:['A','B','C','D']}));
@@ -77,6 +77,7 @@ async function study(browser,mobile){
   await wait('#access[open]');
   assert.equal(await p.locator('.skill').count(),4);
   await wait('#bw-claim-form');
+  assert(!files.some(f=>/^\/home\/assets\/(skills|silk)-/.test(f)));
   await p.keyboard.press('Escape');
   assert(await p.isVisible('#access'));
   assert(await p.evaluate(()=>document.querySelector('#campus').inert));
@@ -89,6 +90,7 @@ async function study(browser,mobile){
   await p.selectOption('[name=class]',classId);
   await p.click('#bw-claim-form button');
   await wait('#account.online');
+  await p.waitForFunction(()=>document.querySelector('.fabric img')?.hasAttribute('src')&&getComputedStyle(document.querySelector('.paint')).backgroundImage.includes('skills-'));
   assert.equal(count(calls),0);
   assert.equal(p.url(),origin+'/');
   assert.equal(await p.getAttribute('#account','title'),'Test Learner · IE11');
@@ -137,7 +139,8 @@ async function study(browser,mobile){
   await p.reload();await wait('#flip');
   await checkSpeech(['term1']);
   assert.equal(await p.textContent('#card-position'),'2 / 15');
-  assert.equal(calls.filter(x=>x==='bw_class_start').length,1);
+  assert.equal(calls.filter(x=>x==='bw_class_study').length,1);
+  assert(!calls.includes('bw_class_start')&&!calls.includes('bw_class_words'));
   await p.click('#quiz-start');
   for(let i=0;i<15;i++){
    await p.click(i<10?'[data-answer="0"]':'[data-answer="1"]');
@@ -147,6 +150,13 @@ async function study(browser,mobile){
   await checkSpeech(['term1'],false);
   assert.equal(await p.textContent('.score'),'10/15');
   assert.equal(calls.filter(x=>x==='ev_submit').length,1);
+  // Starting directly from the deck list returns the questions with the
+  // session. Neither a second quiz call nor a flashcard autoplay is needed.
+  await goto('/hoc');await wait('#vv-cards');await p.click('#vv-cards');
+  const before=calls.length;
+  await p.click('[data-study-mode=quiz]');await wait('[data-answer="0"]');
+  assert.deepEqual(calls.slice(before),['bw_class_study']);
+  await checkSpeech([],false);
   await goto('/ie11/writing/essay~task');await wait('#essay');
   await p.locator('#essay').pressSequentially('New draft');await p.reload();await wait('#essay');
   assert.equal(await p.inputValue('#essay'),'New draft');

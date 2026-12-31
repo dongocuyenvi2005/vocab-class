@@ -143,7 +143,7 @@ window.BWDictation=(()=>{
    // Keep the learner's keyboard and the already activated player across cues.
    const reuse=!!disposeLine;
    const finished=drill?!drill.preview&&drill.done===drill.lines.length:!state.pending;
-   disposeLine?.(drill&&!finished);disposeLine=null;
+   disposeLine?.(cambridge&&!finished);disposeLine=null;
    if(finished){
     recording=null;
     if(drill)return drill.finish();
@@ -246,18 +246,31 @@ window.BWDictation=(()=>{
      return option;
     }));
     if(!drill)question.disabled=nums.length===1||!state.pending;
-    nav.replaceChildren(...lines.map((_,index)=>{
-     const b=document.createElement('button'),number=index+1;
-     const completed=finished||index<d.answers.length,active=index===i;
-     b.type='button';b.dataset.dictationLine=number;
-     b.className=active?'current':completed?'complete':'';
-     b.textContent=(completed?'✓ ':'')+number;
-     b.setAttribute('aria-label','Câu nghe '+number+(completed?', đã chép đúng':''));
-     if(active)b.setAttribute('aria-current','step');
-     b.disabled=(!drill&&!state.pending)||(!finished&&index>d.answers.length);
-     b.onclick=()=>{if(here()&&!active&&!b.disabled)render(n,index,index>i)};
-     return b;
+    if(nav.childElementCount!==lines.length)nav.replaceChildren(...lines.map((_,index)=>{
+     const b=document.createElement('button');
+     b.type='button';b.dataset.dictationLine=index+1;return b;
     }));
+    for(let index=0;index<lines.length;index++){
+     const b=nav.children[index],number=index+1;
+     const completed=finished||index<d.answers.length,active=index===i;
+     const style=active?'current':completed?'complete':'',text=(completed?'✓ ':'')+number;
+     if(b.className!==style){
+      b.className=style;
+      if(active)b.setAttribute('aria-current','step');else b.removeAttribute('aria-current');
+     }
+     if(b.textContent!==text){
+      b.textContent=text;
+      b.setAttribute('aria-label','Câu nghe '+number+(completed?', đã chép đúng':''));
+     }
+     const disabled=(!drill&&!state.pending)||(!finished&&index>d.answers.length);
+     if(b.disabled!==disabled)b.disabled=disabled;
+    }
+    nav.onclick=ev=>{
+     const b=ev.target.closest('button[data-dictation-line]');
+     if(!b||b.disabled||!here())return;
+     const index=Number(b.dataset.dictationLine)-1;
+     if(index!==i)render(n,index,index>i);
+    };
    }
    if(!drill)question.onchange=()=>{
     const q=Number(question.value);
@@ -373,7 +386,7 @@ window.BWDictation=(()=>{
    }
    disposeLine=keepSource=>{
     disposed=true;stop();player.onerror=player.onloadedmetadata=null;
-    if(keepSource&&player.readyState>=1&&!player.error)return;
+    if(keepSource&&!objectUrl&&player.readyState>=1&&!player.error)return;
     player.removeAttribute('src');player.load();releaseClip();
    };
    function stop(){
@@ -435,10 +448,10 @@ window.BWDictation=(()=>{
       update();
       if(playWhenReady)void listen(true);
      };
-     // One original recording per standalone Part. Seek on the same player
-     // across lines so a new sentence never triggers a new media load.
-     if(drill&&player.readyState>=1&&!player.error&&player.getAttribute('src')===audio.url)player.onloadedmetadata();
-     else player.src=objectUrl||(drill?audio.url:audio.url+'#t='+from+','+to);
+     // Both Cambridge modes seek within the same Part. A full test can
+     // cross a Part boundary, so reuse metadata only for the exact same URL.
+     if(cambridge&&!objectUrl&&player.readyState>=1&&!player.error&&player.getAttribute('src')===audio.url)player.onloadedmetadata();
+     else player.src=objectUrl||(cambridge?audio.url:audio.url+'#t='+from+','+to);
     }catch{if(here())retry()}
    }
    async function listen(reset){
