@@ -1,4 +1,4 @@
-/* Catalogue surfaces only. Keep the original type, spacing and control sizes. */
+/* Catalogues and flashcards. Keep the original type, spacing and control sizes. */
 @media screen {
  body[data-page] {
   --ice-face:#ddeffa;
@@ -45,11 +45,31 @@
  body[data-page=foundation] #app .path .tile:not(:disabled):hover{background:#fff2c2}
 
  /* Keep status labels distinct, including an unsubmitted assignment with a draft. */
+ #w-app .w-tag{border-radius:0}
  #w-app .w-item .w-tag{background:#d1eaff;color:#17355a;white-space:normal}
  #w-app .w-item .w-tag.rewrite{background:#ffe2ef;color:#9f1744}
  #w-app .w-item .w-tag.draft{background:#cef6fa;color:#123b55}
  #w-app .w-item .w-tag.done{background:#d6f6ea;color:#075f4b}
  #w-app .w-item .w-tag.wait{background:#fff1d4;color:#835106}
+
+ /* Shared flashcard faces, step markers and study controls. */
+ main :is(#app,#practice-app) .cardflip,
+ main :is(#app,#practice-app) .cardflip :is(.hint,.lexical-item,.bw-card-photo,.bk-photo),
+ main #app .study:has(>.cardflip) :is(.head small,.progress,.progress>div,.study-actions button,.study-actions strong),
+ main #practice-app .w-head:has(+ .lis-steps) :is(p,button),
+ main #practice-app .lis-steps :is(button,span,b),
+ main #practice-app .lis-study,
+ main #practice-app .lis-study :is(button,.lis-alert){
+  border-radius:0;
+ }
+ /* Native progress bars can round their track and fill independently. */
+ #practice-app .lis-progress progress{
+  -webkit-appearance:none;appearance:none;
+  height:8px;border:0;border-radius:0;background:#e5e7eb;
+ }
+ #practice-app .lis-progress progress::-webkit-progress-bar{background:transparent;border-radius:0}
+ #practice-app .lis-progress progress::-webkit-progress-value{background:var(--accent);border-radius:0}
+ #practice-app .lis-progress progress::-moz-progress-bar{background:var(--accent);border-radius:0}
 
  body[data-page] main :is(#w-app,#practice-app,#app,#stage) :is(.w-item,.wb-test,.vc-item,.start,.hero) button.primary,
  body[data-page] main #practice-app :is(.bw-test [data-full],.bw-shelf-view .bw-unit[data-shelf-part] .bw-enter),
