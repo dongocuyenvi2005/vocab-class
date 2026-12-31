@@ -1,7 +1,8 @@
-/* Catalogues and flashcards. Keep the original type, spacing and control sizes. */
+/* Shared catalogue, flashcard and vocabulary quiz colours. */
 @media screen {
  body[data-page] {
   --ice-face:#ddeffa;
+  --ice-back:#acd3ec;
   --ice-edge:#0a1738;
   --ice-shadow:#91c7e2;
   --ice-lift:6px 7px 0 var(--ice-shadow);
@@ -18,7 +19,8 @@
  body[data-page] main #practice-app :is(#vol-panel,#cam-panel):has(.bw-shelf),
  body[data-page] main #class-app :is(.t-card,.t-skill,.ve-card),
  body[data-page] main #app :is(.vc-list-head,.vc-mode,.vc-item),
- body[data-page] main #practice-app .lis-study,
+ body[data-page] main #practice-app :is(.lis-study,.lis-quiz),
+ body[data-page] main #practice-app .lis-quiz :is(.lis-options label,.lis-quiz-speak),
  body[data-page] main :is(#app,#practice-app) .cardflip,
  body[data-page=foundation] main #app .panel:is(.hero,:has(>.path)),
  body[data-page=speaking] main #stage :is(.start,.demos){
@@ -54,15 +56,16 @@
  #w-app .w-item .w-tag.done{background:#d6f6ea;color:#075f4b}
  #w-app .w-item .w-tag.wait{background:#fff1d4;color:#835106}
 
- /* Both faces use solid ice blues. Keep the front and outer panel lighter. */
- body[data-page] main :is(#app,#practice-app) .cardflip.card-back{
-  background:#acd3ec;
+ /* A selected answer uses the deeper blue of a flipped card. */
+ body[data-page] main :is(#app,#practice-app) .cardflip.card-back,
+ body[data-page] main #practice-app .lis-quiz .lis-options label:has(input:checked){
+  background:var(--ice-back);
  }
  #practice-app .cardflip.card-back .cam-pos{color:#173f62}
  :is(#app,#practice-app) .cardflip.card-back:focus-visible{outline-color:var(--ice-edge);outline-offset:-8px}
 
  /* Keep the active step and action hints yellow on the ice background. */
- #practice-app .lis-steps:has(+ .lis-study),
+ #practice-app .lis-steps:has(+ :is(.lis-study,.lis-quiz)),
  #app .study:has(>.cardflip){
   --cream:var(--ice-face);
   --ink:var(--ice-edge);
@@ -83,7 +86,7 @@
  #practice-app .lis-progress progress::-webkit-progress-value{background:var(--accent);border-radius:0}
  #practice-app .lis-progress progress::-moz-progress-bar{background:var(--accent);border-radius:0}
 
- body[data-page] main :is(#w-app,#practice-app,#app,#stage) :is(.w-item,.wb-test,.vc-item,.start,.hero) button.primary,
+ body[data-page] main :is(#w-app,#practice-app,#app,#stage) :is(.w-item,.wb-test,.vc-item,.start,.hero,.lis-quiz-footer) button.primary,
  body[data-page] main #practice-app :is(.bw-test [data-full],.bw-shelf-view .bw-unit[data-shelf-part] .bw-enter),
  body[data-page] main :is(#class-app,#app) :is(.t-arrow,.vc-mode-arrow){
   background:var(--book-light);
@@ -101,11 +104,11 @@
  body[data-page=speaking] main #stage .start .actions button{
   border-radius:var(--ice-action-radius);
  }
- body[data-page] main :is(#w-app,#practice-app,#app,#stage) :is(.w-item,.wb-test,.vc-item,.start,.hero) button.primary:hover:not(:disabled),
+ body[data-page] main :is(#w-app,#practice-app,#app,#stage) :is(.w-item,.wb-test,.vc-item,.start,.hero,.lis-quiz-footer) button.primary:hover:not(:disabled),
  body[data-page] main #practice-app .bw-test :is([data-full],.bw-unit[data-shelf-part] .bw-enter):hover{
   background:#ffd370;
  }
- body[data-page] main :is(#w-app,#practice-app,#app,#stage) :is(.w-item,.wb-test,.vc-item,.start,.hero) button.primary:active:not(:disabled){
+ body[data-page] main :is(#w-app,#practice-app,#app,#stage) :is(.w-item,.wb-test,.vc-item,.start,.hero,.lis-quiz-footer) button.primary:active:not(:disabled){
   box-shadow:1px 1px var(--ice-edge);
  }
 }

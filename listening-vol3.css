@@ -3,8 +3,9 @@
 .lis-catalog-top{color:var(--ink);background:var(--cream);padding:12px 16px;border:2px solid var(--ink);box-shadow:3px 3px var(--ink)}.lis-catalog-top span,.lis-card-head p,.lis-part small,.lis-paper-title span,.lis-audio-foot{color:var(--muted)}.lis-test-no{border:2px solid var(--ink);background:var(--yellow);color:var(--ink);border-radius:1px;box-shadow:3px 3px var(--ink);font-family:var(--display)}.lis-part{border:2px solid var(--ink);border-radius:2px;box-shadow:2px 2px var(--ink);color:var(--ink)}.lis-part:hover{background:#ffe5b1;border-color:var(--ink)}.lis-part-number{background:var(--navy);color:white;border-radius:2px}.lis-part-state{color:var(--accent)}.lis-steps span{border:2px solid var(--ink);border-radius:2px;background:var(--cream);color:var(--ink);box-shadow:2px 2px var(--ink)}.lis-steps .current{border-color:var(--ink);background:var(--yellow);color:var(--ink)}.lis-steps b{background:white;color:var(--ink);border:1px solid var(--ink)}.lis-steps .complete b{background:#cfeee1;color:#145944}.lis-progress progress{accent-color:var(--accent)}.lis-options label{background:white;border:2px solid var(--ink);border-radius:2px}.lis-options label:has(input:checked){background:var(--accent-soft);border-color:var(--ink)}.lis-quiz-q legend,.lis-evidence h3{color:var(--ink)}.lis-number-strip .answered,.lis-choice .selected{background:var(--yellow);border-color:var(--ink);color:var(--ink)}.lis-quote{background:#fff;border-left:4px solid var(--accent);color:var(--ink)}.lis-paper,.lis-answer{background:white}.lis-paper-title{position:sticky;top:-1px;background:white;z-index:1}.lis-question input{background:#fff}
 
 /* Listening quiz: keep native radios compact despite shared form-input styles. */
-.lis-quiz .lis-quiz-q{min-width:0;min-inline-size:0}
-.lis-quiz .lis-options{min-width:0}
+.lis-quiz .lis-quiz-q{min-width:0;min-inline-size:0;border-bottom-color:var(--ice-shadow)}
+.lis-quiz .lis-options{min-width:0;gap:14px}
+.lis-quiz :is(.lis-options label,.lis-quiz-speak){border:var(--paper)}
 .lis-quiz .lis-options label{min-width:0;min-height:48px;box-sizing:border-box;align-items:center;gap:10px}
 .lis-quiz .lis-options input[type="radio"]{appearance:auto;-webkit-appearance:radio;box-sizing:border-box;flex:0 0 18px;width:18px;min-width:18px;max-width:18px;height:18px;padding:0;margin:0;accent-color:#096568}
 .lis-quiz .lis-options label span{display:block;flex:1 1 0;min-width:0;white-space:normal;overflow-wrap:anywhere;line-height:1.4;text-align:left;color:var(--ink)}
@@ -87,7 +88,7 @@
 /* Bandwing evidence review: ice-blue paper and a dedicated short-audio pane. */
 .lis-quiz-type{display:block;color:#42617e;font-size:.78em;font-weight:600;margin-bottom:8px}
 .lis-quiz-prompt{display:block;font-size:1.18em;line-height:1.45}
-.lis-quiz-speak{font:inherit!important;font-weight:650!important;border:1px solid #7aa3c1!important;background:#eaf4fb!important;color:#204a6b!important;padding:8px 14px!important;border-radius:9px!important}
+.lis-quiz-speak{font:inherit;font-weight:650;padding:8px 14px;margin-bottom:6px}
 .lis-quiz-fallback{display:block;margin-top:9px;color:#3e5d76;font-size:.95em}
 .lis-quiz-fallback[hidden]{display:none}
 .lis-review-workspace{padding:0!important;overflow:hidden}
