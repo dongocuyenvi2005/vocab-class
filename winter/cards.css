@@ -57,10 +57,11 @@
  /* Only the reverse face changes colour when the card flips. */
  body[data-page] main :is(#app,#practice-app) .cardflip.card-back{
   background:#061529;
+  border-color:#a6d9fb;
   color:#f1f8ff;
  }
  #practice-app .cardflip.card-back .cam-pos{color:#b7ddf6}
- :is(#app,#practice-app) .cardflip.card-back:focus-visible{outline-color:var(--ice-shadow)}
+ :is(#app,#practice-app) .cardflip.card-back:focus-visible{outline-color:var(--ice-shadow);outline-offset:-8px}
 
  /* Keep the active step and action hints yellow on the ice background. */
  #practice-app .lis-steps:has(+ .lis-study),
