@@ -112,26 +112,89 @@
   box-shadow:1px 1px var(--ice-edge);
  }
 
- /* Four menu destinations with flat, coordinated colours and matching solid shadows. */
- #lis-exams{--menu-face:#ddeffa;--menu-hover:#d0e7f7;--ice-shadow:#91c7e2}
- #lis-drills{--menu-face:#cde9df;--menu-hover:#c0e1d5;--ice-shadow:#83b7a8}
- #vv-cards{--menu-face:#fae4b6;--menu-hover:#f5d99f;--ice-shadow:#d1aa65}
- #vv-video{--menu-face:#dde2f5;--menu-hover:#d0d8f0;--ice-shadow:#98a9d3}
+ /* The two study menus. Only the artwork is decorative, so names, counts,
+    saved progress, keyboard focus and the entire button stay interactive. */
+ #lis-exams{--menu-face:#d5ecfd;--ice-shadow:#afe2ff;--art-x:3.68%}
+ #lis-drills{--menu-face:#d3f6e9;--ice-shadow:#b7f2dc;--art-x:95.72%}
+ #vv-cards{--menu-face:#fee8c8;--ice-shadow:#ffd498;--art-y:0%}
+ #vv-video{--menu-face:#deddfe;--ice-shadow:#adbffd;--art-y:100%}
+
  body[data-page] main :is(#app,#practice-app) :is(#lis-exams,#lis-drills,#vv-cards,#vv-video){
   --ice-lift:6px 7px 0 var(--ice-shadow);
-  background:var(--menu-face);
-  border-color:var(--ice-edge);
-  box-shadow:var(--ice-lift);
+  display:grid;position:relative;isolation:isolate;container-type:inline-size;
+  width:100%;min-height:164px;aspect-ratio:2;overflow:hidden;
+  grid-template-columns:5% 40% 1fr;grid-template-rows:24% 21% 22% 1fr;
+  place-items:start;gap:0;padding:0;text-align:left;
+  color:var(--ice-edge);background:var(--menu-face);
+  border:3px solid var(--ice-edge);border-radius:0;box-shadow:var(--ice-lift);
+  transition:transform .15s ease,box-shadow .15s ease;
+ }
+ #app .vc-hub-grid .vc-mode-copy{display:contents}
+ :is(#listening-menu,#app .vc-hub-grid) button > :is(.lis-choice-art,.vc-glyph){
+  position:absolute;inset:0;width:100%;height:100%;aspect-ratio:auto;
+  margin:0;pointer-events:none;z-index:-1;background-repeat:no-repeat;
+  -webkit-mask-image:var(--menu-mask);mask-image:var(--menu-mask);
+ }
+ /* Sample the two illustrated areas in the approved 2172 x 724 artwork.
+    The mask keeps the original labels and arrows out of the live UI. */
+ #listening-menu :is(#lis-exams,#lis-drills) .lis-choice-art{
+  background-image:url(listening-menu.webp?v=536bacc0c58f);
+  background-size:216.335% 146.263%;background-position:var(--art-x) 48.91%;
+  --menu-mask:linear-gradient(to right,transparent 41%,black 49%),
+   radial-gradient(ellipse 45% 39% at 61% 102%,black 66%,transparent),
+   radial-gradient(ellipse 46% 39% at 61% -16%,black 66%,transparent);
+ }
+ #app :is(#vv-cards,#vv-video) .vc-glyph{
+  background-image:url(vocab-menu.webp?v=0d0d9e8f8444);
+  background-size:100% 201%;background-position:center var(--art-y);
+  --menu-mask:linear-gradient(to right,transparent 38%,black 50%),
+   radial-gradient(ellipse 48% 50% at 62% 108%,black 62%,transparent),
+   radial-gradient(ellipse 50% 43% at 60% -10%,black 60%,transparent);
+ }
+ :is(#listening-menu,#app .vc-hub-grid) button strong{
+  grid-area:2/2;align-self:center;white-space:nowrap;
+  color:var(--ice-edge);font-size:7.55cqi;line-height:1.15;letter-spacing:-.035em;
+ }
+ #app #vv-cards strong{font-size:6.8cqi}
+ #app #vv-video strong{font-size:5.9cqi}
+ :is(#listening-menu,#app .vc-hub-grid) button small{
+  grid-area:3/2;width:100%;max-width:12.6em;margin:0;line-height:1.27;
+  color:#15294d;font-size:max(12px,2.84cqi);font-weight:600;text-wrap:balance;
+ }
+ body[data-page] main :is(#listening-menu,#app .vc-hub-grid) button :is(.lis-choice-arrow,.vc-mode-arrow){
+  position:static;grid-area:4/2;display:flex;align-items:center;justify-content:center;
+  width:max(31px,7.6cqi);height:max(31px,7.6cqi);
+  color:var(--ice-edge);background:#ffe795;
+  border:max(2px,.35cqi) solid currentColor;box-shadow:.55cqi .55cqi 0 currentColor;
+  font-size:0;
+ }
+ :is(#listening-menu,#app .vc-hub-grid) button :is(.lis-choice-arrow,.vc-mode-arrow)::before{
+  content:"";width:58%;height:28%;background:currentColor;
+  clip-path:polygon(0 43%,82% 43%,66% 9%,73% 0,100% 50%,73% 100%,66% 91%,82% 57%,0 57%);
  }
  body[data-page] main :is(#app,#practice-app) :is(#lis-exams,#lis-drills,#vv-cards,#vv-video):hover:not(:disabled){
-  background:var(--menu-hover);
+  background:var(--menu-face);transform:translateY(-2px);box-shadow:6px 9px 0 var(--ice-shadow);
  }
  body[data-page] main :is(#app,#practice-app) :is(#lis-exams,#lis-drills,#vv-cards,#vv-video):active:not(:disabled){
-  box-shadow:2px 2px 0 var(--ice-shadow);
+  transform:translate(2px,2px);box-shadow:2px 2px 0 var(--ice-shadow);
  }
  @media(max-width:780px){
   body[data-page] main :is(#app,#practice-app) :is(#lis-exams,#lis-drills,#vv-cards,#vv-video){
-   --ice-lift:4px 5px 0 var(--ice-shadow);
+   --ice-lift:4px 5px 0 var(--ice-shadow);border-width:2px;
+  }
+ }
+ @container(max-width:355px){
+  :is(#listening-menu,#app .vc-hub-grid) button strong{transform:translateY(-33%)}
+  :is(#listening-menu,#app .vc-hub-grid) button small{transform:translateY(-10px);font-size:11.5px}
+ }
+ @container(max-width:325px){
+  :is(#listening-menu,#app .vc-hub-grid) button strong{transform:translateY(-62%)}
+  :is(#listening-menu,#app .vc-hub-grid) button small{transform:translateY(-16px)}
+  :is(#listening-menu,#app .vc-hub-grid) button :is(.lis-choice-arrow,.vc-mode-arrow){transform:translateY(4px)}
+ }
+ @media(prefers-reduced-motion:reduce){
+  body[data-page] main :is(#app,#practice-app) :is(#lis-exams,#lis-drills,#vv-cards,#vv-video):not(:disabled){
+   transform:none;transition:none;
   }
  }
 }

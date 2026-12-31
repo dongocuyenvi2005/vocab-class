@@ -3,7 +3,7 @@
 // modules remain network-only; authorised word data lives in the app's IDB.
 const CACHE='bw-flashcard-shell-v1',SHELL='/hoc';
 const optional=[
- '/winter/coast.webp?v=9fba83fd1ce0',
+ '/winter/coast.webp?v=9fba83fd1ce0','/winter/vocab-menu.webp?v=0d0d9e8f8444',
  '/home/assets/hero-ba0c217a7733.webp','/home/assets/scarf-dc594bc27ed5.webp',
  '/vocab-penguins.webp','/bandwing-logo.webp'
 ];
@@ -18,7 +18,7 @@ const staticFile=url=>url.origin===self.location.origin&&(
  /^\/vendor\/supabase-[\d.]+\.js$/.test(url.pathname)||
  /^\/winter\/(?:inner|scene|cards|coast)\.(?:js|css|webp)$/.test(url.pathname)||
  /^\/home\/assets\/(?:hero|scarf)-[a-f0-9]+\.webp$/.test(url.pathname)||
- /^\/mascots\/vocabulary\.webp$/.test(url.pathname)||photo(url));
+ /^\/mascots\/vocabulary\.webp$/.test(url.pathname)||url.pathname==='/winter/vocab-menu.webp'||photo(url));
 let refreshing;
 async function saveShell(response){
  if(!response.ok||!response.headers.get('content-type')?.includes('text/html'))throw Error('No flashcard shell');
