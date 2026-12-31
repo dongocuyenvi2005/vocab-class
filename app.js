@@ -20,6 +20,7 @@ let classProfile=null,reportClasses=[],reportRoster=[],assignedReportDecks=[],sh
 let progressKey='vocab-class-learner-v2';
 const B=window.BWClass;
 const O=window.BWOfflineCards;
+const P=B.flashProgress;
 let offlineProfile=false;
 const isOffline=()=>offlineProfile||navigator.onLine===false;
 const localSession=id=>typeof id==='string'&&id.startsWith('offline:');
@@ -30,7 +31,8 @@ function prepareOffline(profile){
 function offlineStatus(){
   if(!classProfile||state.admin)return '';
   const s=O?.info(classProfile);
-  if(isOffline())return 'Đang học offline · Kiểm tra khi có mạng.';
+  if(isOffline())return 'Đang học offline · Tiến độ sẽ tự đồng bộ khi có mạng.';
+  if(P?.pending(classProfile))return 'Đang chờ đồng bộ tiến độ học thẻ…';
   if(!s||!O.supported()||!s.total)return '';
   if(s.loading)return 'Đang tự lưu Flashcard để học offline ('+s.count+'/'+s.total+')';
   if(s.ready&&s.count===s.total)return '✓ Sẵn sàng học offline · '+s.count+'/'+s.total+' bộ';
@@ -47,7 +49,8 @@ function refreshOfflineStatus(){
   $('app').querySelectorAll('[data-study-mode=quiz]').forEach(b=>b.disabled=isOffline());
 }
 window.addEventListener('bw-offline-cards',refreshOfflineStatus);
-window.addEventListener('offline',refreshOfflineStatus);
+window.addEventListener('bw-flash-progress',refreshOfflineStatus);
+window.addEventListener('offline',()=>{tick();saveProgress();refreshOfflineStatus()});
 let reconnecting=false;
 async function reconnectCards(){
   // Revalidate on reconnect without replacing the student's current card.
@@ -65,12 +68,12 @@ async function reconnectCards(){
     if(['cards','quiz','score'].includes(state.screen)&&!p.decks.some(d=>d.id===state.deck&&d.published)){
       clearProgress(state.session);state.session=null;renderHome('cards');notice('Bộ từ không còn được giao.');return;
     }
-    refreshOfflineStatus();void syncTimes();
+    refreshOfflineStatus();void syncTimes();void P?.flush();
   }catch(e){
     if(O?.isDenied(e)&&classProfile===profile){void O.forget();classProfile=null;state.session=null;offlineProfile=false;renderHome('hub');}
   }finally{reconnecting=false;}
 }
-window.addEventListener('online',()=>void reconnectCards());
+window.addEventListener('online',()=>{tick();saveProgress();void reconnectCards()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&offlineProfile&&navigator.onLine!==false)void reconnectCards()});
 // Public deep links contain only stable lesson and optional class IDs (never identity codes).
 function vocabularyTarget(){
@@ -153,14 +156,15 @@ function studentClassLogin(){B.login(db,$('app'),async p=>{
   renderHome('hub',!!target);
   if(target)await run(()=>openRequestedVocabulary(target));
 },notice);}
-let timeState={study:0,quiz:0,created:0}, tickAt=performance.now(), wasCounting=false, syncing=false, timeAvailable=true, reportTimeAvailable=true;
+let timeState={study:0,quiz:0,offline:0,created:0}, tickAt=performance.now(), wasCounting=false, wasOfflineCounting=false, syncing=false, timeAvailable=true, reportTimeAvailable=true;
 function tick(){
   const now=performance.now(), delta=Math.max(0,Math.min(5,(now-tickAt)/1000));
   if(wasCounting&&state.session){
-    if(state.screen==='cards')timeState.study+=delta;
+    if(state.screen==='cards'){timeState.study+=delta;if(wasOfflineCounting)timeState.offline+=delta;}
     if(state.screen==='quiz')timeState.quiz+=delta;
   }
   tickAt=now;wasCounting=!document.hidden&&!busy&&['cards','quiz'].includes(state.screen);
+  wasOfflineCounting=isOffline();
 }
 function readStoredProgress(storageKey){
   try{
@@ -201,14 +205,21 @@ function saveProgress(){
   clearTimeout(progressTimer);
   if(!state.session||!['cards','quiz','score'].includes(state.screen))return;
   if(state.screen==='score'&&state.result?.score>=10){clearProgress(state.session);return;}
+  if(state.screen==='cards'&&classProfile&&state.studyWords.length){
+    const local=localSession(state.session),attempt=local?state.session.slice(8):state.session;
+    if(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(attempt)){
+      const study=Math.floor(timeState.study),offline=Math.min(study,Math.floor(timeState.offline));
+      P?.record(classProfile,{attempt_id:attempt,deck_id:state.deck,local_attempt:local,cards_seen:state.seen.size,cards_total:state.studyWords.length,study_seconds:study,offline_seconds:offline,started_at:new Date(timeState.created).toISOString()});
+    }
+  }
   try{localStorage.setItem(progressKey+(localSession(state.session)?':offline':''),JSON.stringify({screen:state.screen,deck:state.deck,learner:state.learner,session:state.session,studyWords:state.studyWords,index:state.index,seen:[...state.seen],flipped:state.flipped,quiz:state.quiz,answers:state.answers,question:state.question,result:state.result,time:timeState}));}catch{}
 }
 function resumeProgress(p){
   if(!classProfile||B.get()?.code!==classProfile.code)return;
   if(!deckOf(p.deck)?.published){notice('Bộ từ không còn mở. Hãy chọn bộ khác.');return;}
   Object.assign(state,{deck:p.deck,learner:p.learner,session:p.session,studyWords:p.studyWords,index:p.index,seen:new Set(p.seen),flipped:p.flipped,quiz:p.quiz,answers:p.answers,question:p.question,result:p.result});
-  timeState={study:Math.max(0,Number(p.time.study)||0),quiz:Math.max(0,Number(p.time.quiz)||0),created:p.time.created};
-  tickAt=performance.now();wasCounting=false;
+  timeState={study:Math.max(0,Number(p.time.study)||0),quiz:Math.max(0,Number(p.time.quiz)||0),offline:Math.max(0,Number.isFinite(p.time.offline)?p.time.offline:localSession(p.session)?Number(p.time.study)||0:0),created:p.time.created};
+  tickAt=performance.now();wasCounting=false;wasOfflineCounting=false;
   if(p.screen==='cards'){vocabActivity('study');renderCards();}else if(p.screen==='quiz')renderQuiz();else renderScore();
 }
 async function syncTimes(strict=false){
@@ -582,7 +593,7 @@ async function startStudy(deck,name,withCards){
 function setVocabSession(deck,id){
   state.deck=deck;state.learner=classProfile.name;state.session=id;
   state.flipped=false;state.quiz=[];state.answers=[];state.result=null;state.question=0;
-  timeState={study:0,quiz:0,created:Date.now()};tickAt=performance.now();wasCounting=false;
+  timeState={study:0,quiz:0,offline:0,created:Date.now()};tickAt=performance.now();wasCounting=false;wasOfflineCounting=false;
 }
 let cardMotionBusy=false;
 function canAnimateCard(){return !busy&&!cardMotionBusy&&state.screen==='cards'&&!$('modal')?.open&&!!$('flip');}
@@ -703,12 +714,12 @@ async function beginQuiz(){
   if(isOffline())throw Error('Kết nối Internet để làm bài kiểm tra.');
   if(localSession(state.session)){
     const old=state.session,deck=state.deck,profile=classProfile;
-    tick();saveProgress();const studySeconds=timeState.study;
+    tick();saveProgress();void P?.flush();
     const verified=await B.profile(db,profile);
     if(!verified?.active||!verified.decks?.some(d=>d.id===deck&&d.published))throw Error('Bộ từ không còn được giao. Hãy mở lại Học từ.');
     if(state.session!==old||classProfile!==profile||B.get()?.code!==profile.code)throw Error('Hồ sơ đã thay đổi.');
     classProfile=verified;B.save(verified);state.decks=verified.decks;
-    await startStudy(deck,verified.name,false);timeState.study=studySeconds;saveProgress();void syncTimes();clearProgress(old);return;
+    await startStudy(deck,verified.name,false);clearProgress(old);return;
   }
   window.BWCardSpeech?.stop();
   tick();saveProgress();
@@ -918,7 +929,11 @@ async function loadReports(){
   const sessions=(async()=>{
     try{return {rows:await load(true),withTime:true};}catch(e){if(!['42703','PGRST204','42501'].includes(e?.code))throw e;return {rows:await load(false),withTime:false};}
   })();
-  const [roster,data]=await Promise.all([metadata,sessions]);
+  const progress=allRows(()=>{
+    let q=db.from('bw_flashcard_progress').select('roster_id,deck_id,attempt_id,local_attempt,cards_seen,cards_total,study_seconds,offline_seconds,synced_at').eq('class_id',reportClass).order('deck_id').order('roster_id').order('attempt_id');
+    if(state.reportDeck)q=q.eq('deck_id',state.reportDeck);return q;
+  }).catch(e=>{if(['42P01','PGRST205'].includes(e?.code))return [];throw e});
+  const [roster,data,cardProgress]=await Promise.all([metadata,sessions,progress]);
   reportClasses=[{id:reportClass,name:teacherClassName}];reportRoster=requireOK(roster);
   state.reportRows=data.rows;reportTimeAvailable=data.withTime;
   const map=new Map(),classNames=new Map(reportClasses.map(c=>[c.id,c.name])),deckNames=new Map(state.decks.map(d=>[d.id,d.name]));
@@ -932,6 +947,26 @@ async function loadReports(){
       g.attempts++;g.best=g.best===null?row.score:Math.max(g.best,row.score);
       if(!g.lastAt||row.submitted_at>=g.lastAt){g.last=row.score;g.lastAt=row.submitted_at;}
     }
+  }
+  const byAttempt=new Map(state.reportRows.map(r=>[r.id,r]));
+  const rosterNames=new Map(reportRoster.map(r=>[r.id,r.name]));
+  for(const row of cardProgress){
+    if(!rosterNames.has(row.roster_id)||!assignedReportDecks.includes(row.deck_id))continue;
+    const studentKey='roster:'+row.roster_id,k=JSON.stringify([row.deck_id,studentKey]);
+    let g=map.get(k);
+    if(!g){
+      g={className:teacherClassName,rosterId:row.roster_id,deckId:row.deck_id,studentKey,days:new Set(),deck:deckNames.get(row.deck_id)||'Bộ từ',student:rosterNames.get(row.roster_id),started:0,attempts:0,best:null,last:null,lastAt:null,studySeconds:null,quizSeconds:null};
+      map.set(k,g);
+    }
+    // Match the original online session, so study time is counted only once.
+    const old=!row.local_attempt&&byAttempt.get(row.attempt_id);
+    if(!old)g.started++;
+    g.studySeconds=(g.studySeconds??0)+Math.max(0,row.study_seconds-(old?.study_seconds||0));
+    g.offlineSeconds=(g.offlineSeconds??0)+row.offline_seconds;
+    const best=g.cardProgress,ratio=row.cards_seen/row.cards_total;
+    if(!best||ratio>best.seen/best.total||ratio===best.seen/best.total&&row.synced_at>=best.at)
+      g.cardProgress={seen:row.cards_seen,total:row.cards_total,at:row.synced_at};
+    if(!g.cardSyncedAt||row.synced_at>g.cardSyncedAt)g.cardSyncedAt=row.synced_at;
   }
   if(reportRoster.length&&state.reportDeck&&assignedReportDecks.includes(state.reportDeck)){for(const r of reportRoster){const k=JSON.stringify([state.reportDeck,'roster:'+r.id]);if(!map.has(k))map.set(k,{className:reportClasses.find(c=>c.id===reportClass)?.name||'',rosterId:r.id,deckId:state.reportDeck,studentKey:'roster:'+r.id,days:new Set(),deck:deckOf(state.reportDeck)?.name||'Bộ từ',student:r.name,started:0,attempts:0,best:null,last:null,lastAt:null,studySeconds:null,quizSeconds:null});}}
   state.reports=[...map.values()].map(g=>({...g,status:!g.started?'Chưa học':g.best===null?'Chưa kiểm tra':g.best>=10?'Đạt':'Chưa đạt'})).sort((a,b)=>a.deck.localeCompare(b.deck,'vi')||a.student.localeCompare(b.student,'vi'));
@@ -948,7 +983,9 @@ function reportCompletionGroups(roster,rows){
   for(const r of roster){
     const result=byRoster.get(r.id);
     const completed=!!result&&result.attempts>0&&result.best!==null;
-    const item={name:r.name,detail:completed?result.best+'/15 · '+(result.best>=10?'Đạt':'Chưa đạt'):result?.started?'Đã mở bộ từ, chưa nộp kiểm tra':'Chưa học',passed:completed&&result.best>=10};
+    const progress=result?.cardProgress;
+    const detail=progress?progress.seen+'/'+progress.total+' thẻ · '+(progress.seen===progress.total?'Đã xem hết':'Đang học')+' · Chưa nộp kiểm tra':result?.started?'Đã mở bộ từ, chưa nộp kiểm tra':'Chưa học';
+    const item={name:r.name,detail:completed?result.best+'/15 · '+(result.best>=10?'Đạt':'Chưa đạt'):detail,passed:completed&&result.best>=10};
     (completed?done:pending).push(item);
   }
   const sort=(a,b)=>a.name.localeCompare(b.name,'vi');
@@ -964,11 +1001,12 @@ function renderCompletionLists(rows){
 function renderResults(){
   state.screen='results';navMark('results');
   const rows=state.reports;
+  const date=v=>v?new Intl.DateTimeFormat('vi-VN',{timeZone:'Asia/Ho_Chi_Minh',dateStyle:'short',timeStyle:'short'}).format(new Date(v)):'—';
   html(`<div class="head"><div><h1>Kết quả học từ</h1><small>${esc(teacherClassName)}</small></div><div class="row">${button('back-decks','← Bộ từ')}${button('refresh-report','Làm mới')}${button('export-report','Xuất CSV',false,rows.length?'':'disabled')}</div></div>
   <div class="filters"><label><span class="label">Bộ từ</span><select id="report-deck"><option value="">Tất cả bộ từ</option>${state.decks.map(d=>`<option value="${esc(d.id)}" ${d.id===state.reportDeck?'selected':''}>${esc(d.name)}</option>`).join('')}</select></label></div>
   ${renderCompletionLists(rows)}
-  <div class="tablewrap"><table><thead><tr><th>Họ và tên</th><th>Lớp</th><th>Bộ từ</th><th>Điểm gần nhất</th><th>Điểm cao nhất</th><th>Lần kiểm tra</th><th>Học thẻ</th><th>Làm bài</th><th>Trạng thái</th><th>Xóa</th></tr></thead><tbody>${rows.map((r,i)=>`<tr><td>${esc(r.student)}</td><td>${esc(r.className)}</td><td>${esc(r.deck)}</td><td>${r.last===null?'—':r.last+'/15'}</td><td>${r.best===null?'—':r.best+'/15'}</td><td>${r.attempts}</td><td>${duration(r.studySeconds)}</td><td>${duration(r.quizSeconds)}</td><td><span class="pill ${r.status==='Đạt'?'pass':r.best===null?'pending':''}">${r.status}</span></td><td><button type="button" class="iconbtn" style="color:#b42345" data-delete-result="${i}" ${r.started?"":"disabled"} aria-label="Xóa kết quả" title="Xóa kết quả">${icons.trash}</button></td></tr>`).join('')||'<tr><td colspan="10" class="muted">Chưa có lượt học.</td></tr>'}</tbody></table></div>
-  <small style="display:block;margin-top:12px">Đạt: có ít nhất một lần đúng 10/15 câu. Kết quả tính tất cả các lượt học của bộ từ. Thời gian học là tổng thời gian ước tính khi trang hiển thị. ${reportTimeAvailable?'—: chưa có dữ liệu thời gian.':'Cần chạy learning-upgrade.sql để lưu thời gian.'}</small>
+  <div class="tablewrap"><table><thead><tr><th>Họ và tên</th><th>Lớp</th><th>Bộ từ</th><th>Đã xem thẻ</th><th>Học thẻ</th><th>Trong đó offline</th><th>Đồng bộ gần nhất</th><th>Điểm gần nhất</th><th>Điểm cao nhất</th><th>Lần kiểm tra</th><th>Làm bài</th><th>Trạng thái kiểm tra</th><th>Xóa</th></tr></thead><tbody>${rows.map((r,i)=>`<tr><td>${esc(r.student)}</td><td>${esc(r.className)}</td><td>${esc(r.deck)}</td><td>${r.cardProgress?`<div>${r.cardProgress.seen}/${r.cardProgress.total}</div><small>${r.cardProgress.seen===r.cardProgress.total?'✓ Đã xem hết':'Đang học'}</small>`:'—'}</td><td>${duration(r.studySeconds)}</td><td>${duration(r.offlineSeconds)}</td><td>${date(r.cardSyncedAt)}</td><td>${r.last===null?'—':r.last+'/15'}</td><td>${r.best===null?'—':r.best+'/15'}</td><td>${r.attempts}</td><td>${duration(r.quizSeconds)}</td><td><span class="pill ${r.status==='Đạt'?'pass':r.best===null?'pending':''}">${r.status}</span></td><td><button type="button" class="iconbtn" style="color:#b42345" data-delete-result="${i}" ${r.days.size?"":"disabled"} aria-label="Xóa kết quả kiểm tra" title="Xóa kết quả kiểm tra">${icons.trash}</button></td></tr>`).join('')||'<tr><td colspan="13" class="muted">Chưa có lượt học.</td></tr>'}</tbody></table></div>
+  <small style="display:block;margin-top:12px">Số thẻ là tiến độ cao nhất trong một lượt học đã đồng bộ. Thời gian offline nằm trong tổng thời gian học thẻ (ước tính khi trang hiển thị). Đạt: có ít nhất một lần đúng 10/15 câu. ${reportTimeAvailable?'—: chưa có dữ liệu thời gian.':'Cần chạy learning-upgrade.sql để lưu thời gian.'}</small>
   ${state.reportRows.some(r=>r.score!==null)?`<details id="report-history" style="margin-top:24px"><summary style="cursor:pointer;font-weight:700">Lịch sử từng lượt kiểm tra</summary></details>`:''}`);
   const details=$('report-history');
   if(details){
@@ -1014,7 +1052,7 @@ function renderResults(){
 }
 function exportReport(){
   const cell=v=>{let s=String(v??'');if(/^[\s]*[=+\-@\t\r]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"';};
-  const rows=[['Lớp','Bộ từ','Họ và tên','Điểm gần nhất /15','Điểm cao nhất /15','Lần kiểm tra','Học thẻ (giây)','Làm bài (giây)','Trạng thái'],...state.reports.map(r=>[r.className,r.deck,r.student,r.last,r.best,r.attempts,r.studySeconds,r.quizSeconds,r.status])];
+  const rows=[['Lớp','Bộ từ','Họ và tên','Số thẻ đã xem','Tổng thẻ của lượt','Học thẻ (giây)','Offline (giây)','Đồng bộ gần nhất','Điểm gần nhất /15','Điểm cao nhất /15','Lần kiểm tra','Làm bài (giây)','Trạng thái kiểm tra'],...state.reports.map(r=>[r.className,r.deck,r.student,r.cardProgress?.seen,r.cardProgress?.total,r.studySeconds,r.offlineSeconds,r.cardSyncedAt,r.last,r.best,r.attempts,r.quizSeconds,r.status])];
   const url=URL.createObjectURL(new Blob(['\ufeff'+rows.map(row=>row.map(cell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));
   const a=document.createElement('a');a.href=url;a.download='ket-qua-'+teacherClassName+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
@@ -1022,7 +1060,7 @@ function exportReport(){
   if(!window.supabase||!cfg.url||!cfg.key||cfg.key.includes('YOUR_')||cfg.url.includes('YOUR_')){
     html('<div class="head"><h1>Học từ</h1></div><div class="panel narrow"><strong>Chưa kết nối cơ sở dữ liệu.</strong><p>Giáo viên cần điền URL và Publishable key vào config.js.</p></div>');navMark('study');return;
   }
-  try{db=window.supabase.createClient(cfg.url,cfg.key,{auth:{storageKey:'vocab-class-auth-v1',persistSession:true,autoRefreshToken:true}});if(navigator.onLine!==false)await detectAdmin();
+  try{db=window.supabase.createClient(cfg.url,cfg.key,{auth:{storageKey:'vocab-class-auth-v1',persistSession:true,autoRefreshToken:true}});if(navigator.onLine!==false)await detectAdmin();if(!state.admin)P?.attach(db);
     if(state.admin){
       const direct=vocabularyTarget();
       if(direct?.kind==='video'){

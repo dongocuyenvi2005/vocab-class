@@ -61,7 +61,8 @@ self.addEventListener('fetch',e=>{
  if(r.mode==='navigate'&&navigation(u)){
    e.respondWith((async()=>{
      try{
-       const net=await fetch(r);
+       if(self.navigator.onLine===false)throw Error("Offline");
+       const net=await fetch(r,{cache:"no-store"});
        // Refresh asynchronously, only for the real vocabulary page.
        if(u.pathname!=='/'&&net.ok){const copy=net.clone();e.waitUntil(refresh(copy).catch(()=>{}))}
        return net;

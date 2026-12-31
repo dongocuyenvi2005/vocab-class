@@ -11,7 +11,8 @@ const decks=[{id:'one',name:'First deck',published:true},{id:'two',name:'Second 
 const words=id=>Array.from({length:15},(_,i)=>({english:id+' term '+i,ipa:'/test/',meaning:id+' meaning '+i,synonyms:'similar',antonyms:'opposite'}));
 const mime={'.js':'text/javascript','.css':'text/css','.html':'text/html','.webp':'image/webp','.woff2':'font/woff2','.woff':'font/woff','.svg':'image/svg+xml'};
 test('automatic offline Flashcard preparation, cold reload, reconnect and class isolation',async t=>{
- let assigned=decks.slice(),calls=[],denied=false;
+ let assigned=decks.slice(),calls=[],denied=false,failSync=true;
+ const synced=new Map();
  const server=createServer(async(req,res)=>{
   const u=new URL(req.url,'http://localhost'),p=u.pathname;
   if(p.startsWith('/rest/v1/rpc/')){
@@ -20,7 +21,13 @@ test('automatic offline Flashcard preparation, cold reload, reconnect and class 
    const send=(data,status=200)=>{res.writeHead(status,{'content-type':'application/json'});res.end(JSON.stringify(data))};
    if(name==='bw_class_profile')return denied?send({code:'P0001',message:'Inactive'},400):send({...learner,decks:assigned});
    if(name==='bw_class_words')return send(words(a.p_deck));
+   if(name==='bw_flashcard_sync'){
+     if(failSync){failSync=false;return send({code:'fixture',message:'Temporary connection failure'},503)}
+     for(const entry of a.p_entries)if(assigned.some(d=>d.published&&d.id===entry.deck_id))synced.set(entry.attempt_id,entry);
+     return send(a.p_entries.map(e=>e.attempt_id));
+   }
    if(name==='bw_class_study')return send({session:'server-session',words:words(a.p_deck),questions:a.p_quiz?words(a.p_deck).map(w=>({direction:'en-vi',prompt:w.english,options:['A','B','C','D']})):null});
+   if(name==='ev_quiz')return send(words('two').map(w=>({direction:'en-vi',prompt:w.english,options:['A','B','C','D']})));
    if(name==='ev_save_time')return send(true);
    if(name==='ev_submit')return send({score:15});
    if(name==='bw_class_list')return send([{id:classId,name:'IE11'}]);
@@ -67,12 +74,33 @@ test('automatic offline Flashcard preparation, cold reload, reconnect and class 
   const savedUrl=page.url();await page.reload();await wait('#flip');
   assert.equal(page.url(),savedUrl);assert.equal(await page.textContent('#card-position'),'2 / 15');
   assert.deepEqual(await page.evaluate(()=>window.spoken),['two term 1']);
+  await page.click('#flip');await page.waitForTimeout(1200);
+  // Leave a second deck's progress on the device. Replacing the active draft
+  // must not discard the first deck's independent outbox entry.
+  await page.goto(origin+'/');await wait('.vc-deck-item');
+  await page.click('[data-study-deck="one"][data-study-mode=cards]');await wait('#flip');
+  await page.click('#flip');await page.waitForTimeout(1200);
+  await page.goto(origin+'/');await wait('.vc-deck-item');
+  assert.equal(await page.evaluate(()=>BWClass.flashProgress.pending()),2);
   assert.equal(calls.length,count); // cold offline load has made no server call
   await ctx.setOffline(false);
-  await wait('#quiz-start:enabled');
-  assert.equal(await page.textContent('#card-position'),'2 / 15');
+  await wait(".vc-deck-item");
+  // Simulate an unsuccessful first upload, then reopen the site. Both entries
+  // should automatically be retried and acknowledged without a quiz.
+  await page.waitForFunction(()=>BWClass.flashProgress.pending()===2);
+  for(let i=0;i<30&&failSync;i++)await page.waitForTimeout(100);
+  assert.equal(failSync,false);
+  await page.goto(origin+'/hoc');await wait('#vv-cards');
+  await page.waitForFunction(()=>BWClass.flashProgress.pending()===0);
+  const uploaded=[...synced.values()];
+  assert.equal(uploaded.length,2);
+  assert(uploaded.some(x=>x.deck_id==='two'&&x.cards_seen===2&&x.offline_seconds>=1));
+  assert(uploaded.some(x=>x.deck_id==='one'&&x.cards_seen===1&&x.offline_seconds>=1));
+  assert(!calls.some(c=>c.name==='bw_class_study'));
+  await page.goto(savedUrl);await wait('#flip');await wait('#quiz-start:enabled');
   await page.click('#quiz-start');await wait('[data-answer="0"]');
-  assert(calls.some(c=>c.name==='bw_class_study'&&c.p_deck==='two'&&c.p_quiz===true));
+  assert(calls.some(c=>c.name==='bw_class_study'&&c.p_deck==='two'));
+  assert(calls.some(c=>c.name==='ev_quiz'||c.name==='bw_class_study'&&c.p_deck==='two'&&c.p_quiz===true));
   // A removed assignment must disappear on the next successful online catalog refresh.
   assigned=[decks[0]];
   await page.goto(origin+'/hoc');await wait('#vv-cards');
