@@ -141,6 +141,24 @@ window.BWClass=(()=>{
    return {record,attach,flush,pending};
  })();
  async function profile(db,id=get()){foundationVisibility(null);if(!id?.code)return null;const p=await rpc(db,'bw_class_profile',{p_code:id.code});foundationVisibility(p);window.BWSidebar?.student(db,p,id.code);if(p?.active&&get()?.code===id.code)flashProgress.attach(db);return {...p,code:id.code};}
+ // A same-origin public list avoids a separate connection and CORS preflight
+ // for each sign-in. Keep direct RPC available on static previews and outages.
+ async function classList(db){
+  const path=window.VOCAB_CONFIG?.classListPath;
+  if(path&&navigator.onLine!==false){
+   const controller=new AbortController();
+   const timer=setTimeout(()=>controller.abort(),4500);
+   try{
+    const res=await fetch(path,{credentials:'omit',referrerPolicy:'no-referrer',signal:controller.signal});
+    if(res.ok&&res.headers.get('content-type')?.includes('application/json')){
+     const list=await res.json();
+     if(Array.isArray(list)&&list.every(c=>typeof c?.id==='string'&&typeof c.name==='string')&&
+       (!linkClass()||list.some(c=>c.id===linkClass())))return list;
+    }
+   }catch{}finally{clearTimeout(timer)}
+  }
+  return rpc(db,'bw_class_list');
+ }
  async function login(db,host,onLogin,notify,existing=get(),options={}){
   foundationVisibility(null);
   // Sign in on the landing page for ordinary visits. Shared assignments
@@ -155,7 +173,7 @@ window.BWClass=(()=>{
   if(options.submitLabel)submit.textContent=options.submitLabel;
   form.onsubmit=e=>e.preventDefault();
   try{
-   const classes=await rpc(db,'bw_class_list');
+   const classes=await classList(db);
    if(!form.isConnected)return;
    const target=linkClass();
    select.innerHTML='<option value="">Chọn lớp</option>'+classes.map(c=>'<option value="'+esc(c.id)+'"'+(String(c.id)===target?' selected':'')+'>'+esc(c.name)+'</option>').join('');

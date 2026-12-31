@@ -41,12 +41,12 @@ function offlineStatus(){
 }
 function offlineStatusMarkup(){const t=offlineStatus();return '<small id="offline-card-status" role="status" class="offline-card-status"'+(t?'':' hidden')+'>'+esc(t)+'</small>'}
 function refreshOfflineStatus(){
-  const el=$('offline-card-status');if(el){const t=offlineStatus();el.textContent=t;el.hidden=!t;}
-  if($('quiz-start'))$('quiz-start').disabled=isOffline();
-  if($('submit-q'))$('submit-q').disabled=isOffline()||state.answers.some(a=>a===null);
-  if($('vv-video'))$('vv-video').disabled=isOffline();
-  if($('change-class-profile'))$('change-class-profile').disabled=isOffline();
-  $('app').querySelectorAll('[data-study-mode=quiz]').forEach(b=>b.disabled=isOffline());
+  const el=$('offline-card-status');if(el){const t=offlineStatus();if(el.textContent!==t)el.textContent=t;if(el.hidden!==!t)el.hidden=!t;}
+  const offline=isOffline();
+  const disable=(button,value=offline)=>{if(button&&button.disabled!==value)button.disabled=value};
+  disable($('quiz-start'));disable($('submit-q'),offline||state.answers.some(a=>a===null));
+  disable($('vv-video'));disable($('change-class-profile'));
+  $('app').querySelectorAll('[data-study-mode=quiz]').forEach(b=>disable(b));
 }
 window.addEventListener('bw-offline-cards',refreshOfflineStatus);
 window.addEventListener('bw-flash-progress',refreshOfflineStatus);
@@ -222,19 +222,24 @@ function resumeProgress(p){
   tickAt=performance.now();wasCounting=false;wasOfflineCounting=false;
   if(p.screen==='cards'){vocabActivity('study');renderCards();}else if(p.screen==='quiz')renderQuiz();else renderScore();
 }
+let timeSave;
 async function syncTimes(strict=false){
   if(!db||!state.session||!timeAvailable||localSession(state.session)||isOffline())return;
   const sid=state.session,study=Math.min(86400,Math.floor(timeState.study)),quiz=Math.min(86400,Math.floor(timeState.quiz));
+  // Tab switches and navigation can flush the same cumulative counters.
+  // Share a pending/confirmed request, but always allow a failed one to retry.
+  const key=sid+':'+study+':'+quiz;
   try{
-    const res=await db.rpc('ev_save_time',{p_session:sid,p_study:study,p_quiz:quiz});
+    if(timeSave?.key!==key)timeSave={key,response:Promise.resolve(db.rpc('ev_save_time',{p_session:sid,p_study:study,p_quiz:quiz}))};
+    const res=await timeSave.response;
     if(res.error?.code==='PGRST202'){timeAvailable=false;return;}
     requireOK(res);
-  }catch(e){if(strict)throw e;}
+  }catch(e){if(timeSave?.key===key)timeSave=null;if(strict)throw e;}
 }
 function duration(n){if(n===null||n===undefined)return '—';return Math.floor(n/60)+'p '+String(n%60).padStart(2,'0')+'s';}
-setInterval(()=>{tick();if(['cards','quiz'].includes(state.screen))saveProgress();},5000);
+setInterval(()=>{if(document.hidden)return;tick();if(['cards','quiz'].includes(state.screen))saveProgress();},5000);
 setInterval(async()=>{if(document.hidden||syncing||busy||!['cards','quiz'].includes(state.screen))return;syncing=true;try{tick();await syncTimes();}finally{syncing=false;}},120000);
-document.addEventListener('visibilitychange',()=>{tick();saveProgress();if(document.hidden&&['cards','quiz'].includes(state.screen))void syncTimes();});
+document.addEventListener('visibilitychange',()=>{tick();if(document.hidden&&['cards','quiz'].includes(state.screen)){saveProgress();void syncTimes();}});
 window.addEventListener('pagehide',()=>{tick();saveProgress();});
 function notice(msg=''){$('notice').textContent=msg;}
 function err(e){return e?.message||String(e);}

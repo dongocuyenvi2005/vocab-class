@@ -4,7 +4,14 @@
 window.BWOfflineCards=(()=>{
  const B=window.BWClass, identity=p=>p?.active&&p.id&&p.roster_id&&p.class_id?
    JSON.stringify([p.id,p.roster_id,p.class_id]):null;
- const same=p=>!!identity(p)&&identity(p)===identity(B.get())&&p.code===B.get()?.code;
+ const same=p=>{const id=identity(p),current=B.get();return !!id&&id===identity(current)&&p.code===current.code};
+ // The catalog has no word revision. Refresh background copies periodically,
+ // while an online study request always supplies the current deck immediately.
+ const refreshAfter=15*60*1000;
+ const stale=(s,id)=>{
+   const age=Date.now()-Number(s.savedAt?.[id]||0);
+   return !s.words[id]?.length||!Number.isFinite(age)||age<0||age>=refreshAfter;
+ };
  let dbPromise,workerPromise,task=null,epoch=0,snapshot=null,lastSync=null,state={ready:false,loading:false,total:0,count:0};
  const supported=()=>!!(navigator.serviceWorker&&window.indexedDB);
  function database(){
@@ -71,6 +78,7 @@ window.BWOfflineCards=(()=>{
    try{
      const cached=await read();
      if(!same(p)||!cached||identity(cached.profile)!==identity(p))return null;
+     cached.savedAt??={}; // Snapshots created before per-deck timestamps.
      snapshot=cached;state={ready:!!navigator.serviceWorker.controller,loading:false,total:cached.profile.decks.length,count:Object.keys(cached.words).length};publish(p);
      return {...cached.profile,code:p.code};
    }catch{return null}
@@ -80,45 +88,73 @@ window.BWOfflineCards=(()=>{
    return snapshot.words[id]||null;
  }
  async function saveDeck(p,id,list){
-   if(!same(p)||identity(snapshot?.profile)!==identity(p)||!snapshot.profile.decks.some(d=>d.id===id))return;
+   if(!same(p))return;
    const normalized=cleanWords(list);if(!normalized.length)return;
-   snapshot.words[id]=normalized;await write(snapshot);publish(p);
+   // A direct lesson can load before the delayed background task starts.
+   if(task?.early){task.early.set(id,normalized);return}
+   if(identity(snapshot?.profile)!==identity(p)||!snapshot.profile.decks.some(d=>d.id===id))return;
+   snapshot.words[id]=normalized;snapshot.savedAt[id]=Date.now();await write(snapshot);publish(p);
  }
  function prepare(p,fetchWords){
    if(!supported()||!same(p)||!Array.isArray(p.decks)||navigator.onLine===false)return;
-   const signature=JSON.stringify([identity(p),p.decks.filter(d=>d.published).map(d=>[d.id,d.name,d.passed===true])]);
+   const profile=profileCopy(p),signature=JSON.stringify(profile);
    if(task?.signature===signature)return;
-   if(lastSync?.signature===signature&&Date.now()-lastSync.at<60000)return;
+   if(lastSync?.signature===signature&&snapshot&&Date.now()-lastSync.at<60000&&profile.decks.every(d=>!stale(snapshot,d.id)))return;
    const token=++epoch,active=()=>token===epoch&&same(p),pid=identity(p);
    state={...state,loading:true,total:p.decks.filter(d=>d.published).length};publish(p);
-   const job={signature};task=job;
+   const job={signature,early:new Map()};task=job;
    // Start after the interactive catalog is painted; one request at a time.
    setTimeout(async()=>{
      try{
        if(!active())return;
        const prior=await read();if(!active())return;
-       const profile=profileCopy(p),cache=identity(prior?.profile)===pid?prior.words:{};
-       snapshot={profile,words:Object.fromEntries(profile.decks.filter(d=>Array.isArray(cache[d.id])&&cache[d.id].length).map(d=>[d.id,cache[d.id]]))};
-       // Drop any revoked or hidden decks before taking the device offline.
-       await write(snapshot);if(!active())return;publish(p);
-       const reg=await worker();if(!active())return;
-       state.ready=true;publish(p);
+       const previous=identity(prior?.profile)===pid?prior:null;
+       const oldDecks=new Map(previous?.profile.decks.map(d=>[d.id,d]));
+       snapshot={profile,words:{},savedAt:{}};
        for(const d of profile.decks){
-         if(!active()||navigator.onLine===false)break;
-         try{
-           const list=await fetchWords(d.id);if(!active())break;
-           const normalized=cleanWords(list);
-           if(normalized.length)snapshot.words[d.id]=normalized;
-           else delete snapshot.words[d.id];
-           await write(snapshot);publish(p);
-         }catch(e){
-           if(!active())break;
-           if(isDenied(e)){delete snapshot.words[d.id];await write(snapshot);publish(p)}
-           if(isTransport(e))break;
+         if(job.early.has(d.id)){
+           snapshot.words[d.id]=job.early.get(d.id);snapshot.savedAt[d.id]=Date.now();
+         }else if(Array.isArray(previous?.words[d.id])&&previous.words[d.id].length){
+           snapshot.words[d.id]=previous.words[d.id];
+           const old=oldDecks.get(d.id);
+           if(old&&old.name===d.name&&old.created_at===d.created_at&&old.added_at===d.added_at)
+             snapshot.savedAt[d.id]=previous.savedAt?.[d.id]||0;
          }
        }
+       const early=job.early.size;job.early=null;
+       // Drop any revoked or hidden decks before taking the device offline.
+       if(early||JSON.stringify(previous?.profile)!==signature)await write(snapshot);
+       if(!active())return;publish(p);
+       const reg=await worker();if(!active())return;
+       state.ready=true;publish(p);
+       // Prioritize missing material and avoid rewriting all the words for
+       // each result. Keep the first, then checkpoint small batches.
+       const queue=profile.decks.filter(d=>stale(snapshot,d.id)).sort((a,b)=>Number(!!snapshot.words[a.id])-Number(!!snapshot.words[b.id]));
+       let pending=0,checkpoint=0,changed=!!early;
+       for(const d of queue){
+         if(!active()||navigator.onLine===false)break;
+         if(!stale(snapshot,d.id))continue;
+         const old=snapshot.words[d.id];
+         try{
+           const list=await fetchWords(d.id);if(!active())break;
+           if(snapshot.words[d.id]!==old)continue;
+           const normalized=cleanWords(list);
+           if(normalized.length){snapshot.words[d.id]=normalized;snapshot.savedAt[d.id]=Date.now()}
+           else{delete snapshot.words[d.id];delete snapshot.savedAt[d.id]}
+           pending++;changed=true;
+         }catch(e){
+           if(!active())break;
+           if(isDenied(e)){delete snapshot.words[d.id];delete snapshot.savedAt[d.id];pending++;checkpoint=0}
+           if(isTransport(e))break;
+         }
+         if(pending>=4||(pending&&Date.now()-checkpoint>=1500)){
+           await write(snapshot);if(!active())return;
+           pending=0;checkpoint=Date.now();publish(p);
+         }
+       }
+       if(active()&&pending){await write(snapshot);publish(p)}
        // Photos are optional. Only prepare images matched to this learner's cached words.
-       if(active()&&navigator.onLine!==false&&Object.keys(snapshot.words).length){
+       if(changed&&active()&&navigator.onLine!==false&&Object.keys(snapshot.words).length){
          try{
            await B.loadAssets('bw-cards');if(!active())return;
            const urls=[...new Set(Object.values(snapshot.words).flatMap(list=>list.map(w=>window.BWPhotos?.lookup(w)?.src).filter(Boolean)))];

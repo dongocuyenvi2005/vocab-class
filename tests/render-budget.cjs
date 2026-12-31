@@ -32,7 +32,9 @@ test('background rests under login, menus and typing, and wakes on return',async
    if(path.startsWith('/rest/v1/rpc/')){
     const fn=path.split('/').pop();
     const data={bw_class_list:[{id:'class',name:'IE11'}],bw_class_claim:student,bw_class_profile:student,
-     bw_practice_home:[{id:'one',title:'Vol 01 · Test 1 · Part 1 · Example',question_count:10}],bw_cam_dictation:[]};
+     bw_practice_home:[{id:'one',title:'Vol 01 · Test 1 · Part 1 · Example',question_count:10}],bw_cam_dictation:[],
+     bw_lis_start:{part:1,topic:'Example',vocab:[{english:'term',meaning:'word'}],seen:[0],
+      quiz:[{type:'en_vi',word:'term',options:['A','B','C','D']}]}};
     if(!Object.hasOwn(data,fn)){errors.push(fn);return r.abort()}
     return r.fulfill({json:data[fn]});
    }
@@ -52,10 +54,13 @@ test('background rests under login, menus and typing, and wakes on return',async
   await page.goto(origin);
   await page.waitForSelector('#bw-claim-form select:enabled');
   await settled();
-  assert(!files.some(x=>/\/(silk|skills)-/.test(x)));
+  assert(!files.some(x=>/\/(silk|skills|scarf)-/.test(x)));
   await page.selectOption('[name=class]','class');await page.fill('[name=name]','Learner');
   await page.click('#bw-claim-form button');await page.waitForSelector('#account.online');
   await playing();
+  const trigger=width<500?'#menu':'#selector';
+  await page.click(trigger);await settled();
+  await page.click(trigger);await playing();
   await page.goto(origin+'/practice?skill=listening&series=dictation');
   await page.waitForSelector('#cam-drill-intro');
   assert(!await page.isVisible('.cam-tabs'));
@@ -65,6 +70,8 @@ test('background rests under login, menus and typing, and wakes on return',async
   await page.locator('#bw-find').blur();await playing();
   await page.click('#menu-toggle');await page.waitForSelector('#site-menu[open]');await settled();
   await page.click('.menu-close');await playing();
+  await page.click('[data-lis="one"]');await page.waitForSelector('#lis-quiz-form');await settled();
+  await page.click('#lis-back');await page.waitForSelector('#vol-books');await playing();
   await page.emulateMedia({reducedMotion:'reduce'});await settled();
   assert.deepEqual(errors,[]);
  });

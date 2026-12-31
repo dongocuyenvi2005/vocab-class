@@ -11,7 +11,7 @@ const decks=[{id:'one',name:'First deck',published:true},{id:'two',name:'Second 
 const words=id=>Array.from({length:15},(_,i)=>({english:id+' term '+i,ipa:'/test/',meaning:id+' meaning '+i,synonyms:'similar',antonyms:'opposite'}));
 const mime={'.js':'text/javascript','.css':'text/css','.html':'text/html','.webp':'image/webp','.woff2':'font/woff2','.woff':'font/woff','.svg':'image/svg+xml'};
 test('automatic offline Flashcard preparation, cold reload, reconnect and class isolation',async t=>{
- let assigned=decks.slice(),calls=[],denied=false,failSync=true;
+ let assigned=decks.slice(),calls=[],denied=false,failSync=true,failWords=false;
  const synced=new Map();
  const server=createServer(async(req,res)=>{
   const u=new URL(req.url,'http://localhost'),p=u.pathname;
@@ -20,7 +20,7 @@ test('automatic offline Flashcard preparation, cold reload, reconnect and class 
    calls.push({name,...a});
    const send=(data,status=200)=>{res.writeHead(status,{'content-type':'application/json'});res.end(JSON.stringify(data))};
    if(name==='bw_class_profile')return denied?send({code:'P0001',message:'Inactive'},400):send({...learner,decks:assigned});
-   if(name==='bw_class_words')return send(words(a.p_deck));
+   if(name==='bw_class_words')return failWords?send({message:'Failed to fetch'},503):send(words(a.p_deck));
    if(name==='bw_flashcard_sync'){
      if(failSync){failSync=false;return send({code:'fixture',message:'Temporary connection failure'},503)}
      for(const entry of a.p_entries)if(assigned.some(d=>d.published&&d.id===entry.deck_id))synced.set(entry.attempt_id,entry);
@@ -60,6 +60,23 @@ test('automatic offline Flashcard preparation, cold reload, reconnect and class 
   const assets=await page.evaluate(async()=>{const keys=await caches.keys();return (await (await caches.open(keys.find(k=>k.startsWith('bw-flashcard-shell')))).keys()).map(r=>new URL(r.url).pathname)});
   assert(assets.includes('/hoc')&&assets.includes('/app.js')&&assets.includes('/flashcard-offline.js'));
   assert(!assets.some(a=>a.startsWith('/rest/')||a==='/practice'||a==='/vocab-video.js'));
+  const reloadWords=async()=>{
+    const start=calls.length;
+    await page.reload();await wait('#vv-cards');
+    await page.getByText('✓ Sẵn sàng học offline · 2/2 bộ',{exact:true}).waitFor();
+    assert(calls.slice(start).some(c=>c.name==='bw_class_profile'));
+    return calls.slice(start).filter(c=>c.name==='bw_class_words').map(c=>c.p_deck);
+  };
+  // Revalidate the learner without downloading every deck on every visit.
+  assert.deepEqual(await reloadWords(),[]);
+  assigned=[{...decks[0],name:'First deck (revised)'},...decks.slice(1)];
+  failWords=true;
+  assert.deepEqual(await reloadWords(),['one']);
+  assert.equal(await page.evaluate(()=>BWOfflineCards.words(BWClass.get(),'one')?.length),15);
+  failWords=false;
+  // A failed refresh keeps the old copy usable but does not mark it fresh.
+  assert.deepEqual(await reloadWords(),['one']);
+  assert.deepEqual(await reloadWords(),[]);
   const count=calls.length;
   await ctx.setOffline(true);
   await page.goto(origin+'/');await wait('.vc-deck-item');
@@ -101,6 +118,9 @@ test('automatic offline Flashcard preparation, cold reload, reconnect and class 
   await page.click('#quiz-start');await wait('[data-answer="0"]');
   assert(calls.some(c=>c.name==='bw_class_study'&&c.p_deck==='two'));
   assert(calls.some(c=>c.name==='ev_quiz'||c.name==='bw_class_study'&&c.p_deck==='two'&&c.p_quiz===true));
+  const before=calls.filter(c=>c.name==='ev_save_time').length;
+  await page.evaluate(()=>Promise.all([syncTimes(),syncTimes(),syncTimes(true)]));
+  assert.equal(calls.filter(c=>c.name==='ev_save_time').length,before+1);
   // A removed assignment must disappear on the next successful online catalog refresh.
   assigned=[decks[0]];
   await page.goto(origin+'/hoc');await wait('#vv-cards');

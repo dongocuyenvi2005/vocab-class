@@ -116,14 +116,17 @@ function createStars(ctx){
 // Stop background work under a dialog or while editing. Keep the last
 // frame, and wake only when the user can see and interact with the scene.
 function watchPause(change,campus){
+ const menus=campus?[...campus.querySelectorAll('#bar [aria-expanded]')]:[];
  let paused;
  function sync(){
   const next=!!(document.hidden||campus?.inert||document.querySelector('dialog[open]')||
+   menus.some(button=>button.getAttribute('aria-expanded')==='true')||
    document.activeElement?.matches('textarea,input,select,[contenteditable]:not([contenteditable=false])'));
   if(paused!==next){paused=next;change(paused)}
  }
  const observer=new MutationObserver(sync);
  for(const dialog of document.querySelectorAll('dialog'))observer.observe(dialog,{attributes:true,attributeFilter:['open']});
+ for(const button of menus)observer.observe(button,{attributes:true,attributeFilter:['aria-expanded']});
  if(campus)observer.observe(campus,{attributes:true,attributeFilter:['inert']});
  document.addEventListener('visibilitychange',sync);
  document.addEventListener('focusin',sync);

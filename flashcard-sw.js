@@ -5,9 +5,9 @@ const CACHE='bw-flashcard-shell-v1',SHELL='/hoc';
 const optional=[
  '/winter/coast.webp?v=9fba83fd1ce0',
  '/home/assets/hero-ba0c217a7733.webp','/home/assets/scarf-dc594bc27ed5.webp',
- '/vocab-penguins.webp','/bandwing-winter.webp','/bandwing-logo.webp','/retro-snow.svg','/retro-penguin.svg',
- '/mascots/vocabulary.webp'
+ '/vocab-penguins.webp','/bandwing-logo.webp'
 ];
+const versioned=u=>u.searchParams.has('v')||/^\/vendor\/supabase-[\d.]+\.js$/.test(u.pathname);
 const navigation=url=>url.pathname==='/'||/^\/(?:hoc(?:\.html)?\/?|[^/]+\/flashcard\/[^/]+\/?)$/.test(url.pathname);
 const photo=url=>url.origin===self.location.origin&&/^\/flashcard-photos\/[a-z0-9-]+\.webp$/.test(url.pathname);
 const staticFile=url=>url.origin===self.location.origin&&(
@@ -32,11 +32,14 @@ async function saveShell(response){
  // Never replace the saved HTML until every required version is available.
  await Promise.all([...new Set(refs.map(u=>u.href))].map(async href=>{
    if(await cache.match(href))return;
-   const r=await fetch(href,{cache:'reload'});if(!r.ok)throw Error('Asset unavailable');await cache.put(href,r);
+   // The first visit just downloaded most of these. Reuse the browser's
+   // copy of exact version URLs rather than fetching the whole page twice.
+   const r=await fetch(href,{cache:versioned(new URL(href))?'force-cache':'default',priority:'low'});
+   if(!r.ok)throw Error('Asset unavailable');await cache.put(href,r);
  }));
  await Promise.allSettled(optional.map(async path=>{
    if(await cache.match(path))return;
-   const r=await fetch(path);if(r.ok)await cache.put(path,r);
+   const r=await fetch(path,{priority:'low'});if(r.ok)await cache.put(path,r);
  }));
  await cache.put(SHELL,response);
 }
@@ -52,7 +55,7 @@ self.addEventListener('message',e=>{
  const paths=[...new Set(e.data.urls.slice(0,250).map(path=>{try{return new URL(path,self.location.origin)}catch{return null}}).filter(u=>u&&photo(u)).map(u=>u.href))];
  e.waitUntil((async()=>{
    const cache=await caches.open(CACHE);
-   for(const path of paths)try{if(!await cache.match(path)){const r=await fetch(path);if(r.ok)await cache.put(path,r)}}catch{}
+   for(const path of paths)try{if(!await cache.match(path)){const r=await fetch(path,{priority:'low'});if(r.ok)await cache.put(path,r)}}catch{}
  })());
 });
 self.addEventListener('fetch',e=>{
@@ -76,10 +79,16 @@ self.addEventListener('fetch',e=>{
  if(!staticFile(u))return;
  // Versioned files and local photos can be returned without waiting for a
  // network timeout. Unversioned config and scripts are revalidated online.
- e.respondWith((async()=>{
-   const cache=await caches.open(CACHE),saved=await cache.match(r);
-   if(saved&&(u.searchParams.has('v')||photo(u)||r.destination==='font'||r.destination==='image'))return saved;
-   try{const net=await fetch(r);if(net.ok&&net.type==='basic'&&u.pathname!=='/vocab-video.js')await cache.put(r,net.clone());return net}
-   catch{if(saved)return saved;return Response.error()}
- })());
+ // A slow or full cache must never delay or discard a good online response.
+ const result=(async()=>{
+   const cache=await caches.open(CACHE).catch(()=>null);
+   const saved=await cache?.match(r).catch(()=>null);
+   if(saved&&(versioned(u)||photo(u)||r.destination==='font'||r.destination==='image'))return {response:saved};
+   let response;
+   try{response=await fetch(r)}catch{return {response:saved||Response.error()}}
+   const persist=cache&&response.ok&&response.type==='basic'&&u.pathname!=='/vocab-video.js';
+   return {response,write:persist?cache.put(r,response.clone()):null};
+ })();
+ e.respondWith(result.then(x=>x.response));
+ e.waitUntil(result.then(x=>x.write).catch(()=>{}));
 });

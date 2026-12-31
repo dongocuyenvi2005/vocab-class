@@ -146,11 +146,15 @@ main.addEventListener('click',e=>{
  else home.click();
 });
 let w=0,h=0,dots=[],time=0,last=0,scrollPos=scrollY,wind=0,goal=0,gust=0,breeze=0,frame=0,bright=false,special=false,hideTimer,period=0;
-let pending=0,active=false,inView=true,paused=true;
-function loadArt(){
- if(cast.firstElementChild.hasAttribute('src'))return;
- cast.firstElementChild.src='/home/assets/hero-ba0c217a7733.webp';
- document.getElementById('readingArt').src='/home/assets/scarf-dc594bc27ed5.webp';
+let pending=0,active=false,inView=true,paused=true,scrollUntil=0;
+function loadArt(still){
+ const bg=cast.firstElementChild,art=document.getElementById('readingArt');
+ if(art.hasAttribute('src'))return;
+ const picture='/home/assets/scarf-dc594bc27ed5.webp';
+ // The static artwork already includes the scarf and the plane.
+ if(still){if(!bg.hasAttribute('src'))bg.src=picture;return}
+ bg.src='/home/assets/hero-ba0c217a7733.webp';
+ art.src=picture;
 }
 // Measure free space around existing header controls, with no changes to their position.
 function place(){
@@ -207,15 +211,16 @@ function place(){
  if(cast.hidden){pressed=null;hover(false)}
  if(!cast.hidden){
   scene.resize(width);
-  loadArt();
+  loadArt(login||reduced.matches||navigator.connection?.saveData);
   cast.classList.toggle('beside',beside);
   Object.assign(cast.style,{width:width+'px',right:right+'px',top:top+'px'});
  }
  // Hold the last frame while studying. Do not compete with video decoding,
  // switching cards, typing an essay or moving between audio cues.
  const still=work||reduced.matches||navigator.connection?.saveData;
- const studying=!!query('.vv-stage,.lis-study,.study #flip,.study .quiz-head,.lis-dictation,.w-compose,#original[contenteditable]');
- active=!(still||studying);
+ const studying=!!query('.vv-stage,.vv-test,.lis-study,.lis-quiz,.bw-review,.lis-review-workspace,.lis-dictation,'+
+  '.study #flip,.study .quiz-head,#w-app .w-layout,#stage .work,#app .exercise,#app .lesson');
+ active=!(still||studying||login);
  layer.classList.toggle('quiet',!active);
  syncPause();
  if(still&&ctx)ctx.clearRect(0,0,w,h);
@@ -233,6 +238,8 @@ function draw(ms){
  wind+=(clamp(goal+gust,-1,1)-wind)*(1-Math.exp(-dt*18));
  goal*=Math.exp(-dt*4.6);gust*=Math.exp(-dt*2.7);breeze*=Math.exp(-dt*3.6);
  if(inView&&!cast.hidden)scene.render(time,wind,false);
+ // Preserve the scarf's response to scroll, but reuse the full-screen snow layer.
+ if(ms<scrollUntil){start();return}
  ctx.clearRect(0,0,w,h);ctx.fillStyle='white';ctx.beginPath();
  for(const p of dots){
   p.x+=(Math.sin(time*.97+p.phi)*9+breeze*17-3)*dt;p.y+=p.speed*dt;
@@ -262,7 +269,11 @@ function point(e){
  special=book;bright=lamp;cast.classList.toggle('rdBright',lamp);cast.classList.toggle('rdShimmer',book);
  if(e.pointerType==='touch'){clearTimeout(hideTimer);hideTimer=setTimeout(()=>{cast.classList.remove('rdBright','rdShimmer');bright=special=false},1800)}
 }
-window.addEventListener('scroll',()=>{const y=scrollY;goal=clamp((y-scrollPos)*.16,-1,1);scrollPos=y;hover(false)},{passive:true});
+window.addEventListener('scroll',()=>{
+ const y=scrollY;
+ scrollUntil=performance.now()+120;
+ goal=clamp((y-scrollPos)*.16,-1,1);scrollPos=y;hover(false);
+},{passive:true});
 let moveFrame=0,lastMove;
 document.addEventListener('pointermove',e=>{
  if(cast.hidden||!inView||paused)return;

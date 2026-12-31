@@ -730,7 +730,20 @@ window.BWListening=(()=>{
   const {app,run,back,profile,rpc}=ctx;let child=null,dead=false;
   const clean=()=>{if(child){const previous=child;child=null;previous()}};
   ctx={...ctx,media:lessonMedia(ctx)};
-  const stop=()=>{dead=true;clean();ctx.media.close()};
+  // Study cards come with the full-test progress response. Reuse them only
+  // on this screen, for this student. Quiz, test and submission still go online.
+  let states=null,expires=0;
+  const expire=()=>{expires=0};
+  const fresh=()=>states&&!document.hidden&&Date.now()<expires;
+  function current(){
+   if(dead)return false;
+   const id=BWClass.get();
+   if(!id||id.code!==profile.code||(id.id&&id.id!==profile.id)||(id.class_id&&id.class_id!==profile.class_id)){
+    expire();throw Error('Hồ sơ đã thay đổi. Hãy tải lại trang.');
+   }
+   return true;
+  }
+  const stop=()=>{dead=true;document.removeEventListener('visibilitychange',expire);states=null;clean();ctx.media.close()};
   const call=(r,method)=>rpc(method,{p_code:profile.code,p_assignment:r.id});
   const heading=()=>'<div class="w-head"><h1>'+skillName+' · Vol '+volume(rows[0])+' · '+esc(testLabel(rows[0]))+'</h1>'+btn('bk-back','← Danh sách')+'</div>';
   function menu(){app.querySelector('#bk-back').onclick=back}
@@ -743,9 +756,17 @@ window.BWListening=(()=>{
    app.innerHTML=heading()+'<section class="w-panel"><h2>Đã nộp · '+result.score+'/40</h2><p>'+ (pending?'Chữa từng phần và hoàn thành Dictation bắt buộc của mọi câu sai hoặc bỏ trống.':'Chọn từng phần để xem dẫn chứng và cách diễn đạt tương ứng.')+'</p><div class="bk-summary">'+rows.map((r,i)=>'<button data-detail="'+i+'">'+sectionName+' '+part(r)+' · '+esc(topic(r))+(states[i]?.dictation?.pending?' · Dictation '+states[i].dictation.done+'/'+states[i].dictation.required:'')+' →</button>').join('')+'</div></section>';
    menu();app.querySelectorAll('[data-detail]').forEach(b=>b.onclick=()=>run(async()=>{child=await mount({...ctx,back:()=>run(()=>summary(result,states,+b.dataset.detail))},rows[+b.dataset.detail])}));
   }
-  async function gate(){
-   clean();if(dead)return;
-   const [states]=await Promise.all([Promise.all(rows.map(r=>call(r,'bw_lis_start'))),ctx.loadWorksheet?.()]);if(dead)return;
+  async function gate(changed){
+   clean();if(!current())return;
+   if(Number.isInteger(changed)&&fresh()){
+    const next=await call(rows[changed],'bw_lis_start');
+    if(!current())return;
+    states[changed]=next;
+   }else{
+    states=null;expires=Date.now()+60000;
+    [states]=await Promise.all([Promise.all(rows.map(r=>call(r,'bw_lis_start'))),ctx.loadWorksheet?.()]);
+    if(!current())return;
+   }
    const pending=!reading&&states.some(s=>s.dictation?.pending);
    if(pending){app.innerHTML=heading()+'<section class="w-panel"><h2>Hoàn thành Dictation trước khi làm lại</h2><div class="bk-summary">'+rows.map((row,i)=>states[i].dictation?.pending?'<button data-pending="'+i+'">Part '+part(row)+' · '+esc(topic(row))+' · '+states[i].dictation.done+'/'+states[i].dictation.required+' →</button>':'').join('')+'</div></section>';menu();app.querySelectorAll('[data-pending]').forEach(b=>b.onclick=()=>run(async()=>{child=await mount({...ctx,back:()=>run(gate)},rows[+b.dataset.pending])}));return}
    const ready=states.every(s=>s.passed);
@@ -761,10 +782,22 @@ window.BWListening=(()=>{
      '</p><div class="bk-summary">'+sectionButtons+'</div><button type="button" id="bk-start" class="primary" '+
      (ready?'':'disabled')+'>Bắt đầu làm đề</button></section>';
    menu();
-   app.querySelectorAll('[data-study]').forEach(b=>b.onclick=()=>run(async()=>{child=await mount({...ctx,studyOnly:true,back:()=>run(gate),onUnlock:gate},rows[+b.dataset.study])}));
-   app.querySelector('#bk-start').onclick=()=>run(async()=>{let ms=await Promise.all(rows.map(r=>call(r,'bw_lis_material')));if(!dead)child=await studio(ctx,rows,ms,summary)});
+   app.querySelectorAll('[data-study]').forEach(b=>b.onclick=()=>run(async()=>{
+    if(!current())return;
+    const i=+b.dataset.study,refresh=()=>gate(i);
+    const study=fresh()?{...states[i]}:await call(rows[i],'bw_lis_start');
+    if(!current())return;
+    if(!reading&&study.dictation?.pending)return gate();
+    child=await mount({...ctx,studyOnly:true,back:()=>run(refresh),onUnlock:refresh},rows[i],study);
+   }));
+   app.querySelector('#bk-start').onclick=()=>run(async()=>{
+    if(!current())return;
+    const ms=await Promise.all(rows.map(r=>call(r,'bw_lis_material')));
+    if(!current())return;
+    states=null;child=await studio(ctx,rows,ms,summary);
+   });
   }
-  await gate();return stop;
+  await gate();document.addEventListener('visibilitychange',expire);return stop;
  }
 
  function teacherProgress(roster,progress){
@@ -782,13 +815,14 @@ window.BWListening=(()=>{
     '<thead><tr><th>Học sinh</th><th>Thẻ đã xem</th><th>Khảo từ vựng</th><th>Số lần</th><th>Trạng thái</th></tr></thead>'+
     '<tbody>'+rows+'</tbody></table></div></section>';
  }
- async function mount(ctx,a){
+ async function mount(ctx,a,initialStudy=null){
   const {app,profile,rpc,back,note,run}=ctx;
   let closed=false,currentStage=0,navBusy=false,review=null,materialTask=null;
   const media=ctx.media||lessonMedia(ctx);
   const args={p_code:profile.code,p_assignment:a.id},call=(n,x={})=>rpc(n,{...args,...x});
   const get=id=>app.querySelector('#'+id),bind=(id,fn)=>{const e=get(id);if(e)e.onclick=fn};
-  const [db]=await Promise.all([call('bw_lis_start'),ctx.camTitle?null:ctx.loadWorksheet?.()]);let closeStudio=null,closeDictation=null;
+  const db=initialStudy??(await Promise.all([call('bw_lis_start'),ctx.camTitle?null:ctx.loadWorksheet?.()]))[0];
+  let closeStudio=null,closeDictation=null;
   const quizSize=Math.min(10,db.vocab.length);
   const required=Math.ceil(quizSize*4/5)+'/'+quizSize;
   let seen=new Set(db.seen||[]),index=db.vocab.findIndex((_,i)=>!seen.has(i)),flipped=false,quiz=db.quiz,chosen=Array(quizSize).fill(null),material=null;

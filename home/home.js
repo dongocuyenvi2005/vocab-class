@@ -82,7 +82,7 @@ for (const box of all('.skill')){
 }
 const land=$('land'), flakes=$('flakes'),ctx=flakes.getContext('2d'), texture=$('texture'), glow=$('dust').getContext('2d'),flight=$('flight');
 let W,H,snowDots=[],last=0,wind=0,hoverWind=0,scrollWind=0,breeze=0,lastY=scrollY,lastMove=0;
-let scarf=null,hit=0,phase=0,twinkle=[],lastSpark=0;
+let scarf=null,hit=0,phase=0,twinkle=[],lastSpark=0,scrollUntil=0;
 function resize(){
  W=innerWidth;H=innerHeight;
  const dpr=Math.min(economical?1:1.15,window.devicePixelRatio||1,Math.sqrt(1100000/(W*H||1)));
@@ -137,7 +137,8 @@ function wish(){
 function draw(t){
  frame=0;
  const dt=last?clamp(t-last,0,.067):.017;last=t;phase+=dt;
- if(snow)drawSnow(phase,dt);
+ // Reuse the full-screen layer during scroll while the scarf still reacts.
+ if(snow&&t>=scrollUntil)drawSnow(phase,dt);
  if(visible&&scarf){
    const elapsed=performance.now()-lastMove;
    if(elapsed>550)hoverWind*=Math.exp(-dt*3);
@@ -176,7 +177,10 @@ motion.addEventListener('change',()=>{
 let markerIndex=-1;
 function marker(){
  const y=scrollY;
- if(Math.abs(y-lastY)>1)scrollWind=clamp((y-lastY)*.12,-1,1);
+ if(Math.abs(y-lastY)>1){
+  scrollUntil=performance.now()*.001+.12;
+  scrollWind=clamp((y-lastY)*.12,-1,1);
+ }
  lastY=y;
  const rect=$('vocab').getBoundingClientRect();
  const i=rect.top<innerHeight*.53||y+innerHeight>=document.documentElement.scrollHeight-6?2:$('skills').getBoundingClientRect().top<innerHeight*.48?1:0;
@@ -206,6 +210,7 @@ new IntersectionObserver(items=>{visible=items[0].isIntersecting;animate()}).obs
 BWWinter.watchPause(value=>{
  paused=value;last=0;
  if(paused){cancelAnimationFrame(frame);frame=0;return}
+ if(texture.dataset.src){texture.src=texture.dataset.src;texture.removeAttribute('data-src')}
  const silk=document.querySelector('.fabric img[data-src]');
  if(silk){silk.src=silk.dataset.src;silk.removeAttribute('data-src')}
  animate();
