@@ -145,19 +145,28 @@ window.BWClass=(()=>{
  // for each sign-in. Keep direct RPC available on static previews and outages.
  async function classList(db){
   const path=window.VOCAB_CONFIG?.classListPath;
-  if(path&&navigator.onLine!==false){
-   const controller=new AbortController();
-   const timer=setTimeout(()=>controller.abort(),4500);
-   try{
-    const res=await fetch(path,{credentials:'omit',referrerPolicy:'no-referrer',signal:controller.signal});
-    if(res.ok&&res.headers.get('content-type')?.includes('application/json')){
-     const list=await res.json();
-     if(Array.isArray(list)&&list.every(c=>typeof c?.id==='string'&&typeof c.name==='string')&&
-       (!linkClass()||list.some(c=>c.id===linkClass())))return list;
-    }
-   }catch{}finally{clearTimeout(timer)}
+  if(!path||navigator.onLine===false)return rpc(db,'bw_class_list');
+  // Keep the first valid result on slow connections. Never cancel a usable
+  // response just because a backup lookup has started. Both reads are public.
+  const controller=new AbortController();
+  const deadline=setTimeout(()=>controller.abort(),15000);
+  async function cached(){
+   const res=await fetch(path,{credentials:'omit',referrerPolicy:'no-referrer',signal:controller.signal});
+   if(!res.ok||!res.headers.get('content-type')?.includes('application/json'))throw Error();
+   const list=await res.json();
+   if(!Array.isArray(list)||!list.every(c=>typeof c?.id==='string'&&typeof c.name==='string')||
+     (linkClass()&&!list.some(c=>c.id===linkClass())))throw Error();
+   return list;
   }
-  return rpc(db,'bw_class_list');
+  const edge=cached();
+  let timer;
+  const backup=new Promise(resolve=>{
+   timer=setTimeout(resolve,5500);
+   edge.catch(()=>resolve());
+  }).then(()=>rpc(db,'bw_class_list'));
+  try{return await Promise.any([edge,backup])}
+  catch(err){throw err.errors?.[1]||err}
+  finally{clearTimeout(timer);clearTimeout(deadline)}
  }
  async function login(db,host,onLogin,notify,existing=get(),options={}){
   foundationVisibility(null);

@@ -45,6 +45,14 @@ test('sign-in uses the public list and falls back without sending student info',
  page.setDefaultTimeout(6500);
  let mode='ok';
  const requests=[],errors=[];
+ // Advance just the backup timer, so we can deliver the two responses in
+ // reverse order without making the suite wait for a real network timeout.
+ await page.addInitScript(()=>{
+   const later=window.setTimeout;
+   window.setTimeout=(fn,ms,...args)=>later(fn,ms===5500?350:ms,...args);
+ });
+ let release;
+ const held=new Promise(resolve=>{release=resolve});
  page.on('pageerror',e=>errors.push(e.message));
  await page.route('**/*',r=>{
    const req=r.request(),u=new URL(req.url());
@@ -54,16 +62,21 @@ test('sign-in uses the public list and falls back without sending student info',
      if(req.method()!=='GET'||u.search||req.headers().authorization||req.headers().referer)errors.push('unexpected lookup data');
      if(mode==='error')return r.abort();
      if(mode==='html')return r.fulfill({contentType:'text/html',body:'<html></html>'});
+     if(mode==='slow')return held.then(()=>r.fulfill({json:rows}));
      return r.fulfill({json:rows});
    }
-   if(u.pathname==='/rest/v1/rpc/bw_class_list'){requests.push('direct');return r.fulfill({json:rows})}
+   if(u.pathname==='/rest/v1/rpc/bw_class_list'){
+     requests.push('direct');
+     if(mode==='slow'){release();return r.fulfill({status:503,json:{message:'unavailable'}})}
+     return r.fulfill({json:rows});
+   }
    if(u.pathname==='/config.js')return r.fulfill({contentType:'text/javascript',body:"window.VOCAB_CONFIG={url:location.origin,key:'fake',classListPath:'/api/public-classes'}"});
    if(req.method()!=='GET'){errors.push('unexpected write');return r.abort()}
    return r.fulfill({path:join(__dirname,'..',u.pathname==='/'?'index.html':u.pathname)});
  });
- for(mode of ['ok','error','html']){
+ for(mode of ['ok','error','html','slow']){
    requests.length=0;
-   await page.goto(origin);
+   await page.goto(origin,{waitUntil:'domcontentloaded'});
    await page.waitForSelector('#bw-claim-form select:enabled');
    assert.equal(await page.locator('#bw-claim-form option').last().textContent(),'Class A');
    assert.deepEqual(requests,mode==='ok'?['edge']:['edge','direct']);
