@@ -135,6 +135,32 @@ function watchPause(change,campus){
  return sync;
 }
 
+// The homepage plane as a small vector cursor. Its nose stays at (1, 2).
+// Inheritance leaves link, editing, zoom, drag and busy cursors intact.
+function installPaperPlane(){
+ const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="32" height="22" viewBox="0 0 32 22">
+  <defs>
+   <linearGradient id="foil" x2=".3" y2="1">
+    <stop stop-color="#fff3a9"/><stop offset=".56" stop-color="#ffcd51"/><stop offset="1" stop-color="#ee9414"/>
+   </linearGradient>
+  </defs>
+  <g stroke-linejoin="round">
+   <path fill="#ad5209" stroke="#0b1d35" stroke-width="1.8" d="M1.5 2.5 30.6 6.7 24.2 10.6 24 17.8 18.8 14.8 15.7 17.5Z"/>
+   <path fill="#ffae29" stroke="#ffcf58" stroke-width=".7" d="m18.6 14.3 2.7-1.9 2.6 5.2Z"/>
+   <path fill="#713207" d="m21.2 12.3 3-1.8-.3 7Z"/>
+   <path fill="url(#foil)" stroke="#ffe18b" stroke-width=".8" d="M1.7 2.6 30.1 6.8 24 10.5ZM1.7 2.6 21.2 12.4 15.7 17.1Z"/>
+   <path fill="none" stroke="#fff4b6" stroke-width=".75" d="M3 3 24 10.4 29.9 6.9M4 4.2 21 12.5 15.8 17"/>
+  </g>
+ </svg>`;
+ const style=document.createElement('style');
+ style.textContent=`@media screen and (any-pointer:fine) and (forced-colors:none){
+  html,body{cursor:url("data:image/svg+xml,${encodeURIComponent(svg)}") 1 2,auto}
+  :where([contenteditable]:not([contenteditable=false]),[role=textbox]){cursor:text}
+ }`;
+ document.head.append(style);
+}
+installPaperPlane();
+
 // A lamp-coloured halo under the native mouse cursor. One composited layer,
 // no trail, no running animation when the mouse is still.
 function installCursorLight(){
@@ -172,6 +198,10 @@ function installCursorLight(){
   if(event.type==='pointerover'||!light.isConnected){
    layer=target.closest('dialog[open]')||document.body;
    const editing=target.closest('input,textarea,select,[contenteditable]:not([contenteditable=false])');
+   // Offset the glow towards the wing, without shifting the click point.
+   // Check only when entering an element, never on every mouse movement.
+   const plane=getComputedStyle(target).cursor.startsWith('url(');
+   light.style.translate=plane?'11px 6px':'none';
    light.style.opacity=editing?'.44':'1';
   }
   x=event.clientX;y=event.clientY;
