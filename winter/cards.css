@@ -57,7 +57,6 @@
  /* Both faces use solid ice blues. Keep the front and outer panel lighter. */
  body[data-page] main :is(#app,#practice-app) .cardflip.card-back{
   background:#acd3ec;
-  border-color:#78b7dd;
  }
  #practice-app .cardflip.card-back .cam-pos{color:#173f62}
  :is(#app,#practice-app) .cardflip.card-back:focus-visible{outline-color:var(--ice-edge);outline-offset:-8px}
