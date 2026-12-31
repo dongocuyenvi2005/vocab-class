@@ -93,6 +93,23 @@ window.BWDictation=(()=>{
   for(let k=0;k<pcm.length;k++)data.setInt16(44+k*2,Math.max(-32768,Math.min(32767,Math.round(pcm[k]*32768))),true);
   return new Blob([data.buffer],{type:'audio/wav'});
  }
+ // Persistent spelling aids are independent of feedback cleared while typing.
+ function showSpellings(box,hints){
+  box.replaceChildren();
+  for(const [kind,label] of [['names','Tên riêng'],['terms','Thuật ngữ']]){
+   if(!Array.isArray(hints?.[kind]))continue;
+   const row=document.createElement('div'),title=document.createElement('strong');
+   row.dataset.kind=kind;
+   title.textContent=label;row.append(title);
+   for(const word of hints[kind]){
+    if(typeof word!=='string'||!word.trim())continue;
+    const item=document.createElement('span');
+    item.lang='en';item.textContent=word;row.append(item);
+   }
+   if(row.childElementCount>1)box.append(row);
+  }
+  box.hidden=!box.childElementCount;
+ }
  function mount({app,get,bind,set,head,btn,esc,run,back,live,showReview,draftKey,source,invalidate,check,review,part,cambridge=false,drill=null}){
   let state=review?.dictation,rate=1,busy=false;
   let recording=null,disposeLine=null;
@@ -175,8 +192,9 @@ window.BWDictation=(()=>{
     '<label>Tốc độ <select id="lis-dictation-rate"><option value="0.6">0.6×</option><option value="0.75">0.75×</option><option value="1">1×</option><option value="1.25">1.25×</option></select></label></div>'+
     '<div class="lis-dictation-audio bw-clip" id="lis-dictation-clip" hidden><output id="lis-dictation-time">0:00 / 0:00</output><input type="range" id="lis-dictation-seek" min="0" max="1" step=".05" value="0" aria-label="Vị trí trong câu" disabled></div>'+
     '<p id="lis-dictation-status" role="status"></p>'+
+    '<div id="lis-dictation-spelling" aria-live="polite" hidden></div>'+
     '<form id="lis-dictation-form"><label for="lis-dictation-input">Bản chép của em</label>'+
-    '<textarea id="lis-dictation-input" rows="3" maxlength="500" enterkeyhint="go" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" lang="en" placeholder="Type what you hear…"></textarea>'+
+    '<textarea id="lis-dictation-input" aria-describedby="lis-dictation-spelling" rows="3" maxlength="500" enterkeyhint="go" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" lang="en" placeholder="Type what you hear…"></textarea>'+
     '<div id="lis-dictation-feedback" aria-live="polite"></div><div class="lis-dictation-actions">'+
     btn('lis-dictation-prev','← Câu trước')+
     '<button type="button" id="lis-dictation-hint" disabled>Gợi ý 1 '+(cambridge?'chữ':'từ')+'</button>'+
@@ -190,6 +208,7 @@ window.BWDictation=(()=>{
     submit.disabled=busy||solved||!heard;
     help.disabled=submit.disabled;
    };
+   showSpellings(id('spelling'),drill?drill.spelling?.(i):solved?null:review?.spelling?.[n]?.[i]);
    id('counter').textContent='Câu nghe '+(i+1)+'/'+lines.length;
    id('progress').textContent=progress();
    app.querySelector('.lis-dictation-header progress').value=drill?drill.preview?i+1:drill.done:state.done;

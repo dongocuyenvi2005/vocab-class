@@ -385,6 +385,11 @@ body.bk-mode #menu-toggle{display:none!important}
 #practice-app .lis-dictation-audio .primary{min-width:110px}
 #practice-app .bw-clip{margin-top:15px}
 #practice-app #lis-dictation-hint{font-size:.9rem;padding:7px 10px}
+#practice-app #lis-dictation-spelling:not([hidden]){display:grid;gap:6px;margin:0 0 14px}
+#practice-app #lis-dictation-spelling div{display:flex;align-items:center;flex-wrap:wrap;gap:5px 9px;min-width:0;background:#ddeffa;color:#143d63;padding:7px 10px;border-left:3px solid #539fc9}
+#practice-app #lis-dictation-spelling [data-kind=terms]{background:#fff1cf;color:#644115;border-color:#db9e35}
+#practice-app #lis-dictation-spelling strong{font-size:.88rem;color:inherit}
+#practice-app #lis-dictation-spelling span{min-width:0;max-width:100%;overflow-wrap:anywhere;font-size:1.06rem;font-weight:700;line-height:1.45;background:#fff;color:#102c46;padding:1px 7px}
 #practice-app #lis-dictation-feedback p{line-height:1.55;margin:10px 0;overflow-wrap:anywhere}
 #practice-app .bw-word-hint{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:8px 12px;background:#fff1c6;border-radius:7px;color:#704209;font-weight:600}
 #practice-app .bw-hint-word{max-width:100%;box-sizing:border-box;padding:3px 9px;font-size:1.1rem;line-height:1.4;border-radius:6px;background:#ffcc39;color:#142649}

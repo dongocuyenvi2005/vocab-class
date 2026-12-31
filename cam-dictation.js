@@ -46,6 +46,7 @@ window.BWCamDrill=(()=>{
    }
    const drill={
     lines,done,preview,finish,
+    spelling:index=>teacher?data.spellingByLine?.[index]:!preview&&index===drill.done?data.spelling:null,
     progress:()=>preview?(teacher?'Giáo viên · Nghe thử':'Nghe lại bài đã hoàn thành'):'Đã chép '+drill.done+'/'+lines.length+' câu · Lượt '+attempt,
     draft(){
      let draft;
@@ -63,6 +64,7 @@ window.BWCamDrill=(()=>{
       if(r.done!==index+1||!r.line)throw Error('Em tải lại để đồng bộ tiến độ nhé.');
       lines[index][2]=r.line;
       data.done=drill.done=r.done;
+      data.spelling=r.spelling;
       try{localStorage.removeItem(key)}catch{}
      }
      return r;
