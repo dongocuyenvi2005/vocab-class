@@ -82,6 +82,12 @@ async function run(browser,width,teacher=false){
   await p.goto(origin+'/practice?skill=listening'+(teacher?'&class='+classId:''));
   await wait('#listening-menu');assert(!calls.length);await fits();
   assert.deepEqual(await p.locator('#listening-menu strong').allTextContents(),['Làm đề','Dictation']);
+  await p.mouse.move(0,0);
+  const tiles=await p.locator('#listening-menu button').evaluateAll(buttons=>buttons.map(b=>{
+   const s=getComputedStyle(b);return [s.backgroundColor,s.backgroundImage,s.borderTopLeftRadius,s.boxShadow];
+  }));
+  assert.deepEqual(tiles.map(t=>t.slice(0,3)),[['rgb(221, 239, 250)','none','0px'],['rgb(205, 233, 223)','none','0px']]);
+  assert(tiles[0][3].includes('rgb(145, 199, 226)')&&tiles[1][3].includes('rgb(131, 183, 168)'));
   assert(!await p.isVisible('.cam-tabs')&&!await p.isVisible('#vol-panel')&&!await p.isVisible('#cam-panel'));
   await p.click('#lis-exams');await wait('#vol-panel');
   assert.equal(await p.textContent('.w-head h1'),'Làm đề');

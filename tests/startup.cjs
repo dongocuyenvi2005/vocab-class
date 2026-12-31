@@ -101,6 +101,12 @@ async function study(browser,mobile){
   if(mobile)await p.click('#menu');
   await p.click('#nav a[href="/hoc"]');
   await wait('#vv-cards');
+  await p.mouse.move(0,0);
+  const tiles=await p.locator('#vv-cards,#vv-video').evaluateAll(buttons=>buttons.map(b=>{
+   const s=getComputedStyle(b);return [s.backgroundColor,s.backgroundImage,s.borderTopLeftRadius,s.boxShadow];
+  }));
+  assert.deepEqual(tiles.map(t=>t.slice(0,3)),[['rgb(250, 228, 182)','none','0px'],['rgb(221, 226, 245)','none','0px']]);
+  assert(tiles[0][3].includes('rgb(209, 170, 101)')&&tiles[1][3].includes('rgb(152, 169, 211)'));
   assert.equal(p.url(),origin+'/hoc');
   await p.click('#menu-toggle');
   await wait('#site-menu[open] [data-side="vocab"][aria-current="page"]');

@@ -111,4 +111,27 @@
  body[data-page] main :is(#w-app,#practice-app,#app,#stage) :is(.w-item,.wb-test,.vc-item,.start,.hero,.lis-quiz-footer) button.primary:active:not(:disabled){
   box-shadow:1px 1px var(--ice-edge);
  }
+
+ /* Four menu destinations with flat, coordinated colours and matching solid shadows. */
+ #lis-exams{--menu-face:#ddeffa;--menu-hover:#d0e7f7;--ice-shadow:#91c7e2}
+ #lis-drills{--menu-face:#cde9df;--menu-hover:#c0e1d5;--ice-shadow:#83b7a8}
+ #vv-cards{--menu-face:#fae4b6;--menu-hover:#f5d99f;--ice-shadow:#d1aa65}
+ #vv-video{--menu-face:#dde2f5;--menu-hover:#d0d8f0;--ice-shadow:#98a9d3}
+ body[data-page] main :is(#app,#practice-app) :is(#lis-exams,#lis-drills,#vv-cards,#vv-video){
+  --ice-lift:6px 7px 0 var(--ice-shadow);
+  background:var(--menu-face);
+  border-color:var(--ice-edge);
+  box-shadow:var(--ice-lift);
+ }
+ body[data-page] main :is(#app,#practice-app) :is(#lis-exams,#lis-drills,#vv-cards,#vv-video):hover:not(:disabled){
+  background:var(--menu-hover);
+ }
+ body[data-page] main :is(#app,#practice-app) :is(#lis-exams,#lis-drills,#vv-cards,#vv-video):active:not(:disabled){
+  box-shadow:2px 2px 0 var(--ice-shadow);
+ }
+ @media(max-width:780px){
+  body[data-page] main :is(#app,#practice-app) :is(#lis-exams,#lis-drills,#vv-cards,#vv-video){
+   --ice-lift:4px 5px 0 var(--ice-shadow);
+  }
+ }
 }
