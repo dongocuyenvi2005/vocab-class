@@ -166,3 +166,44 @@
   .ct-sheet .ct-slot:has(.ct-fill){min-width:min(100%,11.2em)}
  }
 }
+
+/* Standalone Cambridge listening. Keep the same book shelf and action sizes. */
+#cam-drill-intro{margin:0 0 16px;font-size:1rem;line-height:1.5;color:var(--ice-edge,#142e49)}
+#cam-drill-intro strong{display:block;font-size:1.2rem;margin-bottom:3px}
+.teacher-mode #cam-drill-intro{color:#fff6e5}
+#practice-app .cam-tabs #tab-dictation{text-transform:uppercase}
+#practice-app #cam-tests .bw-unit[data-mode=dictation] .bw-state{max-width:35%;line-height:1.55}
+#practice-app #cam-tests .bw-unit[data-mode=dictation][data-shelf-part] .bw-enter::after{content:"Nghe chép →"}
+#practice-app .cam-drill .lis-dictation-numbers{flex-wrap:nowrap;overflow-x:auto;gap:7px;padding:5px 3px 10px;scrollbar-width:thin;max-width:100%;margin:0 0 8px}
+#practice-app .cam-drill .lis-dictation-numbers button{flex:none;white-space:nowrap}
+#practice-app .cam-drill .lis-dictation-numbers button:disabled{opacity:.7}
+#practice-app .cam-drill .lis-dictation-meta{margin:0 0 4px;gap:4px}
+#practice-app .cam-drill .lis-dictation-meta label{font-size:14px;gap:4px}
+#practice-app .cam-drill #lis-dictation-rate{width:auto;min-width:0;font-size:15px;padding:6px;min-height:41px}
+#practice-app .cam-drill .cam-solution{font-size:1.12rem;color:#112937;background:#fff2c6;padding:12px}
+#practice-app .cam-drill #lis-dictation-input:read-only{background:#edf7ff;color:#123a50}
+#practice-app .cam-drill .lis-dictation-actions:has(#lis-dictation-check:disabled[hidden])~.bw-keys{display:none}
+body[data-page=listening] main #practice-app .w-panel.cam-drill{
+ background:var(--ice-face);color:var(--ice-edge);border:2px solid var(--ice-edge);border-radius:0;box-shadow:var(--ice-lift);
+ width:min(calc(100% - 6px),960px);margin:16px auto;min-width:0
+}
+#practice-app .cam-drill .lis-dictation-body{border:2px solid #244663;border-radius:0;max-width:none;background:#fff}
+#practice-app .cam-drill .lis-dictation-actions button,#practice-app .cam-drill .lis-dictation-audio button{border-radius:0}
+#practice-app .cam-drill .lis-dictation-header progress{accent-color:#10685e}
+#practice-app .drill-report{margin-top:22px}
+@media(max-width:600px){
+ #practice-app .cam-tabs:has(#tab-dictation){display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:stretch;gap:2px}
+ #practice-app .cam-tabs:has(#tab-dictation) button{min-width:0;min-height:44px;white-space:normal;font-size:clamp(12px,3.4vw,15px);padding:6px}
+ #practice-app #cam-tests .bw-unit[data-mode=dictation][data-shelf-part] .bw-enter::after{content:"→"}
+ #practice-app .cam-drill .lis-dictation-body{padding:10px;margin-top:10px}
+ #practice-app .cam-drill .lis-dictation-audio button{flex:1 1 100px;min-width:max-content;padding:9px 5px;font-size:14px;min-height:44px}
+ #practice-app #cam-panel[aria-labelledby=tab-dictation] .bw-shelf-books{grid-template-columns:repeat(4,minmax(0,1fr))}
+ #practice-app #cam-panel[aria-labelledby=tab-dictation] :is(.bw-shelf-tests,.bw-shelf-parts){grid-template-columns:repeat(2,minmax(0,1fr))}
+ #practice-app .cam-drill #lis-dictation-counter{font-size:14px;padding:6px 9px}
+ #practice-app .cam-drill .lis-dictation-meta label{font-size:0}
+ #practice-app .cam-drill .lis-dictation-meta label select{font-size:16px}
+ #practice-app .cam-drill .lis-dictation-actions button{flex:1 1 auto;font-size:14px;min-height:44px}
+ #practice-app .cam-drill .lis-dictation-header{gap:6px}
+ #practice-app .cam-drill .lis-dictation-header h2{font-size:1.15rem}
+ #practice-app .cam-drill #lis-dictation-input{min-height:96px}
+}

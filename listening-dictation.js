@@ -93,17 +93,17 @@ window.BWDictation=(()=>{
   for(let k=0;k<pcm.length;k++)data.setInt16(44+k*2,Math.max(-32768,Math.min(32767,Math.round(pcm[k]*32768))),true);
   return new Blob([data.buffer],{type:'audio/wav'});
  }
- function mount({app,get,bind,set,head,btn,esc,run,back,live,showReview,draftKey,source,invalidate,check,review,part,cambridge=false}){
-  let state=review.dictation,rate=1,busy=false;
+ function mount({app,get,bind,set,head,btn,esc,run,back,live,showReview,draftKey,source,invalidate,check,review,part,cambridge=false,drill=null}){
+  let state=review?.dictation,rate=1,busy=false;
   let recording=null,disposeLine=null;
   function close(){
    disposeLine?.();disposeLine=null;recording=null;
   }
-  const evidence=new Map(review.review.map(e=>[e.number,e]));
-  const nums=state.numbers,pending=()=>nums.find(n=>!state.items[n]?.done);
+  const evidence=new Map(review?.review.map(e=>[e.number,e]));
+  const nums=state?.numbers,pending=()=>drill?drill.done:nums.find(n=>!state.items[n]?.done);
   const drafts=new Map();
   const id=s=>get('lis-dictation-'+s);
-  const progress=()=>'Đã chép xong dẫn chứng cho '+state.done+'/'+state.required+' câu trong đề';
+  const progress=()=>drill?drill.progress():'Đã chép xong dẫn chứng cho '+state.done+'/'+state.required+' câu trong đề';
   const time=t=>'0:'+String(Math.floor(Math.max(t,0))).padStart(2,'0');
   function draft(n,lines){
    if(!drafts.has(n)){
@@ -142,28 +142,32 @@ window.BWDictation=(()=>{
    if(!live()||busy)return;
    // Keep the learner's keyboard and the already activated player across cues.
    const reuse=!!disposeLine;
-   disposeLine?.();disposeLine=null;
-   if(!state.pending){
+   const finished=drill?!drill.preview&&drill.done===drill.lines.length:!state.pending;
+   disposeLine?.(drill&&!finished);disposeLine=null;
+   if(finished){
     recording=null;
+    if(drill)return drill.finish();
     set(head(4,cambridge?'Đã chép xong các câu sai và bỏ trống':'Đã hoàn thành Part '+part,btn('lis-retake','Làm lại bài',true))+
      '<section class="w-panel lis-dictation-finish"><h2>✓ Hoàn thành Dictation!</h2><p>Em đã chép đủ '+state.required+'/'+state.required+' đoạn dẫn chứng.</p><div class="w-actions">'+btn('lis-dictation-review','← Xem lại bài')+btn('lis-dictation-home','Về danh sách',true)+'</div></section>');
     bind('lis-dictation-review',()=>run(showReview));bind('lis-dictation-home',back);return;
    }
-   const rawCues=evidence.get(n)?.dictation_lines;
-   const cues=cambridge&&rawCues?rawCues.map(([a,b,t])=>[a,b,t.replace(/é/g,'e')]):rawCues;
-   if(!validCues(cues)){
+   const rawCues=drill?drill.lines:evidence.get(n)?.dictation_lines;
+   const cues=cambridge&&!drill&&rawCues?rawCues.map(([a,b,t])=>[a,b,t.replace(/é/g,'e')]):rawCues;
+   if(!drill&&!validCues(cues)){
     set(head(4,'Dictation bắt buộc')+'<section class="w-panel"><p role="alert">Chưa có đoạn nghe hợp lệ cho câu '+esc(n)+'. Em báo giáo viên kiểm tra nhé.</p>'+btn('lis-dictation-review','← Xem lại bài')+'</section>');
     bind('lis-dictation-review',()=>run(showReview));return;
    }
-   const lines=cues.map(row=>row[2].trim()),transcript=lines.join(' ');
-   const d=draft(n,lines),done=!!state.items[n]?.done;
+   // In free practice the server withholds unsubmitted lines. Its cursor
+   // determines availability, even after reopening the Part on another device.
+   const lines=cues.map(row=>row[2]?.trim()),transcript=lines.join(' ');
+   const d=drill?drill.draft():draft(n,lines),done=drill?drill.preview:!!state.items[n]?.done;
    const i=position??(done?0:d.answers.length),line=lines[i],last=i===lines.length-1;
    const [from,to]=cues[i];
    const solved=done||i<d.answers.length;
    let heard=solved;
-   if(!reuse)set(head(4,'Dictation bắt buộc')+
-    '<section class="w-panel lis-dictation"><div class="lis-dictation-header"><div><h2>Nghe chép từng câu</h2><p id="lis-dictation-progress"></p></div><progress max="'+state.required+'" aria-label="Tiến độ Dictation"></progress></div>'+
-    '<div class="lis-dictation-body"><div class="lis-dictation-meta"><label>Dẫn chứng <select id="lis-dictation-question" aria-label="Câu trong đề Listening"></select></label><span id="lis-dictation-counter" aria-live="polite"></span></div>'+
+   if(!reuse)set(head(4,drill?'Tự luyện':'Dictation bắt buộc')+
+    '<section class="w-panel lis-dictation'+(drill?' cam-drill':'')+'"><div class="lis-dictation-header"><div><h2>Nghe chép từng câu</h2><p id="lis-dictation-progress"></p></div><progress max="'+(drill?lines.length:state.required)+'" aria-label="Tiến độ Dictation"></progress></div>'+
+    '<div class="lis-dictation-body"><div class="lis-dictation-meta">'+(drill?'':'<label>Dẫn chứng <select id="lis-dictation-question" aria-label="Câu trong đề Listening"></select></label>')+'<span id="lis-dictation-counter" aria-live="polite"></span></div>'+
     '<nav class="lis-dictation-numbers" aria-label="Câu nghe trong dẫn chứng"></nav>'+
     '<audio id="lis-dictation-player" preload="metadata"></audio>'+
     '<div class="lis-dictation-audio">'+
@@ -188,20 +192,31 @@ window.BWDictation=(()=>{
    };
    id('counter').textContent='Câu nghe '+(i+1)+'/'+lines.length;
    id('progress').textContent=progress();
-   app.querySelector('.lis-dictation-header progress').value=state.done;
+   app.querySelector('.lis-dictation-header progress').value=drill?drill.preview?i+1:drill.done:state.done;
    id('prev').hidden=i===0;
    feedback.replaceChildren();
    input.readOnly=help.hidden=submit.hidden=solved;
-   next.hidden=!solved;
+   next.hidden=!solved||!!drill&&last;
    enable();
-   function showHint(){
+   let hintRequest=0;
+   async function showHint(){
     if(!here()||busy||solved||!heard)return;
+    if(drill){
+     const request=++hintRequest;
+     input.focus({preventScroll:true});
+     try{
+      const hint=await drill.hint(i,input.value);
+      if(here()&&request===hintRequest&&!busy)feedback.innerHTML='<p class="bw-word-hint">'+hint+'</p>';
+     }catch(e){if(here()&&request===hintRequest)feedback.textContent=e.message}
+     return;
+    }
     feedback.innerHTML='<p class="bw-word-hint">'+wordHint(line,cambridge?input.value.replace(/é/g,'e'):input.value,esc,cambridge)+'</p>';
     input.focus({preventScroll:true});
    }
    help.onclick=showHint;
    input.value=done?line:solved?d.answers[i]:d.text;
    function clearHint(){
+    hintRequest++;
     if(!solved&&!busy&&feedback.firstChild)feedback.replaceChildren();
    }
    input.onbeforeinput=ev=>{
@@ -215,21 +230,22 @@ window.BWDictation=(()=>{
    input.oninput=()=>{
     if(solved||busy)return;
     clearHint();
-    d.text=input.value;save(n,d);
+    d.text=input.value;
+    if(drill)drill.save(i,d.text);else save(n,d);
    };
    input.onpaste=input.ondrop=ev=>ev.preventDefault();
    // Question numbers refer to the original test. The numbered buttons and
    // counter both refer to the individual audio cues in that question.
    const question=id('question'),nav=app.querySelector('.lis-dictation-numbers');
    function syncNavigation(){
-    const current=pending(),finished=!!state.items[n]?.done;
-    question.replaceChildren(...nums.map(q=>{
+    const current=pending(),finished=done;
+    if(!drill)question.replaceChildren(...nums.map(q=>{
      const complete=!!state.items[q]?.done;
      const option=new Option('Câu '+q+' trong đề'+(complete?' ✓':''),String(q),false,q===n);
      option.disabled=!complete&&q!==current;
      return option;
     }));
-    question.disabled=nums.length===1||!state.pending;
+    if(!drill)question.disabled=nums.length===1||!state.pending;
     nav.replaceChildren(...lines.map((_,index)=>{
      const b=document.createElement('button'),number=index+1;
      const completed=finished||index<d.answers.length,active=index===i;
@@ -238,27 +254,39 @@ window.BWDictation=(()=>{
      b.textContent=(completed?'✓ ':'')+number;
      b.setAttribute('aria-label','Câu nghe '+number+(completed?', đã chép đúng':''));
      if(active)b.setAttribute('aria-current','step');
-     b.disabled=!state.pending||(!finished&&index>d.answers.length);
+     b.disabled=(!drill&&!state.pending)||(!finished&&index>d.answers.length);
      b.onclick=()=>{if(here()&&!active&&!b.disabled)render(n,index,index>i)};
      return b;
     }));
    }
-   question.onchange=()=>{
+   if(!drill)question.onchange=()=>{
     const q=Number(question.value);
     if(!busy&&here()&&nums.includes(q)&&(q===pending()||state.items[q]?.done))render(q,undefined,q===pending());
     else question.value=String(n);
    };
    bind('lis-dictation-prev',()=>render(n,i-1));
    function advance(){
-    if(here())render(last?pending():n,last?undefined:i+1,true);
+    if(here())render(drill||last?pending():n,last?undefined:i+1,true);
    }
    next.onclick=()=>{if(solved)advance()};
    syncNavigation();
+   if(drill){
+    if(!reuse)app.querySelector('.lis-dictation-meta').append(id('rate').closest('label'));
+    const active=nav.children[i];
+    nav.scrollLeft+=active.getBoundingClientRect().left-nav.getBoundingClientRect().left-nav.clientWidth/2+active.clientWidth/2;
+   }
    if(solved){
     next.textContent=last?'Tiếp tục chép →':'Câu tiếp theo →';
-    feedback.innerHTML='<p class="bw-match"><strong>✓ Đã hoàn thành</strong> <span lang="en">'+esc(line)+'</span></p>';
-    next.focus({preventScroll:true});
+    if(drill){
+     input.value=line;
+     input.labels[0].textContent='Lời thoại';
+     if(!next.hidden)next.focus({preventScroll:true});
+    }else{
+     feedback.innerHTML='<p class="bw-match"><strong>✓ Đã hoàn thành</strong> <span lang="en">'+esc(line)+'</span></p>';
+     next.focus({preventScroll:true});
+    }
    }else{
+    if(drill)input.labels[0].textContent='Bản chép của em';
     input.focus({preventScroll:true});
     input.setSelectionRange(input.value.length,input.value.length);
     const box=input.getBoundingClientRect();
@@ -267,6 +295,25 @@ window.BWDictation=(()=>{
    async function verify(){
     if(!here()||busy||solved||!heard)return;
     stop();
+    if(drill){
+     hintRequest++;busy=true;enable();input.readOnly=true;
+     feedback.textContent='Đang kiểm tra…';
+     try{
+      const result=await drill.check(i,input.value);
+      if(!here())return;
+      if(!result.correct){
+       feedback.innerHTML='<p class="bw-word-hint">Em sửa lại câu này nhé.</p><p class="cam-solution" lang="en">'+esc(result.line)+'</p>';
+       return;
+      }
+     }catch(e){
+      if(here())feedback.textContent=e.message||'Chưa lưu được. Em thử lại nhé.';
+      return;
+     }finally{
+      busy=false;
+      if(here()){input.readOnly=false;enable();input.focus({preventScroll:true})}
+     }
+     advance();return;
+    }
     const typed=cambridge?input.value.trim().replace(/é/g,'e'):input.value.trim();
     if(!matches(typed,line)){
      if(cambridge){
@@ -315,7 +362,7 @@ window.BWDictation=(()=>{
     if(ev.isComposing||ev.key!=='Enter')return;
     ev.preventDefault();
     if(ev.repeat||ev.shiftKey)return;
-    if(solved)next.click();else if(!submit.disabled)submit.click();
+    if(solved){if(!next.hidden)next.click()}else if(!submit.disabled)submit.click();
    };
 
    // Use only the original recording, with a hard stop at the line boundary.
@@ -324,8 +371,9 @@ window.BWDictation=(()=>{
     if(objectUrl)URL.revokeObjectURL(objectUrl);
     objectUrl=null;
    }
-   disposeLine=()=>{
+   disposeLine=keepSource=>{
     disposed=true;stop();player.onerror=player.onloadedmetadata=null;
+    if(keepSource&&player.readyState>=1&&!player.error)return;
     player.removeAttribute('src');player.load();releaseClip();
    };
    function stop(){
@@ -387,7 +435,10 @@ window.BWDictation=(()=>{
       update();
       if(playWhenReady)void listen(true);
      };
-     player.src=objectUrl||audio.url+'#t='+from+','+to;
+     // One original recording per standalone Part. Seek on the same player
+     // across lines so a new sentence never triggers a new media load.
+     if(drill&&player.readyState>=1&&!player.error&&player.getAttribute('src')===audio.url)player.onloadedmetadata();
+     else player.src=objectUrl||(drill?audio.url:audio.url+'#t='+from+','+to);
     }catch{if(here())retry()}
    }
    async function listen(reset){

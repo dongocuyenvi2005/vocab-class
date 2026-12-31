@@ -24,32 +24,64 @@ window.BWCambridge=(()=>{
  }
  // Persist the collection in the catalogue URL. Shared lesson paths never contain a profile.
  const memory=new Map();
- function catalog({rows,skill,scope,profile,vol,teacher}){
+ function catalog({rows,skill,scope,profile,vol,teacher,loadDrills}){
    const query=new URLSearchParams(location.search);
    const slug=BWShort.params().get('lessonSlug')||'';
    const m=/^cam(1[5-9]|2[01])test/.exec(slug);
-   const state=memory.get(scope)||{cam:query.get('series')==='cambridge'||!!m,book:Number(m?.[1]||query.get('book'))||15,q:''};
+   const listening=skill==='listening';
+   const drill=listening&&(m?query.get('mode')==='dictation':query.get('series')==='dictation');
+   const state=memory.get(scope)||{cam:drill||query.get('series')==='cambridge'||!!m,drill,book:Number(m?.[1]||query.get('book'))||15,q:''};
+   const progress=new Map();
+   let loading=false,loaded=false;
    memory.set(scope,state);
    const books=Array.from(new Set(rows.map(a=>Number(match(a)[1])))).sort((a,b)=>a-b);
    if(!books.includes(state.book))state.book=books[0]||15;
-   const html='<div class="cam-tabs" role="group" aria-label="Bộ đề"><button type="button" aria-controls="vol-panel" id="tab-vol">VOL</button><button type="button" aria-controls="cam-panel" id="tab-cam">CAMBRIDGE IELTS</button></div>'+
+   const html='<div class="cam-tabs" role="group" aria-label="Bộ đề"><button type="button" aria-controls="vol-panel" id="tab-vol">VOL</button><button type="button" aria-controls="cam-panel" id="tab-cam">CAMBRIDGE IELTS</button>'+
+     (listening?'<button type="button" aria-controls="cam-panel" id="tab-dictation">Dictation</button>':'')+'</div>'+
      '<section id="vol-panel" aria-labelledby="tab-vol">'+vol+'</section>'+
-     '<section id="cam-panel" aria-labelledby="tab-cam" hidden><div class="cam-tools"><div id="cam-books">'+
+     '<section id="cam-panel" aria-labelledby="tab-cam" hidden>'+
+     (listening?'<p id="cam-drill-intro" hidden><strong>Dictation · Cambridge IELTS</strong>Chép từng câu dẫn chứng. Bài tự luyện không tính điểm Listening.</p>':'')+
+     '<div class="cam-tools"><div id="cam-books">'+
      books.map(b=>'<button type="button" data-book="'+b+'">CAM '+b+'</button>').join('')+
      '</div><input type="search" id="cam-search" aria-label="Tìm đề Cambridge" placeholder="Tìm bài trong tất cả sách…" value="'+esc(state.q)+'"></div>'+
      '<div id="cam-tests" class="bw-grid"></div></section>';
    function activate(){
      $('tab-vol').setAttribute('aria-pressed',String(!state.cam));
-     $('tab-cam').setAttribute('aria-pressed',String(state.cam));
+     $('tab-cam').setAttribute('aria-pressed',String(state.cam&&!state.drill));
+     if(listening){
+       $('tab-dictation').setAttribute('aria-pressed',String(state.drill));
+       $('cam-drill-intro').hidden=!state.drill;
+       $('cam-panel').setAttribute('aria-labelledby',state.drill?'tab-dictation':'tab-cam');
+       if(state.drill)void refreshDrills();
+     }
      $('vol-panel').hidden=state.cam;$('cam-panel').hidden=!state.cam;
      const u=new URL(location.href);
      if(!/^\/practice(?:\.html)?\/?$/.test(u.pathname))return;
-     if(state.cam){u.searchParams.set('series','cambridge');u.searchParams.set('book',state.book)}
+     if(state.cam){u.searchParams.set('series',state.drill?'dictation':'cambridge');u.searchParams.set('book',state.book)}
      else{u.searchParams.delete('series');u.searchParams.delete('book')}
      if(location.href!==u.href)history.replaceState(null,'',u.href);
    }
+   async function refreshDrills(){
+     if(teacher||!loadDrills||loading||loaded||!/^\/practice(?:\.html)?\/?$/.test(location.pathname))return;
+     const grid=$('cam-tests');
+     loading=true;
+     try{
+       const data=await loadDrills();
+       if(!grid.isConnected)return;
+       for(const row of data)progress.set(row.assignment_id+':'+row.part,row);
+       loaded=true;
+       if(state.drill)draw();
+     }catch{
+       if(grid.isConnected&&state.drill)$('cam-drill-intro').append(' Chưa tải được tiến độ. Mở Part để đồng bộ lại.');
+     }finally{loading=false}
+   }
    function part(a,s,i){
      const tag=name(skill)+' '+(i+1),id=esc(a.id);
+     if(state.drill){
+       const p=progress.get(a.id+':'+i),complete=p&&p.done===p.total;
+       const status=teacher?'Xem tiến độ':complete?'✓ Đã xong':p?'Tiếp tục · '+p.done+'/'+p.total:loaded?'Chưa luyện':'';
+       return '<button class="bw-unit'+(complete?' done':'')+'" type="button" data-open="'+id+'" data-mode="dictation" data-section="'+i+'"><span class="bw-n bw-n'+(i+1)+'">'+(i+1)+'</span><span class="bw-name"><small>Dictation · '+tag+'</small><b>'+esc(s.title)+'</b></span><span class="bw-state">'+esc(status)+'</span><span class="bw-enter">→</span></button>';
+     }
      let status='';
      if(!teacher){
        const key='bw-wb:'+profile.id+':'+a.id+':';
@@ -67,7 +99,7 @@ window.BWCambridge=(()=>{
      const head=teacher?'<button data-publish="'+id+'">'+(a.published?'Ẩn đề':'Mở đề')+'</button>':
        '<button class="cam-full" data-open="'+id+'" data-mode="exam">'+(a.submitted_at?'Xem điểm · '+(a.score??'–')+'/40':'Làm full đề →')+'</button>';
      const footer=teacher?'<div class="cam-actions"><button data-result="'+id+'">Kết quả / Đáp án</button>'+(a.published?'<button data-share="'+id+'">Sao chép link full đề</button>':'<strong>Đang ẩn</strong>')+'</div>':'';
-     return '<article class="bw-test"><header><h3><i aria-hidden="true">'+b+'</i>CAM '+b+' · Test '+t+'</h3>'+head+'</header>'+a.sections.map((s,i)=>part(a,s,i)).join('')+footer+'</article>';
+     return '<article class="bw-test"><header><h3><i aria-hidden="true">'+b+'</i>CAM '+b+' · Test '+t+'</h3>'+(state.drill?'':head)+'</header>'+a.sections.map((s,i)=>part(a,s,i)).join('')+(state.drill?'':footer)+'</article>';
    }
    const sorted=rows.slice().sort((a,b)=>a.title.localeCompare(b.title));
    const index=new Map();
@@ -83,7 +115,7 @@ window.BWCambridge=(()=>{
    function draw(searching=false){
      const q=norm(state.q);
      $('cam-books').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(!q&&Number(b.dataset.book)===state.book)));
-     const results=sorted.filter(a=>matches(a,q));
+     const results=sorted.filter(a=>(!state.drill||!teacher||a.published)&&matches(a,q));
      // Reuse identical results while typing. Reopening a book still refreshes its drafts.
      if(searching&&previous?.length===results.length&&previous.every((a,i)=>a===results[i])){shelf?.(!!q);return;}
      $('cam-tests').innerHTML=results.map(card).join('')||'<p class="w-panel">'+(rows.length?'Không tìm thấy đề phù hợp.':'Chưa có đề Cambridge IELTS đang mở cho lớp này.')+'</p>';
@@ -93,8 +125,13 @@ window.BWCambridge=(()=>{
      const search=$('cam-search');
      if(!teacher)shelf=window.BWBookShelf?.mount($('cam-tests'),$('cam-books'),scope+':cam',name(skill),()=>{state.q=search.value='';draw()});
      let timer;
-     $('tab-vol').onclick=()=>{clearTimeout(timer);state.cam=false;activate()};
-     $('tab-cam').onclick=()=>{clearTimeout(timer);state.cam=true;activate();draw()};
+     const choose=tab=>{
+       clearTimeout(timer);state.cam=tab!=='vol';state.drill=tab==='dictation';
+       activate();if(state.cam)draw();
+     };
+     $('tab-vol').onclick=()=>choose('vol');
+     $('tab-cam').onclick=()=>choose('cam');
+     if(listening)$('tab-dictation').onclick=()=>choose('dictation');
      $('cam-books').onclick=e=>{const b=e.target.closest('[data-book]');if(!b)return;clearTimeout(timer);state.book=Number(b.dataset.book);state.q=search.value='';activate();draw()};
      search.oninput=()=>{
        clearTimeout(timer);state.q=search.value;

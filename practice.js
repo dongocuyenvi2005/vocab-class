@@ -35,7 +35,7 @@
  function previewLink(v){const u=url(v);if(!u)return '';const m=u.match(/^https:\/\/drive\.google\.com\/file\/d\/([A-Za-z0-9_-]+)/);return m?'https://drive.google.com/file/d/'+m[1]+'/preview':u}
  const rpc=(n,a={})=>B.rpc(db,n,a);
  // Share only a lesson target, never student identity, answers, or individual report IDs.
- const readTarget=()=>{const q=routeParams(),raw=q.get('section'),mode=q.get('mode');return {assignment:q.get('assignment')||'',full:q.get('full')||'',lessonSlug:q.get('lessonSlug')||'',fullSlug:q.get('fullSlug')||'',section:raw===null?null:/^\d+$/.test(raw)?Number(raw):-1,mode:['practice','timed','exam','result'].includes(mode)?mode:''}};
+ const readTarget=()=>{const q=routeParams(),raw=q.get('section'),mode=q.get('mode');return {assignment:q.get('assignment')||'',full:q.get('full')||'',lessonSlug:q.get('lessonSlug')||'',fullSlug:q.get('fullSlug')||'',section:raw===null?null:/^\d+$/.test(raw)?Number(raw):-1,mode:['practice','timed','exam','result'].includes(mode)||skill==='listening'&&mode==='dictation'?mode:''}};
  const targetPresent=t=>!!(t.assignment||t.full||t.lessonSlug||t.fullSlug);
  function targetURL(t={},classKey='',teacherList=false){
   if(!teacherList&&classKey&&S){
@@ -64,6 +64,24 @@
   const href=targetURL(t,classInfo.id).href;
   try{await navigator.clipboard.writeText(href);note('Đã sao chép link bài tập.')}
   catch{window.prompt('Sao chép link bài tập:',href)}
+ }
+ async function openDrill(a,section,push){
+  if(skill!=='listening'||!Cam.is(a)||!Number.isInteger(section)||!a.sections?.[section]||teacher&&!a.published)return false;
+  const target={assignment:a.id,section,mode:'dictation'},cls=teacher?classInfo.id:profile.class_id;
+  const back=()=>run(()=>teacher?teacherHome():studentHome());
+  const request=(p_action,p_data={})=>{
+   if(!teacher&&B.get()?.code!==profile.code)throw Error('Hồ sơ đã thay đổi. Hãy tải lại trang.');
+   return rpc('bw_cam_dictation',{p_code:teacher?null:profile.code,p_assignment:a.id,p_section:section,p_action,p_data});
+  };
+  try{
+   const [data]=await Promise.all([request(teacher?'teacher':'open'),B.loadAssets('bw-dictation','bw-drill')]);
+   if(!teacher&&B.get()?.code!==profile.code)throw Error('Hồ sơ đã thay đổi. Hãy tải lại trang.');
+   workbenchClose=BWCamDrill.mount({app,profile,teacher,back,request,run,head,btn:button,bind,copy:()=>copyTarget(target)},a,section,data);
+   setTarget(target,cls,push);
+  }catch(e){
+   note(e.message||'Không tải được Dictation. Em thử mở lại Part nhé.',true);
+  }
+  return true;
  }
  // Full links are accepted only if they reproduce one complete authorized test,
  // never an arbitrary assembly of IDs across tests/classes.
@@ -132,12 +150,16 @@
    run(async()=>{const a=list.find(x=>x.id===b.dataset.publish);if(!a.published&&!BWListening.is(a)){const parts=must(await db.from('bw_practice_documents').select('part').eq('assignment_id',a.id));if(parts.length!==a.file_chunks)throw Error('Đề chưa đủ file.');if(!parts.length&&!a.pdf_link){const meta=must(await db.from('bw_practice_assignments').select('sections').eq('id',a.id).single());if(!meta.sections?.length)throw Error('Đề chưa có nội dung.');}}must(await db.from('bw_practice_assignments').update({published:!a.published}).eq('class_id',classId).eq('id',a.id));await teacherHome()});
   }
   library.bind(app,'teacher:'+skill+':'+classId,action);
-  collections.bind((b,a)=>{if(b.dataset.preview)Cam.preview(db,a,Number(b.dataset.section),copyTarget);else action(b)});
+  collections.bind((b,a)=>{
+   if(b.dataset.mode==='dictation')return run(()=>openDrill(a,Number(b.dataset.section),true));
+   if(b.dataset.preview)Cam.preview(db,a,Number(b.dataset.section),copyTarget);else action(b)
+  });
   BWWorkbench.bindCatalog(legacy,render,()=>{$('vol-panel').querySelectorAll('[data-result],[data-publish],[data-share]').forEach(b=>{if(!b.closest('.bw-library'))b.onclick=()=>action(b)})},empty);
   if(targetPresent(initial)){
    const resolved=resolveTarget(initial,[...gated,...legacy,...cam],gated,classId);
    const a=list.find(x=>x.id===resolved?.assignment);
-   if(a){await teacherResults(a.id,BWListening.is(a),resolved);return;}
+   if(a&&resolved.mode==='dictation'){if(await openDrill(a,resolved.section,false))return;}
+   else if(a){await teacherResults(a.id,BWListening.is(a),resolved);return;}
    if(resolved?.full){
     const rows=fullRows(gated,resolved.full);
     if(rows){setTarget({full:resolved.full},classId);note('Đã mở link full đề. Chọn từng '+(skill==='reading'?'Passage':'Part')+' để xem kết quả.');return;}
@@ -211,13 +233,16 @@
   const gated=list.filter(BWListening.is),cam=list.filter(Cam.is),legacy=list.filter(a=>visible(a)&&!BWListening.is(a)&&!Cam.is(a));
   const render=a=>BWWorkbench.card(a,skill,profile),empty='<div class="w-panel">Chưa có đề '+label+' được giao.</div>';
   const library=BWListening.catalog(gated);
-  const collections=Cam.catalog({rows:cam,skill,scope:'student:'+skill+':'+profile.id,profile,teacher:false,vol:library.html+(legacy.length||!gated.length?BWWorkbench.catalog(legacy,render,empty):'')});
+  const collections=Cam.catalog({rows:cam,skill,scope:'student:'+skill+':'+profile.id,profile,teacher:false,
+   loadDrills:()=>rpc('bw_cam_dictation',{p_code:profile.code,p_action:'summary'}),
+   vol:library.html+(legacy.length||!gated.length?BWWorkbench.catalog(legacy,render,empty):'')});
   show(head(label,profile.name+' · '+profile.class_name,button('switch','Đổi học sinh'))+collections.html);
   bind('switch',()=>{if(confirm('Đổi học sinh?')){B.clear();run(studentHome)}});
   const back=()=>run(studentHome),ctx={app,profile,rpc,back,note,run,loadWorksheet:()=>lessonAssets(false)};
   async function openTarget(t,push=false){
    t=resolveTarget(t,[...gated,...legacy,...cam],gated,profile.class_id);
    if(!t)return false;
+   if(t.mode==='dictation')return openDrill(cam.find(a=>a.id===t.assignment),t.section,push);
    if(t.full&&!t.assignment){
     const rows=fullRows(gated,t.full);if(!rows)return false;
     workbenchClose=await BWListening.fullTest(ctx,rows);
