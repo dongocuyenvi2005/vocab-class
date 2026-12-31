@@ -134,5 +134,60 @@ function watchPause(change,campus){
  sync();
  return sync;
 }
+
+// A lamp-coloured halo under the native mouse cursor. One composited layer,
+// no trail, no running animation when the mouse is still.
+function installCursorLight(){
+ const light=document.createElement('div');
+ light.id='bw-cursor-light';
+ light.setAttribute('aria-hidden','true');
+ light.style.cssText=`
+  position:fixed;inset:-30px auto auto -30px;width:60px;height:60px;
+  margin:0;padding:0;border:0;pointer-events:none;user-select:none;
+  z-index:2147483647;will-change:transform;
+  background:radial-gradient(circle closest-side,
+   #ffe6a4bc 0%,#ffd26888 20%,#ffb63552 42%,#ff9f191b 68%,#ffac2500 100%)`;
+ let frame=0,x,y,layer;
+ function hide(){
+  if(frame)cancelAnimationFrame(frame);
+  frame=0;layer=null;
+  light.remove();
+ }
+ function draw(){
+  frame=0;
+  light.style.transform=`translate3d(${x}px,${y}px,0)`;
+  // Keep the light above native modal backdrops, even during dialog transitions.
+  if(light.parentNode!==layer){
+   light.remove();
+   const top=layer!==document.body && 'showPopover' in light;
+   if(top)light.popover='manual';
+   else light.removeAttribute('popover');
+   layer.append(light);
+   if(top && light.isConnected)light.showPopover();
+  }
+ }
+ function move(event){
+  const target=event.target;
+  if(event.pointerType!=='mouse'||!(target instanceof Element)||target.localName==='iframe')return hide();
+  if(event.type==='pointerover'||!light.isConnected){
+   layer=target.closest('dialog[open]')||document.body;
+   const editing=target.closest('input,textarea,select,[contenteditable]:not([contenteditable=false])');
+   light.style.opacity=editing?'.44':'1';
+  }
+  x=event.clientX;y=event.clientY;
+  if(!frame)frame=requestAnimationFrame(draw);
+ }
+ const passive={capture:true,passive:true};
+ document.addEventListener('pointerover',move,passive);
+ document.addEventListener('pointermove',move,passive);
+ document.addEventListener('pointerout',e=>{if(!e.relatedTarget)hide()},passive);
+ document.addEventListener('pointercancel',hide,passive);
+ document.addEventListener('visibilitychange',hide);
+ window.addEventListener('pagehide',hide);
+ window.addEventListener('beforeprint',hide);
+ window.addEventListener('blur',hide);
+}
+installCursorLight();
+
 window.BWWinter={createScarf,createStars,watchPause};
 })();
