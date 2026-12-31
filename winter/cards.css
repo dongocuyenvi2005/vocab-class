@@ -18,6 +18,8 @@
  body[data-page] main #practice-app :is(#vol-panel,#cam-panel):has(.bw-shelf),
  body[data-page] main #class-app :is(.t-card,.t-skill,.ve-card),
  body[data-page] main #app :is(.vc-list-head,.vc-mode,.vc-item),
+ body[data-page] main #practice-app .lis-study,
+ body[data-page] main :is(#app,#practice-app) .cardflip,
  body[data-page=foundation] main #app .panel:is(.hero,:has(>.path)),
  body[data-page=speaking] main #stage :is(.start,.demos){
   --night-paper:var(--ice-lift);
@@ -52,13 +54,16 @@
  #w-app .w-item .w-tag.done{background:#d6f6ea;color:#075f4b}
  #w-app .w-item .w-tag.wait{background:#fff1d4;color:#835106}
 
- /* Shared flashcard faces, step markers and study controls. */
- main :is(#app,#practice-app) .cardflip,
+ /* Keep the active step and action hints yellow on the ice background. */
+ #practice-app .lis-steps:has(+ .lis-study),
+ #app .study:has(>.cardflip){
+  --cream:var(--ice-face);
+  --ink:var(--ice-edge);
+ }
  main :is(#app,#practice-app) .cardflip :is(.hint,.lexical-item,.bw-card-photo,.bk-photo),
  main #app .study:has(>.cardflip) :is(.head small,.progress,.progress>div,.study-actions button,.study-actions strong),
  main #practice-app .w-head:has(+ .lis-steps) :is(p,button),
  main #practice-app .lis-steps :is(button,span,b),
- main #practice-app .lis-study,
  main #practice-app .lis-study :is(button,.lis-alert){
   border-radius:0;
  }
