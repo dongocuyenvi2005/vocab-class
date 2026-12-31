@@ -311,19 +311,7 @@ $('modal-form').onsubmit=async e=>{
 function field(name,label,value='',type='text',extra=''){
   return `<label><span class="label">${label}</span><input name="${name}" type="${type}" value="${esc(value)}" ${extra}></label>`;
 }
-function pronunciationText(text){
-  const tags=/^(?:n|v|a|adj|adv|ad|pron|prep|conj|det|interj|int|excl|aux|modal|num|art|phr|phrs|phrase|idiom|collocation|noun|verb|adjective|adverb|pronoun|preposition|conjunction|determiner|interjection|article|numeral|(?:phr|phrasal|phrase)\s*(?:v|verb|n|noun|adj|adv)|(?:n|v|adj|adv|noun|verb|adjective|adverb)\s*(?:phr|phrase)|(?:c|u|uncountable|countable|plural|singular|transitive|intransitive|vt|vi|pl|sg))$/i;
-  let value=String(text??'').trim();
-  for(;;){
-    const m=value.match(/\s*(?:\(([^()]*)\)|\[([^\[\]]*)\])\s*$/);
-    if(!m)break;
-    const parts=(m[1]??m[2]).replace(/\./g,'').trim().split(/\s*(?:[,;/&|]|\band\b)\s*/i);
-    if(!parts.length||!parts.every(p=>tags.test(p.trim())))break;
-    value=value.slice(0,m.index).trim();
-  }
-  return value;
-}
-function speak(text){if(!window.speechSynthesis){notice('Trình duyệt không hỗ trợ phát âm.');return;}const spoken=pronunciationText(text);if(!spoken)return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(spoken);u.lang='en-US';speechSynthesis.speak(u);}
+function speak(text){window.BWCardSpeech?.speak(text,'en-US',notice);}
 async function detectAdmin(){
   state.admin=false;
   const session=requireOK(await db.auth.getSession()).session;
@@ -356,6 +344,7 @@ async function navigate(name,confirmLeave=true,view="hub",freshPassProfile=null,
   if(confirmLeave&&['cards','quiz'].includes(state.screen)&&!confirm('Tạm rời lượt học? Tiến độ được lưu trên trình duyệt này.'))return;
   if(['cards','quiz'].includes(state.screen)){tick();saveProgress();void syncTimes();wasCounting=false;}
   if((name==='manage'||name==='results')&&!state.admin)return;
+  if(state.screen==='cards')window.BWCardSpeech?.stop();
   leaveVocabVideo();
   if(name==='study'&&!followLink)setVocabularyTarget();
   state.screen=name;navMark(name);const token=++generation;
@@ -482,7 +471,7 @@ async function startStudy(deck,name,withCards){
   if(!current())throw Error('Hồ sơ đã thay đổi. Hãy mở lại bài học.');
   state.studyWords=words;state.index=0;state.seen=new Set();
   if(withCards)vocabActivity('study');
-  renderCards();if(!withCards)await beginQuiz();
+  renderCards('',withCards);if(!withCards)await beginQuiz();
 }
 async function startVocabSession(deck){
   if(!classProfile)throw Error('Chọn lớp và họ tên trước.');
@@ -574,11 +563,12 @@ function bindActiveCard(){
     if(photo){card.insertAdjacentHTML('afterbegin',photo);window.BWPhotos.attach(card,word,flipped);}
   }).catch(()=>{});
 }
-function renderCards(motion=''){
+function renderCards(motion='',autoplay=!motion.startsWith('flip')){
   if(!motion&&state.deck&&classProfile)setVocabularyTarget({kind:'set',id:state.deck},classProfile.class_id);
   tick();state.screen='cards';tick();navMark('study');if(motion)scheduleProgress();else saveProgress();
   const w=state.studyWords[state.index],total=state.studyWords.length,seen=state.seen.size;
   if(!w){notice('Bộ từ trống.');return;}
+  if(autoplay)window.BWCardSpeech?.speak(w.english,'en-US');
   if(motion&&$('flip')&&$('card-seen')){
     $('card-seen').textContent=`Đã xem ${seen}/${total} thẻ`;
     const progress=$('card-progress');
@@ -604,6 +594,7 @@ function renderCards(motion=''){
   bind('quiz-start',()=>run(beginQuiz));
 }
 async function beginQuiz(){
+  window.BWCardSpeech?.stop();
   tick();saveProgress();if(timeState.study>=1||timeState.quiz>=1)await syncTimes(true);
   const questions=requireOK(await db.rpc('ev_quiz',{p_session:state.session}));
   if(!Array.isArray(questions)||questions.length!==15||questions.some(q=>q.options?.length!==4))throw new Error('Bài kiểm tra không hợp lệ.');

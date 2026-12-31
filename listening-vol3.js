@@ -823,6 +823,7 @@ window.BWListening=(()=>{
   }
   async function go(stage){
    if(closed||navBusy||stage===currentStage||!unlocked()[stage])return;
+   window.BWCardSpeech?.stop();
    navBusy=true;
    try{if(stage===0){flipped=false;study()}else if(stage===1)await openQuiz();else if(stage===2)await listening();else if(stage===3)await result();else if(stage===4)await dictation()}
    finally{navBusy=false}
@@ -838,7 +839,7 @@ window.BWListening=(()=>{
    const steps=['Học từ vựng','Khảo '+quizSize+' câu',skillName,'Chữa bài'];if(!reading)steps.push('Dictation');const open=unlocked(),done=completed();currentStage=stage;
    return '<div class="w-head"><div><h1>'+esc(ctx.camTitle||'Vol '+volume(a)+' · '+testLabel(a)+' · '+sectionName+' '+db.part)+'</h1><p>'+esc(db.topic+' · '+sub)+'</p></div><div class="w-actions">'+action+btn('lis-back','← Danh sách')+'</div></div><nav class="lis-steps" aria-label="Quy trình làm bài">'+steps.map((label,i)=>!quizSize&&i<2?'':'<button type="button" data-lis-stage="'+i+'" class="'+(i===stage?'current':done[i]?'complete':'')+'" '+(i===stage?'aria-current="step" disabled':!open[i]?'disabled title="Hoàn thành bước trước để mở"':'')+'><b>'+(done[i]&&i!==stage?'✓':i+(quizSize?1:-1))+'</b>'+esc(label)+(!open[i]&&!done[i]?' <small aria-label="Chưa mở">🔒</small>':'')+'</button>').join('')+'</nav>';
   }
-  const set=(html)=>{if(closed)return;get('lis-player')?.pause();get('lis-review-player')?.pause();if(currentStage!==4&&closeDictation){closeDictation();closeDictation=null}if('speechSynthesis' in window)speechSynthesis.cancel();app.innerHTML=html;bind('lis-back',back);bind('lis-retake',()=>run(beginRetake));bind('lis-view-result',()=>run(()=>go(3)));app.querySelectorAll('[data-lis-stage]:not([disabled])').forEach(b=>b.onclick=()=>run(()=>go(Number(b.dataset.lisStage))))};
+  const set=(html)=>{if(closed)return;get('lis-player')?.pause();get('lis-review-player')?.pause();if(currentStage!==4&&closeDictation){closeDictation();closeDictation=null}if(currentStage!==0)window.BWCardSpeech?.stop();app.innerHTML=html;bind('lis-back',back);bind('lis-retake',()=>run(beginRetake));bind('lis-view-result',()=>run(()=>go(3)));app.querySelectorAll('[data-lis-stage]:not([disabled])').forEach(b=>b.onclick=()=>run(()=>go(Number(b.dataset.lisStage))))};
   const safe=fn=>()=>run(async()=>{if(!closed)await fn()});
   function moveCard(delta,focus=false){
    const next=index+delta;if(closed||!get('lis-flip')||next<0||next>=db.vocab.length)return;
@@ -865,7 +866,9 @@ window.BWListening=(()=>{
    card.addEventListener('touchcancel',()=>{touch=null},{passive:true});
    get('lis-prev').disabled=index===0;bind('lis-prev',()=>moveCard(-1));
    get('lis-next').disabled=index===total-1;bind('lis-next',()=>moveCard(1));
-   bind('lis-tts',()=>{if('speechSynthesis' in window){speechSynthesis.cancel();const utter=new SpeechSynthesisUtterance(word.word);utter.lang='en-GB';speechSynthesis.speak(utter)}else note('Thiết bị không hỗ trợ phát âm.',true)});
+   const pronounce=notify=>window.BWCardSpeech?.speak(word.word,'en-GB',notify);
+   bind('lis-tts',()=>pronounce(note));
+   if(!motion.startsWith('flip'))pronounce();
    bind('lis-quiz-start',safe(()=>go(1)));
    if(focus)card.focus({preventScroll:true});
    if(!studySync&&Array.from(viewed).some(i=>!seen.has(i)))syncStudy().catch(e=>{if(!closed&&get('lis-flip'))note('Chưa lưu được tiến độ. Sẽ thử lại khi chuyển thẻ hoặc bắt đầu khảo.',true)});
@@ -875,15 +878,15 @@ window.BWListening=(()=>{
    set(head(1,'Từ vựng · đạt ít nhất '+required)+'<section class="w-panel lis-quiz"><form id="lis-quiz-form">'+quiz.map((q,i)=>'<fieldset class="lis-quiz-q"><legend><span class="lis-quiz-type">Câu '+(i+1)+' · '+esc(types[q.type]||types.en_vi)+'</span>'+(q.type==='audio'?'<button type="button" class="lis-quiz-speak" data-quiz-speak="'+i+'">▶ Nghe từ</button><span class="lis-quiz-fallback" id="lis-quiz-fallback-'+i+'" hidden></span>':'<span class="lis-quiz-prompt">'+esc(q.prompt||q.word)+'</span>')+'</legend><div class="lis-options">'+q.options.map((v,j)=>'<label><input type="radio" name="q'+i+'" value="'+j+'" '+(chosen[i]===j?'checked':'')+' required><span>'+esc(v)+'</span></label>').join('')+'</div></fieldset>').join('')+'<div class="lis-quiz-footer"><p id="lis-quiz-count"></p><button type="submit" class="primary">Nộp khảo từ vựng</button></div></form></section>');
    app.querySelectorAll('[data-quiz-speak]').forEach(b=>{
     const i=Number(b.dataset.quizSpeak),q=quiz[i],fallback=()=>{const e=get('lis-quiz-fallback-'+i);if(e){e.hidden=false;e.textContent='IPA: '+(q.ipa||'Không hỗ trợ phát âm');}};
-    if(!('speechSynthesis' in window)||!('SpeechSynthesisUtterance' in window)){fallback();b.disabled=true}
-    b.onclick=()=>{if(closed)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(q.speech||q.word);u.lang='en-GB';u.rate=.9;u.onerror=e=>{if(e.error!=='canceled'&&e.error!=='interrupted')fallback()};speechSynthesis.speak(u)}catch{fallback()}};
+    if(!window.BWCardSpeech||!window.speechSynthesis||!window.SpeechSynthesisUtterance){fallback();b.disabled=true}
+    b.onclick=()=>{if(!closed)window.BWCardSpeech.speak(q.speech||q.word,'en-GB',fallback,.9)};
    });
    const count=()=>get('lis-quiz-count').textContent='Đã trả lời '+chosen.filter(x=>x!==null).length+'/'+quiz.length;
    get('lis-quiz-form').onchange=e=>{const m=e.target.name.match(/^q(\d+)$/);if(m){chosen[Number(m[1])]=Number(e.target.value);saveQuiz();count()}};
    count();
    get('lis-quiz-form').onsubmit=e=>{
     e.preventDefault();
-    if('speechSynthesis' in window)speechSynthesis.cancel();
+    window.BWCardSpeech?.stop();
     run(async()=>{
      if(chosen.some(x=>x===null))throw Error('Trả lời đủ '+quiz.length+' câu.');
      const result=await call('bw_lis_quiz_submit',{p_answers:chosen});
@@ -1065,7 +1068,7 @@ window.BWListening=(()=>{
   else if(quizSize)study();
   else throw Error('Em mở lại bài để cập nhật danh sách từ.');
   document.addEventListener('keydown',studyKeys);
-  return ()=>{closeStudio?.();closed=true;document.removeEventListener('keydown',studyKeys);get('lis-player')?.pause();get('lis-review-player')?.pause();closeDictation?.();if('speechSynthesis' in window)speechSynthesis.cancel();if(!ctx.media)media.close()};
+  return ()=>{closeStudio?.();closed=true;document.removeEventListener('keydown',studyKeys);get('lis-player')?.pause();get('lis-review-player')?.pause();closeDictation?.();window.BWCardSpeech?.stop();if(!ctx.media)media.close()};
  }
  return {is,part,offset,displayReport,catalog,teacherProgress,mount,fullTest,evidenceScript};
 })();

@@ -35,6 +35,20 @@ function response(name,args){
 async function study(browser,mobile){
  const p=await browser.newPage({viewport:{width:mobile?390:1366,height:844},isMobile:mobile,hasTouch:mobile,reducedMotion:'reduce'});
  p.setDefaultTimeout(5000);
+ // Leave each utterance pending so rapid navigation exposes any speech queue.
+ await p.addInitScript(()=>{
+  window.spoken=[];
+  window.speechQueue=[];
+  window.SpeechSynthesisUtterance=class{constructor(text){this.text=text}};
+  Object.defineProperty(window,'speechSynthesis',{value:{
+   cancel(){window.speechQueue.length=0},
+   speak(u){window.spoken.push(u.text);window.speechQueue.push(u.text)}
+  }});
+ });
+ const checkSpeech=async(words,active=true)=>{
+  assert.deepEqual(await p.evaluate(()=>window.spoken),words);
+  assert.deepEqual(await p.evaluate(()=>window.speechQueue),active?words.slice(-1):[]);
+ };
  const errors=[],calls=[],files=[];
  p.on('pageerror',e=>errors.push(e.message));
  let resume;
@@ -112,10 +126,16 @@ async function study(browser,mobile){
   await p.click('#vv-video');await wait('[data-video-index]');
   assert(!files.includes('/flashcard-photos.js'));
   await p.click('#vc-back');await p.click('#vv-cards');await p.click('[data-study-mode=cards]');
-  await wait('#flip');await p.click('#next-card');
+  await wait('#flip');await checkSpeech(['term0']);
+  await p.click('#flip');await p.click('#flip');await checkSpeech(['term0']);
+  await p.click('#next-card');
   await p.waitForFunction(()=>document.querySelector('#card-position')?.textContent.startsWith('2 '));
+  await checkSpeech(['term0','term1']);
+  await p.keyboard.press('ArrowLeft');await p.keyboard.press('ArrowRight');
+  await p.click('#speak-card');await checkSpeech(['term0','term1','term0','term1','term1']);
   assert.equal(files.filter(x=>x==='/flashcard-photos.js').length,1);
   await p.reload();await wait('#flip');
+  await checkSpeech(['term1']);
   assert.equal(await p.textContent('#card-position'),'2 / 15');
   assert.equal(calls.filter(x=>x==='bw_class_start').length,1);
   await p.click('#quiz-start');
@@ -124,6 +144,7 @@ async function study(browser,mobile){
    await p.click(i<14?'#next-q':'#submit-q');
   }
   await wait('.pill.pass');
+  await checkSpeech(['term1'],false);
   assert.equal(await p.textContent('.score'),'10/15');
   assert.equal(calls.filter(x=>x==='ev_submit').length,1);
   await goto('/ie11/writing/essay~task');await wait('#essay');
@@ -133,6 +154,7 @@ async function study(browser,mobile){
    files.length=0;
    await goto('/ie11/'+skill+'/vol7test1'+(skill==='reading'?'passage':'part')+'1');
    await wait('#lis-flip');
+   await checkSpeech(['term0']);
    assert(files.includes('/flashcard-photos.js'));
    assert.equal(files.includes('/listening-sheet.css'),skill==='listening');
    assert.equal(files.includes('/listening-dictation.js'),skill==='listening');
@@ -140,9 +162,13 @@ async function study(browser,mobile){
    assert(await p.isDisabled('#lis-quiz-start'));
    await p.click('#lis-next');await p.click('#lis-flip');
    assert((await p.textContent('#lis-flip')).includes('meaning1'));
+   await checkSpeech(['term0','term1']);
+   await p.click('#lis-tts');await p.click('#lis-prev');
+   await checkSpeech(['term0','term1','term1','term0']);
    assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
    await p.click('#lis-back');
    await wait('#vol-books [data-volume="7"][aria-pressed=true]');
+   await checkSpeech(['term0','term1','term1','term0'],false);
    const books=p.locator('#vol-books button');
    assert.deepEqual(await books.allTextContents(),Array.from({length:9},(_,i)=>'VOL '+(i+1)));
    assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
