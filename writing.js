@@ -109,7 +109,7 @@ function renderStudent(){
  '<h2 style="margin-bottom:12px">Bài được giao</h2><div class="w-list">'+(list.map(a=>{
    const v=myVersions(a.id),latest=v[0],next=latest?latest.version+1:1,can=!latest&&a.published||latest?.returned_at&&latest.rewrite_required;
    const saved=can&&get(draftKey(a.id,next));
-   return '<div class="w-item"><div><h3>'+esc(a.title)+'</h3><p>'+taskLabel(a)+' · '+(a.published?'Đang mở':'Đã ẩn')+(latest?' · Lần '+latest.version:'')+'</p>'+deadlineNote(a)+tag(latest)+' '+deadlineStatus(a,v)+(saved?' <span class="w-tag">Có bản nháp</span>':'')+'</div><div class="w-actions">'+(latest?'<button type="button" data-review="'+esc(a.id)+'">Xem bài / nhận xét</button>':'')+(can?'<button class="primary" type="button" data-write="'+esc(a.id)+'">'+(latest?'Viết lại':saved?'Tiếp tục làm':'Làm bài')+'</button>':'')+'</div></div>';
+   return '<div class="w-item"><div><h3>'+esc(a.title)+'</h3><p>'+taskLabel(a)+' · '+(a.published?'Đang mở':'Đã ẩn')+(latest?' · Lần '+latest.version:'')+'</p>'+deadlineNote(a)+tag(latest)+' '+deadlineStatus(a,v)+(saved?' <span class="w-tag draft">Có bản nháp</span>':'')+'</div><div class="w-actions">'+(latest?'<button type="button" data-review="'+esc(a.id)+'">Xem bài / nhận xét</button>':'')+(can?'<button class="primary" type="button" data-write="'+esc(a.id)+'">'+(latest?'Viết lại':saved?'Tiếp tục làm':'Làm bài')+'</button>':'')+'</div></div>';
  }).join('')||'<div class="w-panel w-muted">Chưa có đề Writing được mở.</div>')+'</div>');
  bind('link-class',loginStudent);
  bind('refresh-student',()=>run(studentDashboard));

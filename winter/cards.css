@@ -1,0 +1,68 @@
+/* Catalogue surfaces only. Keep the original type, spacing and control sizes. */
+@media screen {
+ body[data-page] {
+  --ice-face:linear-gradient(160deg,#fbfcff 4%,#eff8ff 49%,#dff3ff);
+  --ice-edge:#0a1738;
+  --ice-lift:6px 7px 0 #c3edff,5px 12px 18px #010e2647;
+  --ice-radius:22px;
+  --book-light:radial-gradient(ellipse at 50% 46%,#fffce6 5%,#fff1c0 58%,#ffda84 100%);
+ }
+ @media(max-width:780px){
+  body[data-page]{--ice-lift:4px 5px 0 #c3edff,3px 9px 14px #010e2644;--ice-radius:19px}
+ }
+
+ /* The shelf is the outer card in VOL/Cambridge. Its nested test stays flat. */
+ body[data-page] main :is(#w-app,#practice-app) :is(.w-list,.wb-catalog-grid) > :is(.w-item,.wb-test),
+ body[data-page] main #practice-app :is(.wb-test,.wb-catalog-bar,.wb-mode-wrap,.bw-grid:not(.bw-shelf-view)>.bw-test),
+ body[data-page] main #practice-app :is(#vol-panel,#cam-panel):has(.bw-shelf),
+ body[data-page] main #class-app :is(.t-card,.t-skill,.ve-card),
+ body[data-page] main #app :is(.vc-list-head,.vc-mode,.vc-item),
+ body[data-page=foundation] main #app .panel:is(.hero,:has(>.path)),
+ body[data-page=speaking] main #stage :is(.start,.demos){
+  --night-paper:var(--ice-lift);
+  --ink:var(--ice-edge);
+  --muted:#354968;
+  color:var(--ink);
+  background:var(--ice-face);
+  border-color:var(--ice-edge);
+  border-radius:var(--ice-radius);
+  box-shadow:var(--ice-lift);
+ }
+ body[data-page] main :is(#app,#class-app) :is(.t-card,.t-skill,.ve-card,.vc-mode,.vc-video-item):hover:not(:disabled){
+  background:linear-gradient(155deg,#fff,#ceefff);
+ }
+ body[data-page] main #app .vc-item.is-completed{
+  background:linear-gradient(160deg,#f8fffe,#dcf6ec);
+  border-color:#225c52;
+ }
+ body[data-page] main :is(#app,#class-app) :is(.t-card,.t-skill,.ve-card,.vc-mode,.vc-video-item):active:not(:disabled){
+  box-shadow:2px 2px #b8e7fc;
+ }
+ body[data-page=foundation] #app .path .tile{border-radius:12px}
+ body[data-page=foundation] #app .path .tile:not(:disabled):not(.active){background:var(--ice-face)}
+ body[data-page=foundation] #app .path .tile.active{background:var(--book-light)}
+ body[data-page=foundation] #app .path .tile:not(:disabled):hover{background:#fff2c2}
+
+ /* Keep status labels distinct, including an unsubmitted assignment with a draft. */
+ #w-app .w-item .w-tag{background:#d1eaff;color:#17355a;white-space:normal}
+ #w-app .w-item .w-tag.rewrite{background:#ffe2ef;color:#9f1744}
+ #w-app .w-item .w-tag.draft{background:#cef6fa;color:#123b55}
+ #w-app .w-item .w-tag.done{background:#d6f6ea;color:#075f4b}
+ #w-app .w-item .w-tag.wait{background:#fff1d4;color:#835106}
+
+ body[data-page] main :is(#w-app,#practice-app,#app,#stage) :is(.w-item,.wb-test,.vc-item,.start,.hero) button.primary,
+ body[data-page] main #practice-app :is(.bw-test [data-full],.bw-shelf-view .bw-unit[data-shelf-part] .bw-enter),
+ body[data-page] main :is(#class-app,#app) :is(.t-arrow,.vc-mode-arrow){
+  background:var(--book-light);
+  color:var(--ice-edge);
+  border-color:var(--ice-edge);
+  box-shadow:3px 3px 0 var(--ice-edge),inset 0 0 0 2px #fff9de90,0 0 14px #ffd57075;
+ }
+ body[data-page] main :is(#w-app,#practice-app,#app,#stage) :is(.w-item,.wb-test,.vc-item,.start,.hero) button.primary:hover:not(:disabled),
+ body[data-page] main #practice-app .bw-test :is([data-full],.bw-unit[data-shelf-part] .bw-enter):hover{
+  background:linear-gradient(#fff5be,#ffcf67);
+ }
+ body[data-page] main :is(#w-app,#practice-app,#app,#stage) :is(.w-item,.wb-test,.vc-item,.start,.hero) button.primary:active:not(:disabled){
+  box-shadow:1px 1px var(--ice-edge);
+ }
+}
