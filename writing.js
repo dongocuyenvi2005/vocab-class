@@ -121,9 +121,106 @@ function renderStudent(){
 function promptHTML(a,compose=false){
  return '<div class="w-prompt" id="locked-prompt"><div class="w-prompt-title">IELTS WRITING '+taskLabel(a).toUpperCase()+'</div>'+(compose?String(a.prompt||'').split(/(\r?\n)/).map(line=>/^(?:To what extent|Do you agree|Discuss both views|What (?:are|is|can|could|should)|Why (?:do|does|is|are)|Is this a positive|Does this|Do the advantages|Summari[sz]e the information)\b/i.test(line.trim())?'<span class="w-main-question">'+esc(line)+'</span>':esc(line)).join(''):esc(a.prompt))+(validImage(a.image_data)?'<img src="'+esc(a.image_data)+'" alt="Hình ảnh đề bài" draggable="false">':'')+'</div>';
 }
+function protectPrompt(el){
+ for(const evt of ['copy','cut','contextmenu','dragstart','selectstart'])el.addEventListener(evt,e=>e.preventDefault());
+}
 function lockPrompt(){
- const e=$('locked-prompt');if(!e)return;
- for(const evt of ['copy','cut','contextmenu','dragstart','selectstart'])e.addEventListener(evt,x=>x.preventDefault());
+ const prompt=$('locked-prompt');if(!prompt)return;
+ protectPrompt(prompt);
+ const image=prompt.querySelector('img');
+ if(!image)return;
+ const enable=()=>{
+  if(!image.naturalWidth)return;
+  const zoom=document.createElement('button');
+  zoom.type='button';zoom.className='w-open-image';
+  zoom.setAttribute('aria-haspopup','dialog');
+  zoom.setAttribute('aria-label','Phóng to hình đề bài');
+  zoom.innerHTML='<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M7 10h6m-3-3v6"/></svg>Phóng to';
+  prompt.querySelector('.w-prompt-title').append(zoom);
+  image.classList.add('w-zoomable');
+  zoom.onclick=image.onclick=()=>viewPromptImage(image);
+ };
+ if(image.complete)enable();else image.addEventListener('load',enable,{once:true});
+}
+function viewPromptImage(source){
+ // Keep the original prompt, editor and draft in place under the native dialog.
+ const viewer=$('w-zoom-template').content.firstElementChild.cloneNode(true);
+ const stage=viewer.querySelector('.w-zoom-stage'),image=source.cloneNode(false);
+ const minus=viewer.querySelector('[data-minus]'),plus=viewer.querySelector('[data-plus]');
+ const percent=viewer.querySelector('output'),points=new Map();
+ let scale=1,x=0,y=0;
+ const clamp=(n,limit)=>Math.max(-limit,Math.min(n,limit));
+ function draw(){
+  const w=stage.clientWidth,h=stage.clientHeight;
+  const fit=Math.min(w/source.naturalWidth,h/source.naturalHeight)*scale;
+  x=clamp(x,Math.max(0,(source.naturalWidth*fit-w)/2));
+  y=clamp(y,Math.max(0,(source.naturalHeight*fit-h)/2));
+  image.style.transform='translate('+x+'px,'+y+'px) scale('+scale+')';
+  stage.classList.toggle('can-pan',scale>1);
+  const label=Math.round(scale*100)+'%';
+  if(percent.textContent!==label)percent.textContent=label;
+  minus.disabled=scale<=1;plus.disabled=scale>=4;
+ }
+ // Coordinates are relative to the centre of the fitted image. Keep the
+ // selected detail under the mouse or the midpoint of the two fingers.
+ function zoom(next,from={x:0,y:0},to=from){
+  const target=Math.max(1,Math.min(4,next));
+  x=to.x+(x-from.x)*target/scale;
+  y=to.y+(y-from.y)*target/scale;
+  scale=target;draw();
+ }
+ function position(e){
+  const r=stage.getBoundingClientRect();
+  return {x:e.clientX-r.left-r.width/2,y:e.clientY-r.top-r.height/2};
+ }
+ const middle=(a,b)=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2});
+ const distance=(a,b)=>Math.max(1,Math.hypot(a.x-b.x,a.y-b.y));
+ stage.onpointerdown=e=>{
+  if(e.button!==0||points.size>=2)return;
+  stage.setPointerCapture(e.pointerId);
+  points.set(e.pointerId,position(e));
+ };
+ stage.onpointermove=e=>{
+  const prev=points.get(e.pointerId);if(!prev)return;
+  const next=position(e);
+  points.set(e.pointerId,next);
+  if(points.size===1){if(scale>1)zoom(scale,prev,next);return;}
+  const [a,b]=points.values(),other=a===next?b:a;
+  zoom(scale*distance(next,other)/distance(prev,other),middle(prev,other),middle(next,other));
+ };
+ stage.onpointerup=stage.onpointercancel=stage.onlostpointercapture=e=>points.delete(e.pointerId);
+ stage.addEventListener('wheel',e=>{
+  e.preventDefault();
+  const delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?stage.clientHeight:1);
+  zoom(scale*Math.exp(-delta*.002),position(e));
+ },{passive:false});
+ stage.ondblclick=e=>zoom(scale>1?1:2,position(e));
+ minus.onclick=()=>zoom(scale-.5);
+ plus.onclick=()=>zoom(scale+.5);
+ viewer.querySelector('[data-fit]').onclick=()=>zoom(1);
+ viewer.querySelector('[data-close]').onclick=()=>viewer.close();
+ viewer.onclick=e=>{if(e.target===viewer)viewer.close()};
+ viewer.onkeydown=e=>{
+  if(e.metaKey||e.ctrlKey||e.altKey)return;
+  switch(e.key){
+   case '+':case '=':zoom(scale+.5);break;
+   case '-':zoom(scale-.5);break;
+   case '0':zoom(1);break;
+   case 'ArrowLeft':x+=60;draw();break;
+   case 'ArrowRight':x-=60;draw();break;
+   case 'ArrowUp':y+=60;draw();break;
+   case 'ArrowDown':y-=60;draw();break;
+   default:return;
+  }
+  e.preventDefault();
+ };
+ protectPrompt(stage);
+ stage.append(image);
+ document.body.append(viewer);
+ const resize=new ResizeObserver(draw);
+ viewer.onclose=()=>{resize.disconnect();viewer.remove()};
+ viewer.showModal();
+ resize.observe(stage);draw();
 }
 function lockEssay(el){
  const blocked=()=>note('Em cần tự gõ bài viết. Dán văn bản hoặc kéo thả nội dung không được phép.',true);
