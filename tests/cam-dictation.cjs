@@ -80,9 +80,24 @@ async function run(browser,width,teacher=false){
  const fits=async()=>assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  try{
   await p.goto(origin+'/practice?skill=listening'+(teacher?'&class='+classId:''));
-  await wait('#tab-cam');assert(!calls.length);await fits();
+  await wait('#listening-menu');assert(!calls.length);await fits();
+  assert.deepEqual(await p.locator('#listening-menu strong').allTextContents(),['Làm đề','Dictation']);
+  assert(!await p.isVisible('.cam-tabs')&&!await p.isVisible('#vol-panel')&&!await p.isVisible('#cam-panel'));
+  await p.click('#lis-exams');await wait('#vol-panel');
+  assert.equal(await p.textContent('.w-head h1'),'Làm đề');
+  assert.deepEqual(await p.locator('.cam-tabs button').allTextContents(),['VOL','CAMBRIDGE IELTS']);
+  assert.equal(new URL(p.url()).searchParams.get('series'),'vol');
   await p.click('#tab-cam');assert.equal(await p.locator('[data-mode=dictation]').count(),0);
-  await p.click('#tab-dictation');await wait('#cam-drill-intro');
+  await p.reload();await wait('#tab-cam[aria-pressed=true]');assert(!calls.length);
+  await p.click('#listening-up');await wait('#listening-menu');
+  assert.equal(new URL(p.url()).searchParams.get('series'),null);
+  if(width===1366){
+   await p.goBack();await wait('#tab-cam[aria-pressed=true]');
+   await p.goForward();await wait('#listening-menu');
+  }
+  await p.click('#lis-drills');await wait('#cam-drill-intro');
+  assert.equal(await p.textContent('.w-head h1'),'Dictation');
+  assert(!await p.isVisible('.cam-tabs')&&!await p.isVisible('#vol-panel'));
   await p.click('[data-book="21"]');await wait('[data-mode=dictation][data-open=two]');
   await p.click('[data-book="15"]');await fits();
   assert(!files.includes('/cam-dictation.js')&&!files.includes('/fixture.wav'));
@@ -99,7 +114,8 @@ async function run(browser,width,teacher=false){
    await el('next').click();assert.equal(await el('input').inputValue(),lines[1][2]);
    await p.click('#drill-copy');assert.equal(await p.evaluate(()=>window.copied),deep);
    await p.reload();await wait('.drill-report');assert.deepEqual(calls,['teacher','teacher']);
-   await p.click('#lis-back');await wait('#tab-dictation[aria-pressed=true]');
+   await p.click('#lis-back');await wait('#cam-drill-intro');
+   assert(!await p.isVisible('.cam-tabs'));
   }else{
    await wait('#lis-dictation-check:enabled');
    assert(await p.isDisabled('[data-dictation-line="2"]'));
@@ -121,7 +137,8 @@ async function run(browser,width,teacher=false){
    assert.equal(await el('input').inputValue(),'Thr');
    await p.reload();await wait('#lis-dictation-check:enabled');
    assert.equal(await el('input').inputValue(),'Thr');assert.match(await el('counter').innerText(),/2\/2/);
-   await p.click('#lis-back');await wait('#tab-dictation[aria-pressed=true]');
+   await p.click('#lis-back');await wait('#cam-drill-intro');
+   assert(!await p.isVisible('.cam-tabs'));
    await p.getByText('Tiếp tục · 1/2',{exact:true}).waitFor();
    await p.click('#cam-tests [data-mode=dictation][data-open=one][data-section="0"]');
    await wait('#lis-dictation-check:enabled');
@@ -131,7 +148,7 @@ async function run(browser,width,teacher=false){
    assert.equal(await el('input').inputValue(),'');assert.equal(attempt,2);
    await p.goto(origin+'/ie9/listening/cam15test1part1?mode=dictation');
    await wait('#bw-claim-form');assert(!await el('input').count());
-   await p.goto(origin+'/practice?skill=reading');await wait('#tab-cam');assert(!await p.locator('#tab-dictation').count());
+   await p.goto(origin+'/practice?skill=reading');await wait('#tab-cam');assert(!await p.locator('#listening-menu,#listening-up').count());
   }
   assert.deepEqual(errors,[]);
  }catch(e){console.error(width,p.url(),calls,errors,(await p.locator('body').innerText()).slice(0,420));throw e}

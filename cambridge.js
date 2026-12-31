@@ -24,43 +24,67 @@ window.BWCambridge=(()=>{
  }
  // Persist the collection in the catalogue URL. Shared lesson paths never contain a profile.
  const memory=new Map();
+ function listeningMenu(){
+   const option=(id,title,detail)=>'<button type="button" id="'+id+'" aria-label="'+title+'">'+
+     '<span class="lis-choice-art" aria-hidden="true"></span><strong>'+title+'</strong><small>'+detail+'</small>'+
+     '<span class="lis-choice-arrow" aria-hidden="true">→</span></button>';
+   return '<nav id="listening-menu" aria-label="Chọn mục Listening" hidden>'+
+     option('lis-exams','Làm đề','VOL và Cambridge IELTS')+
+     option('lis-drills','Dictation','Nghe và chép từng câu trong Cambridge IELTS')+'</nav>';
+ }
  function catalog({rows,skill,scope,profile,vol='',mountVol,teacher,loadDrills}){
-   const query=new URLSearchParams(location.search);
-   const slug=BWShort.params().get('lessonSlug')||'';
-   const m=/^cam(1[5-9]|2[01])test/.exec(slug);
+   const query=BWShort.params(),series=query.get('series');
+   const slug=query.get('lessonSlug')||query.get('fullSlug')||'';
+   const m=/^cam(1[5-9]|2[01])test/.exec(slug)||match(rows.find(a=>a.id===query.get('assignment')));
    const listening=skill==='listening';
-   const drill=listening&&(m?query.get('mode')==='dictation':query.get('series')==='dictation');
-   const state=memory.get(scope)||{cam:drill||query.get('series')==='cambridge'||!!m,drill,book:Number(m?.[1]||query.get('book'))||15,q:''};
+   // Returning from a shared lesson should land in its own shelf, not the picker.
+   const lesson=slug||query.get('assignment')||query.get('full');
+   let initial=listening?'menu':'vol';
+   if(lesson){
+     initial=m?'cambridge':'vol';
+     if(m&&listening&&query.get('mode')==='dictation')initial='dictation';
+   }else if(series==='cambridge'||series==='vol'||(listening&&series==='dictation'))initial=series;
+   const state=memory.get(scope)||{
+     view:initial,book:Number(m?.[1]||query.get('book'))||15,q:'',
+     get drill(){return this.view==='dictation'},
+     get cam(){return this.view==='cambridge'||this.drill}
+   };
    const progress=new Map();
    let loading=false,loaded=false;
    memory.set(scope,state);
    const books=Array.from(new Set(rows.map(a=>Number(match(a)[1])))).sort((a,b)=>a-b);
    if(!books.includes(state.book))state.book=books[0]||15;
-   const html='<div class="cam-tabs" role="group" aria-label="Bộ đề"><button type="button" aria-controls="vol-panel" id="tab-vol">VOL</button><button type="button" aria-controls="cam-panel" id="tab-cam">CAMBRIDGE IELTS</button>'+
-     (listening?'<button type="button" aria-controls="cam-panel" id="tab-dictation">Dictation</button>':'')+'</div>'+
+   const html=(listening?listeningMenu():'')+
+     '<div class="cam-tabs" role="group" aria-label="Bộ đề"><button type="button" aria-controls="vol-panel" id="tab-vol">VOL</button><button type="button" aria-controls="cam-panel" id="tab-cam">CAMBRIDGE IELTS</button></div>'+
      '<section id="vol-panel" aria-labelledby="tab-vol">'+vol+'</section>'+
      '<section id="cam-panel" aria-labelledby="tab-cam" hidden>'+
-     (listening?'<p id="cam-drill-intro" hidden><strong>Dictation · Cambridge IELTS</strong>Chép từng câu dẫn chứng. Bài tự luyện không tính điểm Listening.</p>':'')+
+     (listening?'<p id="cam-drill-intro" hidden><strong id="cam-drill-title">Cambridge IELTS</strong>Nghe và chép từng câu. Bài tự luyện không tính điểm Listening.</p>':'')+
      '<div class="cam-tools"><div id="cam-books">'+
      books.map(b=>'<button type="button" data-book="'+b+'">CAM '+b+'</button>').join('')+
      '</div><input type="search" id="cam-search" aria-label="Tìm đề Cambridge" placeholder="Tìm bài trong tất cả sách…" value="'+esc(state.q)+'"></div>'+
      '<div id="cam-tests" class="bw-grid"></div></section>';
-   function activate(){
-     $('tab-vol').setAttribute('aria-pressed',String(!state.cam));
-     $('tab-cam').setAttribute('aria-pressed',String(state.cam&&!state.drill));
+   function activate(push=false){
+     const menu=state.view==='menu';
+     $('tab-vol').setAttribute('aria-pressed',String(state.view==='vol'));
+     $('tab-cam').setAttribute('aria-pressed',String(state.view==='cambridge'));
      if(listening){
-       $('tab-dictation').setAttribute('aria-pressed',String(state.drill));
+       const title=menu?'Listening':state.drill?'Dictation':'Làm đề';
+       $('practice-app').querySelector('.w-head h1').textContent=title;
+       $('listening-menu').hidden=!menu;
+       $('listening-up').hidden=menu;
+       $('tab-vol').parentElement.hidden=menu||state.drill;
        $('cam-drill-intro').hidden=!state.drill;
-       $('cam-panel').setAttribute('aria-labelledby',state.drill?'tab-dictation':'tab-cam');
+       $('cam-panel').setAttribute('aria-labelledby',state.drill?'cam-drill-title':'tab-cam');
        if(state.drill)void refreshDrills();
      }
-     $('vol-panel').hidden=state.cam;$('cam-panel').hidden=!state.cam;
-     if(!state.cam&&mountVol){mountVol($('vol-panel'));mountVol=null}
+     $('vol-panel').hidden=state.view!=='vol';$('cam-panel').hidden=!state.cam;
+     if(state.view==='vol'&&mountVol){mountVol($('vol-panel'));mountVol=null}
      const u=new URL(location.href);
      if(!/^\/practice(?:\.html)?\/?$/.test(u.pathname))return;
-     if(state.cam){u.searchParams.set('series',state.drill?'dictation':'cambridge');u.searchParams.set('book',state.book)}
-     else{u.searchParams.delete('series');u.searchParams.delete('book')}
-     if(location.href!==u.href)history.replaceState(null,'',u.href);
+     if(state.cam||listening&&!menu)u.searchParams.set('series',state.view);
+     else u.searchParams.delete('series');
+     if(state.cam)u.searchParams.set('book',state.book);else u.searchParams.delete('book');
+     if(location.href!==u.href)history[push?'pushState':'replaceState'](null,'',u.href);
    }
    async function refreshDrills(){
      if(teacher||!loadDrills||loading||loaded||!/^\/practice(?:\.html)?\/?$/.test(location.pathname))return;
@@ -135,13 +159,28 @@ window.BWCambridge=(()=>{
      const search=$('cam-search');
      if(!teacher)shelf=window.BWBookShelf?.mount($('cam-tests'),$('cam-books'),scope+':cam',name(skill),()=>{state.q=search.value='';draw()});
      let timer;
-     const choose=tab=>{
-       clearTimeout(timer);state.cam=tab!=='vol';state.drill=tab==='dictation';
-       activate();if(state.cam)draw();
+     const choose=view=>{
+       clearTimeout(timer);
+       const enter=state.view==='menu',previousView=state.view;
+       state.view=view;
+       if(enter)state.q=search.value='';
+       const changeLevel=enter||view==='menu';
+       activate(changeLevel);if(state.cam)draw();
+       if(changeLevel){
+         const focus=view==='menu'?$(previousView==='dictation'?'lis-drills':'lis-exams'):$('listening-up');
+         focus.focus({preventScroll:true});window.scrollTo(0,0);
+       }
      };
      $('tab-vol').onclick=()=>choose('vol');
-     $('tab-cam').onclick=()=>choose('cam');
-     if(listening)$('tab-dictation').onclick=()=>choose('dictation');
+     $('tab-cam').onclick=()=>choose('cambridge');
+     if(listening){
+       const up=document.createElement('button');
+       up.type='button';up.id='listening-up';up.textContent='← Listening';
+       up.onclick=()=>choose('menu');
+       $('practice-app').querySelector('.w-head .w-actions').prepend(up);
+       $('lis-exams').onclick=()=>choose('vol');
+       $('lis-drills').onclick=()=>choose('dictation');
+     }
      $('cam-books').onclick=e=>{const b=e.target.closest('[data-book]');if(!b)return;clearTimeout(timer);state.book=Number(b.dataset.book);state.q=search.value='';activate();draw()};
      search.oninput=()=>{
        clearTimeout(timer);state.q=search.value;
@@ -152,7 +191,7 @@ window.BWCambridge=(()=>{
        const button=e.target.closest('button');if(!button)return;
        const d=button.dataset, row=rows.find(a=>a.id===(d.open||d.result||d.share||d.publish||d.preview));
        if(!row)return;
-       state.book=Number(match(row)[1]);state.cam=true;action(button,row);
+       state.book=Number(match(row)[1]);action(button,row);
      };
      activate();if(state.cam)draw();
    }

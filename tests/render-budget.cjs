@@ -57,9 +57,10 @@ test('background rests under login, menus and typing, and wakes on return',async
   await page.click('#bw-claim-form button');await page.waitForSelector('#account.online');
   await playing();
   await page.goto(origin+'/practice?skill=listening&series=dictation');
-  await page.waitForSelector('#tab-dictation[aria-pressed=true]');
+  await page.waitForSelector('#cam-drill-intro');
+  assert(!await page.isVisible('.cam-tabs'));
   assert.equal(await page.locator('#vol-books').count(),0);
-  await page.click('#tab-vol');await page.waitForSelector('#vol-books');await playing();
+  await page.click('#listening-up');await page.click('#lis-exams');await page.waitForSelector('#vol-books');await playing();
   await page.focus('#bw-find');await settled();
   await page.locator('#bw-find').blur();await playing();
   await page.click('#menu-toggle');await page.waitForSelector('#site-menu[open]');await settled();
