@@ -141,9 +141,26 @@ window.BWClass=(()=>{
    return {record,attach,flush,pending};
  })();
  async function profile(db,id=get()){foundationVisibility(null);if(!id?.code)return null;const p=await rpc(db,'bw_class_profile',{p_code:id.code});foundationVisibility(p);window.BWSidebar?.student(db,p,id.code);if(p?.active&&get()?.code===id.code)flashProgress.attach(db);return {...p,code:id.code};}
+ // Only reuse public option labels. A successfully refreshed list (including
+ // an empty one) supersedes the deployment snapshot on this device.
+ const directoryKey='bw-public-classes-v1:'+window.VOCAB_CONFIG?.url;
+ function publicOptions(value){
+  if(!Array.isArray(value)||!value.every(c=>typeof c?.id==='string'&&c.id&&typeof c.name==='string'&&c.name))return null;
+  return value.map(({id,name})=>({id,name}));
+ }
+ function initialClasses(){
+  const initial=publicOptions(window.VOCAB_CONFIG?.publicClassHints);
+  if(!initial)return null;
+  try{return publicOptions(JSON.parse(localStorage.getItem(directoryKey)))??initial}
+  catch{return initial}
+ }
+ function rememberClasses(rows){
+  if(!window.VOCAB_CONFIG?.publicClassHints)return;
+  try{localStorage.setItem(directoryKey,JSON.stringify(rows))}catch{}
+ }
  // A same-origin public list avoids a separate connection and CORS preflight
  // for each sign-in. Keep direct RPC available on static previews and outages.
- async function classList(db){
+ async function classList(db,background){
   const path=window.VOCAB_CONFIG?.classListPath;
   if(!path||navigator.onLine===false)return rpc(db,'bw_class_list');
   // Keep the first valid result on slow connections. Never cancel a usable
@@ -153,12 +170,16 @@ window.BWClass=(()=>{
   async function cached(){
    const res=await fetch(path,{credentials:'omit',referrerPolicy:'no-referrer',signal:controller.signal});
    if(!res.ok||!res.headers.get('content-type')?.includes('application/json'))throw Error();
-   const list=await res.json();
-   if(!Array.isArray(list)||!list.every(c=>typeof c?.id==='string'&&typeof c.name==='string')||
-     (linkClass()&&!list.some(c=>c.id===linkClass())))throw Error();
+   const list=publicOptions(await res.json());
+   if(!list||(linkClass()&&!list.some(c=>c.id===linkClass())))throw Error();
    return list;
   }
   const edge=cached();
+  // A displayed picker does not need a competing request on slow networks.
+  if(background){
+   try{return await edge}catch{return rpc(db,'bw_class_list')}
+   finally{clearTimeout(deadline)}
+  }
   let timer;
   const backup=new Promise(resolve=>{
    timer=setTimeout(resolve,5500);
@@ -175,28 +196,76 @@ window.BWClass=(()=>{
   const plain=/^\/(hoc|practice|writing)(?:\.html)?\/?$/.test(location.pathname)
     && [...new URLSearchParams(location.search).keys()].every(key=>key==='skill');
   if(plain&&!existing?.code){location.replace('/');return}
-  // The name field can be used during the initial lookup. Never submit a
-  // stale class list or replace an in-progress name when the request finishes.
   host.innerHTML='<div class="head"><h1>Học sinh</h1></div><div class="panel narrow stack"><h2>Chọn lớp và nhập tên</h2><form class="stack" id="bw-claim-form"><label><span class="label">Lớp</span><select required disabled name="class"><option value="">Đang tải lớp…</option></select></label><label><span class="label">Họ và tên</span><input required name="name" maxlength="100" minlength="2" autocomplete="name" value="'+esc(existing?.name||'')+'"></label><button class="primary" type="submit" disabled>Bắt đầu học</button></form><small>Nhập đúng họ tên trong danh sách lớp. Có thể đăng nhập bằng tên trên bất kỳ thiết bị nào.</small></div>';
   const form=host.querySelector('#bw-claim-form'),select=form.elements.namedItem('class'),submit=form.querySelector('button');
-  if(options.submitLabel)submit.textContent=options.submitLabel;
-  form.onsubmit=e=>e.preventDefault();
-  try{
-   const classes=await classList(db);
+  const target=linkClass(),startLabel=options.submitLabel||submit.textContent;
+  const available=rows=>!!rows?.length&&(!target||rows.some(c=>c.id===target));
+  let current=null,busy=false;
+  function showClasses(rows){
    if(!form.isConnected)return;
-   const target=linkClass();
-   select.innerHTML='<option value="">Chọn lớp</option>'+classes.map(c=>'<option value="'+esc(c.id)+'"'+(String(c.id)===target?' selected':'')+'>'+esc(c.name)+'</option>').join('');
-   select.disabled=false;submit.disabled=false;
-  }catch(e){
-   if(!form.isConnected)return;
-   select.options[0].textContent='Chưa tải được lớp';
-   submit.type='button';submit.textContent='Thử lại';submit.disabled=false;
-   submit.onclick=()=>{notify('');login(db,host,onLogin,notify,{...existing,name:form.elements.namedItem('name').value},options)};
-   notify(e.message||String(e));return;
+   if(current&&rows.length===current.length&&rows.every((c,i)=>c.id===current[i].id&&c.name===current[i].name))return;
+   const choice=current?select.value:target;
+   current=rows;
+   const ready=available(rows);
+   select.replaceChildren(new Option(ready?'Chọn lớp':target?'Lớp trong link chưa mở':'Chưa có lớp đang mở',''),
+    ...rows.map(c=>{
+     const option=new Option(c.name,c.id);
+     option.disabled=!ready;
+     return option;
+    }));
+   if(rows.some(c=>c.id===choice))select.value=choice;
+   select.disabled=busy||!rows.length;
+   submit.type=ready?'submit':'button';
+   submit.textContent=ready?startLabel:'Thử lại';
+   submit.disabled=busy;
+   submit.onclick=ready?null:retry;
   }
-  const bind=(id,fn)=>{const f=document.getElementById(id);f.onsubmit=async e=>{e.preventDefault();const b=f.querySelector('button');if(b.disabled)return;b.disabled=true;options.busy?.(true);try{await fn(new FormData(f))}catch(x){notify(x.message||String(x))}finally{b.disabled=false;options.busy?.(false)}}};
-  bind('bw-claim-form',async f=>{if(linkClass()&&String(f.get('class'))!==linkClass())throw Error('Link này dành cho lớp khác. Hãy chọn đúng lớp được giao bài.');const enteredName=clean(f.get('name'));const secret=existing?.code&&!existing.roster_id&&clean(existing.name).toLowerCase()===enteredName.toLowerCase()?existing.code:code();const p=await rpc(db,'bw_class_claim',{p_class:String(f.get('class')),p_name:clean(f.get('name')),p_code:secret});const id={...p,code:secret};foundationVisibility(id);if(!save(id))notify('Trình duyệt không lưu được hồ sơ. Lần sau hãy nhập lại tên.');window.BWSidebar?.student(db,id,secret);flashProgress.attach(db);await onLogin(id)});
-
+  function retry(){
+   notify('');
+   login(db,host,onLogin,notify,{...existing,name:form.elements.namedItem('name').value},options);
+  }
+  form.onsubmit=async e=>{
+   e.preventDefault();
+   if(busy||submit.disabled||select.disabled||!select.value)return;
+   const classId=select.value;
+   if(target&&classId!==target){notify('Link này dành cho lớp khác. Hãy chọn đúng lớp được giao bài.');return}
+   const enteredName=clean(form.elements.namedItem('name').value);
+   const secret=existing?.code&&!existing.roster_id&&clean(existing.name).toLowerCase()===enteredName.toLowerCase()?existing.code:code();
+   busy=true;submit.disabled=select.disabled=true;options.busy?.(true);
+   try{
+    // Even on a cold visit, submit the chosen ID straight to the server.
+    // Its active class and roster checks are authoritative, not the hints.
+    const p=await rpc(db,'bw_class_claim',{p_class:classId,p_name:enteredName,p_code:secret});
+    if(!form.isConnected)return;
+    if(!p?.active||p.class_id!==classId)throw Error('Không xác nhận được lớp. Hãy chọn lại lớp đang mở.');
+    const id={...p,code:secret};
+    foundationVisibility(id);
+    if(!save(id))notify('Trình duyệt không lưu được hồ sơ. Lần sau hãy nhập lại tên.');
+    window.BWSidebar?.student(db,id,secret);
+    flashProgress.attach(db);
+    await onLogin(id);
+   }catch(x){notify(x.message||String(x))}
+   finally{busy=false;submit.disabled=false;select.disabled=!current?.length;options.busy?.(false)}
+  };
+  const initial=initialClasses();
+  if(available(initial))showClasses(initial);
+  async function refresh(){
+   try{
+    const rows=publicOptions(await classList(db,!!current));
+    if(!rows)throw Error('Không đọc được danh sách lớp.');
+    rememberClasses(rows);
+    showClasses(rows);
+   }catch(e){
+    if(!form.isConnected||current)return;
+    select.options[0].textContent='Chưa tải được lớp';
+    submit.type='button';submit.textContent='Thử lại';submit.disabled=false;
+    submit.onclick=retry;
+    notify(e.message||String(e));
+   }
+  }
+  // Do not keep the calling screen busy while a refresh is in flight.
+  if(current)void refresh();
+  else await refresh();
  }
  return {loadAssets,get,save,clear,code,profile,login,rpc,esc,clean,foundationAllowed,foundationVisibility,linkClass,matchesLinkClass,studentLink,copyLink,flashProgress};
 })();
