@@ -62,7 +62,9 @@
  }
  /* Companion actions use the same corners without changing their colours. */
  body[data-page] main :is(#w-app,#practice-app) :is(.w-item .w-actions,.wb-test-actions) button,
- body[data-page] main #app :is(.vc-item-actions button,#resume-study),
+ body[data-page] main #app :is(.vc-item-actions button,#resume-study,#quiz-start,#relearn,#retry),
+ body[data-page] main #practice-app :is(#lis-quiz-start,#bk-start,#listen-part),
+ body[data-page] main #bw-claim-form button.primary,
  body[data-page=foundation] main #app button:is([data-act=start],[data-act=read],[data-act=retry]),
  body[data-page=speaking] main #stage .start .actions button{
   border-radius:var(--ice-action-radius);
