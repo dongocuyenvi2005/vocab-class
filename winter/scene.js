@@ -136,7 +136,8 @@ function watchPause(change,campus){
 }
 
 // The homepage plane as a small vector cursor. Its nose stays at (1, 2).
-// Inheritance leaves link, editing, zoom, drag and busy cursors intact.
+// Share one cursor across the page and its controls. Leave editing, zoom,
+// drag and unavailable states to their own rules.
 function installPaperPlane(){
  const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="32" height="22" viewBox="0 0 32 22">
   <defs>
@@ -154,7 +155,14 @@ function installPaperPlane(){
  </svg>`;
  const style=document.createElement('style');
  style.textContent=`@media screen and (any-pointer:fine) and (forced-colors:none){
-  html,body{cursor:url("data:image/svg+xml,${encodeURIComponent(svg)}") 1 2,auto}
+  :root{--bw-plane:url("data:image/svg+xml,${encodeURIComponent(svg)}") 1 2,auto}
+  html,body{cursor:var(--bw-plane)}
+  :where(a,button,summary,select,label,[role=button],[role=link],[role=tab],[role=menuitem],
+   input:is([type=button],[type=submit],[type=reset],[type=image],[type=checkbox],[type=radio],[type=range],[type=file]),
+   [data-side],[data-ve-token],.bw-over-mascot,.w-link,.w-image-paste,.wb-choice,
+   .lis-review-chip:is(.wrong,.blank),.vv-focus,.vc-video-item
+  ):not(:disabled,[aria-disabled=true],[aria-busy=true],.w-zoomable,.w-zoom-stage),
+  input[type=file]:enabled::file-selector-button{cursor:var(--bw-plane)!important}
   :where([contenteditable]:not([contenteditable=false]),[role=textbox]){cursor:text}
  }`;
  document.head.append(style);
@@ -202,7 +210,7 @@ function installCursorLight(){
    // Check only when entering an element, never on every mouse movement.
    const plane=getComputedStyle(target).cursor.startsWith('url(');
    light.style.translate=plane?'11px 6px':'none';
-   light.style.opacity=editing?'.44':'1';
+   light.style.opacity=editing&&!plane?'.44':'1';
   }
   x=event.clientX;y=event.clientY;
   if(!frame)frame=requestAnimationFrame(draw);
