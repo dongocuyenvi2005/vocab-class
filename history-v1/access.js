@@ -54,13 +54,17 @@ try{
   const enhanced=new URLSearchParams(location.search).get('ban')!=='cu';
   const permission=await access();
   const read=async name=>JSON.parse(new TextDecoder().decode(await unpack(name,undefined,permission)));
-  // Both encrypted files use one permission check. Keep video lazy and re-check before playback.
-  const [original,changes]=await Promise.all([read(String(number)),enhanced?read(number+'-plus'):null]);
-  const lesson={...original,...changes,enhanced};
-  const {start}=await import('./study.js?v=5705ca7808d1');
+  // Encrypted lesson files use one permission check. Keep video lazy and re-check before playback.
+  const [original,changes,film]=await Promise.all([read(String(number)),enhanced?read(number+'-plus'):null,read(number+'-film-r2')]);
+  const lesson={...original,...changes,...film,enhanced};
+  const {start}=await import('./study.js?v=0cddfdf5a4f8');
   if(!disposed){
     document.body.append(document.getElementById('lesson-shell').content.cloneNode(true));
-    start(number,lesson,account,signal=>unpack(number+'v',signal));
+    start(number,lesson,account,async signal=>{
+      const key=await access();
+      const chunks=await Promise.all(film.parts.map(name=>unpack(name,signal,key)));
+      return new Blob(chunks,{type:'video/mp4'});
+    });
     gate.remove();
     setInterval(check,90000);
     document.addEventListener('visibilitychange',check);

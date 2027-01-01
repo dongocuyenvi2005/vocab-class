@@ -140,7 +140,6 @@ mark{color:#071e2e;padding:1px 0}.cited,.cited mark{color:#062d2a;background:#a7
 .lesson-picker{display:flex;align-items:center;gap:5px}.lesson-picker a{font:600 14px Lexend,Arial,sans-serif;display:block;padding:9px 14px;text-decoration:none;color:#c5e2f5;white-space:nowrap;border-bottom:2px solid transparent}
 .lesson-picker a:hover{background:#204260}.lesson-picker a[aria-current]{border-bottom-color:var(--sun);background:#10304b;color:var(--sun)}
 body[data-view=home] #intro{padding:clamp(19px,3vh,35px) 0 25px}
-body:not([data-lesson="11"]) .vid-screen video{aspect-ratio:960/464}
 body[data-lesson="10"] h1{font-size:clamp(22px,2.25vw,31px);max-width:820px}
 @media(max-width:1020px){header #saveinfo{display:none}.lesson-picker a{padding:9px 10px}.branding .discovery,.branding .line{display:none}}
 @media(max-width:800px){.lesson-picker{order:4;width:100%;justify-content:center;margin-top:-7px;padding-bottom:8px}.lesson-picker a{flex:1;text-align:center;font-size:14px;max-width:142px;padding:8px}header>.wrap{padding-top:7px;gap:12px}.branding .brand{font-size:16px}body[data-view=home] #intro{padding:15px 0}}
@@ -152,7 +151,7 @@ body[data-lesson="10"] h1{font-size:clamp(22px,2.25vw,31px);max-width:820px}
 .vid-player{position:relative;display:grid;grid-template-columns:minmax(0,1fr);background:#09223c;min-width:0;box-shadow:0 4px 0 #06213c}
 .vid-main,.vid-cover{grid-area:1/1;min-width:0;align-self:center}
 .vid-screen{position:relative;cursor:pointer;display:grid;place-items:center}
-.vid-screen video{display:block;width:100%;aspect-ratio:960/418;background:#082139;object-fit:contain}
+.vid-screen video{display:block;width:100%;aspect-ratio:2/1;background:#082139;object-fit:contain}
 .vid-player button,.vid-player select,.vid-aside button{cursor:pointer;font:inherit}
 .vid-player button:focus-visible,.vid-player input:focus-visible,.vid-player select:focus-visible{outline:3px solid #e09b05;outline-offset:1px}
 .vid-player button:disabled,.vid-aside button:disabled{cursor:default}
@@ -307,27 +306,6 @@ body[data-lesson="10"] h1{font-size:clamp(22px,2.25vw,31px);max-width:820px}
 }
 @media(max-height:460px){.hp-quiz .hp-bottom{position:static}}
 
-#modal .recap-box{color:var(--ink);font-size:15px;line-height:1.46;overflow-wrap:anywhere}
-.recap-box [hidden]{display:none!important}
-.recap-box h3{font-size:19px;line-height:1.33;margin:0}
-.recap-box p{margin:8px 0}
-.recap-box .recap-points{margin:10px 0 5px;padding:0;list-style:none}
-.recap-points li{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:2px 12px;border-bottom:1px solid #b7d5e7;padding:7px 0}
-.recap-points span{color:var(--sub);font-size:14px}
-.recap-box summary,.recap-player a{color:var(--blue);font-weight:750;cursor:pointer;padding:7px 0}
-.recap-box details p{padding:8px 12px;border-left:3px solid var(--blue);background:white}
-.recap-box .recap-studio{background:#fff;border:1px solid #bad2e6;margin:8px 0 12px;padding:12px}
-.recap-studio .recap-clock{font-size:23px;font-weight:800;font-variant-numeric:tabular-nums}
-.recap-studio .recap-state{font-size:14px;margin:9px 0 0}
-.recap-studio .recap-mic.recap-live{background:#9f2735;color:#fff}
-.recap-player audio{width:100%;height:44px;display:block;margin-top:9px}
-.recap-player a{display:inline-flex;gap:6px;align-items:center;font-size:14px}
-.recap-box .recap-draft{resize:vertical;display:block;box-sizing:border-box;font:inherit;font-size:16px;margin:5px 0 12px;background:#fff;border:1px solid #95b8d2;color:var(--ink);width:100%;padding:9px;min-height:66px;border-radius:0}
-.recap-box .recap-review{padding-bottom:9px}
-.recap-box .recap-review label{display:flex;align-items:center;gap:9px;min-height:36px;cursor:pointer}
-.recap-review input[type=checkbox]{margin:0;width:18px;height:18px;accent-color:var(--blue);flex-shrink:0}
-.recap-progress{font-size:14px}
-@media(max-width:480px){.recap-box .recap-review label{min-height:44px;font-size:14px}.recap-studio .recap-clock{font-size:19px}.recap-box .recap-studio{padding:9px}.recap-box summary{min-height:42px}.recap-box .recap-mic{padding:8px 11px}}
 
 #gate{max-width:540px;margin:22vh auto;text-align:center;padding:22px}
 #gate a,#gate button,.staff-back{color:var(--sun);padding:10px}
@@ -361,3 +339,11 @@ body[data-view=home] #intro .mascot{margin:0;position:absolute;top:0;right:0;hei
 #wdCard .wdIpa{line-height:1.35}
 #wdCard strong{overflow-wrap:normal;word-break:normal;max-width:100%}
 @media(max-width:420px){#wdCard strong{font-size:22px}#wdCard.wdReverse strong{font-size:18px}}
+.vid-dialog .vid-source{border-left:4px solid #2087a8;padding:9px 12px;background:#e4f1fa;line-height:1.45;margin:8px 0 12px;font-size:16px}
+.vid-source small,.vid-dialog details span{display:block;margin-top:5px;font-size:14px;color:var(--sub)}
+.vid-steps button:disabled{opacity:.8}
+.vid-steps button.vid-current{opacity:1}
+.vid-player:is(:fullscreen,.vid-expanded) .vid-cover{align-items:safe center}
+.vid-aside h3,.vid-count{white-space:nowrap}
+.vid-dialog .vid-why small{display:block;margin-top:5px}
+.vid-dialog .row{flex-wrap:wrap}

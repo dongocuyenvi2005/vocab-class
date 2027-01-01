@@ -97,6 +97,11 @@ installCursorLight();
 
 export function start(lessonNo,lesson,account,videoBytes){
 const {P,Q,cues,images,SGK,meta}=lesson;
+for(const item of lesson.bank)item.ref=item.ref?.replace(/ · Video .*/,'');
+for(const card of lesson.cards)if(card[5]?.startsWith('Video')){
+  const cue=cues.find(c=>c.en.toLowerCase().includes(card[0].toLowerCase()));
+  card[5]=cue?'Video · '+Math.floor(cue.start/60)+':'+String(Math.floor(cue.start%60)).padStart(2,'0'):'Mở rộng · Bài '+lessonNo;
+}
 document.title='Bài '+lessonNo+' · History | Bandwing IELTS';
 let vidExit;
 function leaveClips() { if (vidExit) vidExit(); vidExit=null; }
@@ -109,10 +114,10 @@ function renderClips() {
   const fresh=()=>({time:0,frontier:0,passed:0,first:[],score:0,done:false,popup:false,at:null,choice:null});
   for (const [k,v] of Object.entries(fresh())) if(d[k]===undefined)d[k]=v;
   d.attempts ||= [];
-  d.speed ||= 1;
+  d.speed ||= 1.1;
   d.sub ||= 'both';
   d.frontier=Math.max(d.time,d.frontier);
-  const stamps=[...quiz,{label:'Câu hỏi tổng kết',from:quiz[2].to,img:cues[11].pic??4}];
+  const stamps=lesson.chapters;
   stage.innerHTML=`<div class="vid-layout">
     <div class="vid-player">
       <div class="vid-main">
@@ -128,7 +133,7 @@ function renderClips() {
             <button type="button" class="vid-rewind" title="Nghe lại câu" aria-label="Nghe lại câu">${ic('RotateCcw')}</button>
             <span class="vid-time"></span>
             <button type="button" class="vid-sound" aria-label="Tắt tiếng">${ic('Volume2')}</button>
-            <select class="vid-speed" aria-label="Tốc độ">${[0.75,1,1.25,1.5].map(n=>`<option value="${n}">${n}×</option>`).join('')}</select>
+            <select class="vid-speed" aria-label="Tốc độ">${[0.75,1,1.1,1.25,1.5].map(n=>`<option value="${n}">${n}×</option>`).join('')}</select>
             <select class="vid-langs" aria-label="Phụ đề"><option value="both">Anh – Việt</option><option value="en">Tiếng Anh</option><option value="none">Tắt phụ đề</option></select>
           </div>
         </div>
@@ -138,15 +143,15 @@ function renderClips() {
       <button type="button" class="vid-full" aria-label="Phóng to">${ic('Maximize')}</button>
     </div>
     <aside class="vid-aside">
-      <div class="row between"><h3>${lessonNo===11?'Ba nền văn minh':'Nội dung video'}</h3><b class="vid-count"></b></div>
-      <p class="muted">Video sẽ dừng sau mỗi phần. Trả lời đúng để xem tiếp.</p>
-      <div class="vid-steps">${stamps.map((ch,i)=>`<button type="button" data-jump="${i}"><img alt="" src="${esc(images[ch.img])}"><span>${ch.label}<small>${clock(ch.from)} · <span></span></small></span></button>`).join('')}</div>
-      <p class="vid-result"></p><button type="button" class="btn flat vid-speech">${ic('Mic')} Nói tóm tắt</button>
+      <div class="row between"><h3 lang="en">Chapters</h3><b class="vid-count"></b></div>
+      <p class="muted">7 câu trắc nghiệm và 4 ý đúng/sai dựa trên tư liệu. Trả lời đúng để xem tiếp.</p>
+      <div class="vid-steps">${stamps.map((ch,i)=>`<button type="button" data-jump="${i}"><img alt="" src="${esc(images[ch.img])}"><span><span lang="en">${esc(ch.label)}</span><small>${clock(ch.from)} · <span></span></small></span></button>`).join('')}</div>
+      <p class="vid-result"></p>
     </aside>
   </div>`;
   const root=stage.querySelector('.vid-layout'), el=name=>root.querySelector('.vid-'+name);
   const player=el('player'), v=root.querySelector('video'), dialog=el('dialog'), cover=el('cover'), seek=el('range');
-  el('speech').onclick=()=>{v.pause();openSpeech()};
+
   const steps=Array.from(el('steps').querySelectorAll('button'));
   let savedAt=0, cue=-1, mark=-1, alive=true, frame=0, storedOverflow=null, nativeActive=false;
   const limit=()=>quiz[d.at===null?d.passed:d.at]?.to??total;
@@ -156,13 +161,13 @@ function renderClips() {
     if(force||now-savedAt>750){save();savedAt=now;}
   };
   function status(){
-    el('count').textContent=d.passed+' / 3';
-    el('result').textContent='Đúng ngay lần đầu  '+d.score+'/3';
+    el('count').textContent=d.passed+' / '+quiz.length;
+    el('result').textContent='Đúng ngay lần đầu  '+d.score+'/'+quiz.length;
     steps.forEach((b,i)=>{
-      const passed=i===3?d.done:d.passed>i;
+      const passed=d.passed>=stamps[i].upto, active=stamps.findIndex(ch=>d.time<ch.from-.02);
       b.disabled=d.popup||d.done||d.frontier+.01<stamps[i].from;
-      b.classList.toggle('vid-current',!d.done&&(d.at??d.passed)===i);
-      b.querySelector('small span').textContent=passed?'Đã xong':d.popup&&i===d.at?'Đang trả lời':b.disabled?'Chưa mở':'Xem lại';
+      b.classList.toggle('vid-current',!d.done&&(d.at!==null?Math.min(3,Math.floor(d.at/2)):(active===-1?stamps.length:active)-1)===i);
+      b.querySelector('small span').textContent=passed?'Đã xong':d.popup&&i===Math.min(3,Math.floor(d.at/2))?'Đang trả lời':d.frontier+.01<stamps[i].from?'Chưa mở':b.classList.contains('vid-current')?'Đang học':'Xem lại';
     });
   }
   function position(){
@@ -174,7 +179,7 @@ function renderClips() {
       el('captions').querySelector('b').textContent=cues[i].en;
       el('captions').querySelector('span').textContent=cues[i].vi;
     }
-    const n=stamps.filter(ch=>d.frontier+.01>=ch.from).length;
+    const n=stamps.filter(ch=>d.time+.02>=ch.from).length;
     if(n!==mark){mark=n;status();}
   }
   function refreshPlay(){
@@ -195,20 +200,22 @@ function renderClips() {
     if(!visible) {dialog.innerHTML='';return;}
     if(d.done) {
       dialog.innerHTML=`<div class="vid-kicker">Hoàn thành video</div>
-        <h3>Đã trả lời đúng cả 3 câu</h3>
-        <p>Đúng ngay lần đầu <b>${d.score}/3</b> · Lượt học ${d.attempts.length}</p>
-        <p lang="en">${esc(cues[cues.length-1].en)}</p>
-        <p class="muted">${esc(cues[cues.length-1].vi)}</p>
-        <div class="row"><button type="button" class="btn primary" data-video-action="speak">${ic('Mic')} Nói tóm tắt</button><button type="button" class="btn flat" data-video-action="read">Reading</button>
+        <h3>Đã hoàn thành ${quiz.length} câu và nhận định</h3>
+        <p>Đúng ngay lần đầu <b>${d.score}/${quiz.length}</b> · Lượt học ${d.attempts.length}</p>
+
+
+        <div class="row"><button type="button" class="btn primary" data-video-action="read">Reading</button>
         <button type="button" class="btn flat" data-video-action="reset">${ic('RotateCcw')} Xem lại từ đầu</button></div>`;
     } else {
       const i=d.at,q=quiz[i], answered=d.choice!==null, yes=d.choice===q.key, hint=!!dialog.querySelector('details[open]');
-      dialog.innerHTML=`<div class="vid-kicker">Câu ${i+1}/3 · ${q.label}</div>
+      const passage=q.tf?lesson.extract:null;
+      dialog.innerHTML=`<div class="vid-kicker">${esc(q.label)} · ${passage?'True / False · '+(i-6)+'/4':'Câu '+(i+1)+'/7'}</div>
+        ${passage?`<div class="vid-source" lang="en">${esc(passage.en)}<small lang="vi">Lược dịch theo SGK tr. ${esc(passage.page)}</small></div>`:''}
         <h3 lang="en">${esc(q.q)}</h3>
-        <details ${hint?'open':''}><summary>Dịch câu hỏi</summary>${esc(q.vi)}</details>
+        <details ${hint?'open':''}><summary>${passage?'Dịch tư liệu và nhận định':'Dịch câu hỏi'}</summary>${passage?`<span>${esc(passage.vi)}</span>`:''}${esc(q.vi)}</details>
         <div class="vid-options">${q.options.map((o,k)=>`<button type="button" data-answer="${k}" lang="en" ${answered?'disabled':''} class="${d.choice===k?(yes?'vid-yes':'vid-no'):''}"><b>${'ABCD'[k]}</b>${esc(o)}</button>`).join('')}</div>
-        ${answered?`<p class="vid-why" role="status"><b>${yes?'Chính xác!':'Chưa đúng.'}</b> ${esc(q.why)}</p>`:''}
-        <div class="row">${answered?`<button type="button" class="btn primary" data-video-action="${yes?'next':'retry'}">${yes?(i===2?'Xem câu kết':'Xem tiếp'):'Trả lời lại'}</button>`:''}
+        ${answered?`<p class="vid-why" role="status"><b>${yes?'Chính xác!':'Chưa đúng.'}</b> ${esc(q.why)}<small>SGK Lịch sử 10 · Bài ${lessonNo} · tr. ${esc(q.ref)}</small></p>`:''}
+        <div class="row">${answered?`<button type="button" class="btn primary" data-video-action="${yes?'next':'retry'}">${yes?(i===quiz.length-1?'Xem kết quả':q.tf?'Ý tiếp theo':'Xem tiếp'):'Trả lời lại'}</button>`:''}
           <button class="btn flat" type="button" data-video-action="again">${ic('RotateCcw')} Nghe lại đoạn</button></div>`;
     }
     cover.scrollTop=0;
@@ -224,7 +231,7 @@ function renderClips() {
   }
   function ended(){
     if(!alive||d.popup||d.done)return;
-    if(d.passed<3||d.at!==null){atGate();return;}
+    if(d.passed<quiz.length||d.at!==null){atGate();return;}
     d.done=true; d.time=d.frontier=total;
     d.attempts.push({score:d.score,first:[...d.first]});
     position();present();persist(true);
@@ -269,7 +276,7 @@ function renderClips() {
       case 'reset':
         Object.assign(d,fresh());
         setPosition(0);present();play();break;
-      case 'speak': if(document.fullscreenElement===player)document.exitFullscreen().catch(()=>{});expand(false);openSpeech();break;
+
       case 'read': go('reading');break;
       case 'retry': d.choice=null;present();persist(true);break;
       case 'again':
@@ -277,7 +284,9 @@ function renderClips() {
         d.popup=false;setPosition(quiz[d.at].from);present();play();break;
       case 'next':
         if(d.choice!==quiz[d.at].key)return;
-        d.choice=null;d.popup=false;d.at=null;present();persist(true);play();break;
+        d.choice=null;d.popup=false;d.at=null;present();persist(true);
+        if(d.time>=total-.015)ended();else play();
+        break;
     }
   };
   steps.forEach((b,i)=>b.onclick=()=>{if(!b.disabled){rewind(stamps[i].from);play();}});
@@ -355,7 +364,7 @@ function renderClips() {
     try{
       const buffer=await videoBytes(controller.signal);
       if(!alive)return;
-      clipUrl=URL.createObjectURL(new Blob([buffer],{type:'video/mp4'}));
+      clipUrl=URL.createObjectURL(buffer);
       v.src=clipUrl;
       position();refreshPlay();
       if(queued){queued=false;play()}
@@ -549,184 +558,6 @@ function openHistoryQuiz(){
 }
 
 'use strict';
-// The audio blob never goes into the shared lesson state.
-const recapAudio = new Map();
-let recapDispose = null;
-function recapDB(id, take){
-  return new Promise((resolve,reject)=>{
-    const req=indexedDB.open('bandwing-history-10-video-recap-'+(lesson.enhanced?'plus-':'')+account+'-'+lessonNo,1);
-    req.onupgradeneeded=()=>req.result.createObjectStore('takes');
-    req.onerror=req.onblocked=()=>reject(new Error('Unavailable'));
-    req.onsuccess=()=>{
-      const db=req.result;
-      try{
-        const tx=db.transaction('takes',take?'readwrite':'readonly');
-        const store=tx.objectStore('takes');
-        const op=take?store.put(take,id):store.get(id);
-        tx.oncomplete=()=>{db.close();resolve(op.result)};
-        tx.onabort=()=>{db.close();reject(tx.error)};
-      }catch(err){db.close();reject(err)}
-    };
-  });
-}
-function openSpeech(){
-  recapDispose?.();
-  stage.querySelector('video')?.pause();
-  const sp=meta.speak;
-  const d=s.speak||(s.speak={});
-  const supported=!!(navigator.mediaDevices?.getUserMedia && window.MediaRecorder);
-  popup('Tóm tắt bằng tiếng Anh',`<div class="recap-box">
-    <h3 lang="en">${sp[0]}</h3>
-    <p>Nói khoảng <b>45–60 giây</b>. ${sp[1]}</p>
-    <ul class="recap-points">${sp.slice(2,5).map(([name,terms])=>'<li><b>'+name+'</b><span lang="en">'+terms+'</span></li>').join('')}</ul>
-    <details><summary>Gợi ý cách nói</summary><p lang="en">${sp[5]}</p></details>
-    <div class="recap-studio">
-      <div class="row between"><button type="button" class="recap-mic btn primary">${ic('Mic')} Bắt đầu thu</button>
-      <span class="recap-clock" aria-label="Thời lượng bản ghi">0:00</span></div>
-      <p class="muted recap-state" role="status">Bản ghi chỉ lưu trong trình duyệt này. Thu lại sẽ thay bản ghi trước.</p>
-      <div class="recap-player" hidden>
-        <audio controls preload="metadata" aria-label="Nghe lại bài nói"></audio>
-        <a download>${ic('Download')} Tải bản ghi</a>
-      </div>
-    </div>
-    <label class="recap-label"><b>Ghi chú hoặc nhập bài nói</b>
-      <textarea class="recap-draft" rows="3" lang="en" maxlength="4500" placeholder="${sp[5].split("…")[0]}…"></textarea>
-    </label>
-    <div class="recap-review" hidden>
-      <b>Tự kiểm tra</b>
-      ${sp[6].map(q=>`<label><input type="checkbox"><span>${q}</span></label>`).join('')}
-    </div>
-    <div class="row between"><span class="recap-progress muted" aria-live="polite"></span><button class="btn flat recap-close" type="button">Quay lại video</button></div>
-  </div>`);
-  modal.scrollTop=0;
-  const box=modal.querySelector('.recap-box'), el=x=>box.querySelector('.recap-'+x);
-  const mic=el('mic'), state=el('state'), draft=el('draft'), audio=box.querySelector('audio'), link=box.querySelector('a');
-  const checks=Array.from(box.querySelectorAll('input'));
-  let closed=false, stream=null, recorder=null, url='', started=0, timer=null, busy=false, live=false;
-  const active=()=>!closed&&modal.open&&box.isConnected;
-  const current=()=>s.speak===d;
-  const keep=()=>{if(current())save()};
-  const usable=()=>!!url||!!draft.value.trim();
-  function refresh(){
-    el('clock').textContent=clock(live?(performance.now()-started)/1000:url?(d.seconds||0):0);
-    mic.disabled=busy||!supported;
-    mic.classList.toggle('recap-live',live);
-    mic.innerHTML=live?ic('Square')+' Dừng thu':busy?'Đang xử lý…':url?ic('RotateCcw')+' Thu lại':ic('Mic')+' Bắt đầu thu';
-    el('player').hidden=!url||live;
-    el('review').hidden=!usable()||live||busy;
-    el('progress').textContent=usable()&&!live?checks.filter(c=>c.checked).length+'/3 ý đã tự kiểm tra':'';
-  }
-  function attach(blob){
-    if(url)URL.revokeObjectURL(url);
-    url=URL.createObjectURL(blob);
-    link.href=audio.src=url;
-    link.download='Bandwing-Su10-Bai'+lessonNo+'.'+(/mp4|aac/i.test(blob.type)?'m4a':/ogg/i.test(blob.type)?'ogg':'webm');
-  }
-  function release(){
-    stream?.getTracks().forEach(track=>track.stop());
-    stream=null;
-    clearInterval(timer);
-  }
-  function stop(){
-    if(!live)return;
-    live=false;busy=true;
-    try {if(recorder.state!=='inactive')recorder.stop()}finally{release()}
-    if(active())refresh();
-  }
-  async function begin(){
-    busy=true;audio.pause();refresh();
-    state.textContent='Cho phép dùng micro để bắt đầu thu.';
-    try{
-      stream=await navigator.mediaDevices.getUserMedia({audio:true});
-      if(!active()||!current()){release();return}
-      const mime=['audio/mp4','audio/webm;codecs=opus','audio/ogg;codecs=opus'].find(t=>MediaRecorder.isTypeSupported?.(t)&&audio.canPlayType(t));
-      try{recorder=new MediaRecorder(stream,mime?{mimeType:mime}:{})}
-      catch{recorder=new MediaRecorder(stream)}
-      const parts=[];
-      let failed=false;
-      recorder.ondataavailable=e=>{if(e.data?.size)parts.push(e.data)};
-      recorder.onerror=()=>{failed=true;stop()};
-      recorder.onstop=async()=>{
-        release(); live=false;busy=false;
-        if(!current())return;
-        if(failed||!parts.length){
-          if(active()){state.textContent='Chưa nhận được âm thanh. Thử thu lại hoặc nhập bài nói.';refresh()}
-          return;
-        }
-        const take=new Blob(parts,{type:recorder.mimeType||parts[0].type||mime||'audio/webm'});
-        const id=d.recordId||(window.crypto?.randomUUID?.()||Date.now()+'-'+Math.random().toString(36).slice(2));
-        const rev=Date.now()+'-'+Math.random().toString(36).slice(2);
-        d.recordId=id;d.revision=rev;d.seconds=Math.max(1,Math.round((performance.now()-started)/1000));
-        d.checks=[];d.done=false;d.saved=false;
-        recapAudio.set(id,{take,rev});
-        keep();
-        if(active()){checks.forEach(c=>c.checked=false);attach(take);state.textContent='Đang lưu bản ghi…';refresh()}
-        try{await recapDB(id,{take,rev});if(current()&&d.revision===rev){d.saved=true;keep()}}catch{}
-        if(active()&&d.revision===rev&&!live&&!busy)state.textContent=d.saved&&persistent?'Đã lưu trên máy. Em nghe lại và tự kiểm tra nhé.':'Bản ghi có thể mất khi tải lại. Hãy tải về để giữ bản sao.';
-      };
-      recorder.start();started=performance.now();busy=false;live=true;
-      state.textContent='Đang thu. Bấm dừng khi nói xong. Tự dừng sau 3 phút.';refresh();
-      timer=setInterval(()=>{
-        const seconds=(performance.now()-started)/1000;
-        el('clock').textContent=clock(seconds);
-        if(seconds>=180)stop();
-      },250);
-    }catch(err){
-      release();busy=live=false;
-      if(!active())return;
-      state.textContent=err.name==='NotAllowedError'?'Trình duyệt chưa cho phép dùng micro. Hãy kiểm tra quyền hoặc nhập bài nói.':'Chưa mở được micro. Em có thể nhập bài nói bên dưới.';
-      refresh();
-    }
-  }
-  function hidden(){if(document.hidden){stop();audio.pause()}}
-  function dispose(){
-    if(closed)return;
-    closed=true;watch.disconnect();
-    modal.removeEventListener('close',closeIfNeeded);
-    window.removeEventListener('pagehide',dispose);
-    document.removeEventListener('visibilitychange',hidden);
-    stop();release();audio.pause();
-    if(url)URL.revokeObjectURL(url);
-    if(recapDispose===dispose)recapDispose=null;
-  }
-  const closeIfNeeded=()=>{if(!active())dispose()};
-  const watch=new MutationObserver(closeIfNeeded);
-  watch.observe(modal,{attributes:true,attributeFilter:['open'],childList:true});
-  modal.addEventListener('close',closeIfNeeded);
-  window.addEventListener('pagehide',dispose);
-  document.addEventListener('visibilitychange',hidden);
-  recapDispose=dispose;
-  box.addEventListener('keydown',event=>{if(event.code==='Space')event.stopPropagation()});
-  el('close').onclick=()=>modal.close();
-  mic.onclick=()=>{if(live)stop();else if(!busy&&supported)begin()};
-  draft.value=d.notes||'';
-  draft.oninput=()=>{
-    d.notes=draft.value;
-    if(!url){d.done=false;d.checks=[];checks.forEach(c=>c.checked=false)}
-    keep();refresh();
-  };
-  checks.forEach((check,i)=>{
-    check.checked=!!d.checks?.[i];
-    check.onchange=()=>{d.checks=checks.map(c=>c.checked);d.done=d.checks.every(Boolean)&&usable();keep();refresh()};
-  });
-  if(!supported)state.textContent='Không thể thu âm trong trình duyệt này. Em có thể nhập bài nói bên dưới.';
-  audio.onerror=()=>{if(active()&&url)state.textContent='Máy không phát được bản ghi này. Em có thể tải bản ghi để nghe bằng ứng dụng khác.'};
-  if(d.recordId){
-    busy=true;
-    Promise.resolve(recapAudio.get(d.recordId)||recapDB(d.recordId)).catch(()=>null).then(saved=>{
-      if(!active())return;
-      busy=false;
-      if(saved?.take?.size&&saved.rev===d.revision){
-        attach(saved.take);
-        state.textContent=d.saved&&persistent?'Bản ghi gần nhất trên máy này. Thu lại sẽ thay bản ghi cũ.':'Hãy tải bản ghi về trước khi rời trang.';
-      }else state.textContent='Không tìm thấy bản ghi trên máy. Em có thể thu lại hoặc nhập bài nói.';
-      refresh();
-    });
-  }
-  refresh();
-}
-
-'use strict';
 const $=q=>document.querySelector(q), $$=q=>Array.from(document.querySelectorAll(q));
 const ic=name=>`<svg class="ico" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[name]||''}</svg>`;
 const esc=x=>String(x??'').replace(/[&<>"']/g,a=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[a]));
@@ -750,6 +581,8 @@ modal.onclick=e=>{if(e.target===modal){const r=modal.getBoundingClientRect();if(
 const blank=()=>({answers:{},flags:[],high:{},scroll:[0,0],pane:0,seconds:0,graded:false,focus:0,runs:[],zoom:0});
 let s={video:{},r:blank()},persistent=true,noticeId,page='',tickId,lastTick,pen='',undos=[],cited='';
 try{const restored=JSON.parse(localStorage.getItem(key)||'{}');s={words:restored.words||{},speak:restored.speak||{},hist:restored.hist||null,video:restored.video||{},r:{...blank(),...restored.r}}}catch{persistent=false}
+// The new film has different timings and questions. Keep the old attempt history intact.
+if(s.video.revision!==2)s.video={revision:2,previous:s.video,sub:s.video.sub||'both'};
 const r=s.r, answered=i=>!!r.answers[i]?.trim(), complete=()=>Q.filter((q,i)=>answered(i)).length;
 const clean=a=>String(a??'').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').replace(/[.!?,]$/,'');
 const correct=i=>clean(r.answers[i])===clean(Q[i].ans),score=()=>Q.filter((q,i)=>correct(i)).length;
@@ -761,11 +594,13 @@ function source(){
  <p>Phần Reading dịch sáu trích đoạn trong bài. Mỗi đoạn có số trang để em tra lại sách. Câu hỏi luyện thi và phần giải thích do Bandwing biên soạn.</p>
  <ul class="refs">${P.map((p,i)=>`<li><b>Đoạn ${i+1}</b><span>${p.topic}</span><span>tr. ${p.page}</span></li>`).join('')}</ul>
  <a href="${SGK}" target="_blank" rel="noopener">Mở Bài ${lessonNo} trên SGKVN</a> · <a href="https://sach-online.com/wp-content/uploads/SGK-Lich-su-10.pdf" target="_blank" rel="noopener">Xem sách PDF</a>
+ <p>Bài luyện video do Bandwing biên soạn theo SGK và tham khảo dạng câu hỏi của các trường. Mỗi bài có 7 câu chọn đáp án và 1 tư liệu kèm 4 nhận định đúng/sai.</p>
+ <p><a href="https://filethpt.hcm.edu.vn/data/doc/2023/thptnguyenvanlinh/2023_12/10/su10-mt-dacta-nd-ontap-hk-i-2023-2024_1012202317.pdf#page=3" rel="noopener" target="_blank">Đặc tả THPT Nguyễn Văn Linh</a> · <a href="https://filethpt.hcm.edu.vn/data/doc/2025/thptbinhchieu/2025_6/10/hk2-su-10_10620258.pdf" target="_blank" rel="noopener">Đề THPT Bình Chiểu</a> · <a href="https://thpt-ngogiatu-daklak.edu.vn/wp-content/uploads/2026/04/SU-10-Ma-tran-dac-ta-de-Ktra-cuoi-HK2-2025-2026.pdf" target="_blank" rel="noopener">Ma trận THPT số 1 Ngô Gia Tự</a></p>
  <p class="muted">Video dùng kịch bản riêng dựa trên bài học, giọng đọc tiếng Anh tổng hợp và tranh minh họa bằng AI. Các hình tái hiện không phải ảnh hiện vật.</p>`);
 }
 function menu(){
  if(page==='video')stage.querySelector('video')?.pause();
- popup('History',`<div class="mini-nav">${button('home',ic('Landmark')+'Lịch sử 10 · Bài '+lessonNo)+button('reading',ic('BookOpen')+'Reading')+button('video',ic('Clapperboard')+'Học qua video')+button('words',ic('Layers3')+'Thẻ từ vựng')+button('hist',ic('ListChecks')+'Kiểm tra Sử')+button('speak',ic('Mic')+'Nói tóm tắt')+button('source',ic('BookMarked')+'Nguồn bài học')}</div>`,true)
+ popup('History',`<div class="mini-nav">${button('home',ic('Landmark')+'Lịch sử 10 · Bài '+lessonNo)+button('reading',ic('BookOpen')+'Reading')+button('video',ic('Clapperboard')+'Học qua video')+button('words',ic('Layers3')+'Thẻ từ vựng')+button('hist',ic('ListChecks')+'Kiểm tra Sử')+button('source',ic('BookMarked')+'Nguồn bài học')}</div>`,true)
 }
 function home(){
  const v=s.video;
@@ -777,7 +612,7 @@ function home(){
  <div class="row between routeBottom"><span class="progress">${progress}</span><span class="btn primary">${cta}</span></div></div>
  </button>`
  stage.innerHTML=`<div class="routes">${route('reading',meta.art[0],'BookOpen','Reading',(lesson.enhanced?'Đọc trích đoạn SGK và tìm cách diễn đạt tương đương trong câu hỏi IELTS.':'Đọc bản dịch các đoạn trích từ SGK và làm bài theo dạng IELTS Reading.'),'6 đoạn · 9 câu',r.graded?ic('CircleCheck')+' Đúng '+score()+'/9 câu':complete()?complete()+'/9 câu đã làm':'True / False / Not Given · Điền từ',r.graded?'Xem bài chữa':complete()||r.seconds?'Đọc tiếp':'Làm bài')}
- ${route('video',meta.art[1],'Play','Học qua video','Nghe thuyết minh tiếng Anh với phụ đề song ngữ. Video sẽ dừng để hỏi sau mỗi phần.',clock(cues[11].end)+' · 3 câu',v.done?ic('CircleCheck')+' Đúng lần đầu '+v.score+'/3':v.frontier||v.popup?(v.passed||0)+'/3 câu đã qua':meta.subtitle,v.done?'Xem lại':v.frontier||v.popup?'Xem tiếp':'Xem video')}</div>
+ ${route('video',meta.art[1],'Play','Học qua video','Nghe thuyết minh tiếng Anh với phụ đề song ngữ. Video tự dừng ở 8 điểm để kiểm tra kiến thức.',clock(cues.at(-1).end)+' · 7 câu + 4 ý',v.done?ic('CircleCheck')+' Đúng lần đầu '+v.score+'/'+lesson.quiz.length:v.frontier||v.popup?(v.passed||0)+'/'+lesson.quiz.length+' đã qua':meta.subtitle,v.done?'Xem lại':v.frontier||v.popup?'Xem tiếp':'Xem video')}</div>
  <div class="row between note"><span>Kết nối tri thức với cuộc sống · Trang ${meta.pages}</span><button class="noteLink" data-act="source">${ic('BookMarked')} Đối chiếu SGK</button></div>`
 }
 function syncScroll(){if(page!=='reading')return;['#passage','#questions'].forEach((q,i)=>{const e=$(q);if(e?.clientHeight)r.scroll[i]=e.scrollTop})}
@@ -796,7 +631,7 @@ function go(to,link=true){
  $('#intro').innerHTML='';stage.innerHTML='';
  if(to==='home')home();
  if(to==='video'){
-  $('#intro').innerHTML=`<div><div class="kicker">${ic('Clapperboard')} Lịch sử 10 <span>/</span> Bài ${lessonNo}</div><h1>Học qua video</h1><div class="chapters">${ttl}</div></div>${button('home',ic('Landmark')+'History','returnHome')}`
+  $('#intro').innerHTML=`<div><div class="kicker">${ic('Clapperboard')} Lịch sử 10 <span>/</span> Bài ${lessonNo}</div><h1>Học qua video</h1><div class="chapters" lang="en">${esc(meta.heading)}</div></div>${button('home',ic('Landmark')+'History','returnHome')}`
   renderClips()
  }
  if(to==='reading'){renderReading();lastTick=Date.now();tickId=setInterval(clockTick,500)}
@@ -913,7 +748,7 @@ function retry(){if(page!=='reading'||!r.graded)return;
  const {runs,zoom}=r;Object.assign(r,blank(),{runs,zoom});undos=[];pen='';cited='';save();renderReading();lastTick=Date.now();clearInterval(tickId);tickId=setInterval(clockTick,500)
 }
 const actions={
- words:()=>openWords(),hist:()=>openHistoryQuiz(),speak:()=>openSpeech(),home:()=>go('home'),reading:()=>go('reading'),video:()=>go('video'),menu,source,close:()=>modal.close(),pane:i=>setPane(+i),jump:i=>jump(+i),
+ words:()=>openWords(),hist:()=>openHistoryQuiz(),home:()=>go('home'),reading:()=>go('reading'),video:()=>go('video'),menu,source,close:()=>modal.close(),pane:i=>setPane(+i),jump:i=>jump(+i),
  flag:(i,b)=>{i=+i;if(r.flags.includes(i))r.flags=r.flags.filter(x=>x!==i);else r.flags.push(i);b.setAttribute('aria-pressed',r.flags.includes(i));qUpdate();save()},
  font:()=>{r.zoom=r.zoom===2?0:r.zoom+1;fontSize()},pen:setPen,
  undo:()=>{if(undos.length){r.high=JSON.parse(undos.pop());repaint()}},clear:()=>{backup();r.high={};repaint()},
