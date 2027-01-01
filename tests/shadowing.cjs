@@ -151,8 +151,8 @@ function harness(initial={},video){
  env.storageStub=storage;
  const inject=`
   if(window.BWMcRaven)showLesson(lessonData);
-  storage=storageStub;mediaReady=true;mediaURL='test';voicePromise=Promise.resolve()
-  window.test={openSpeech,back,prepare,toggle,suspend,evaluateVoice,sample,
+  storage=storageStub;mediaReady=true;mediaURL='test';voicePromise=Promise.resolve();voiceReady=true
+  window.test={delayVoice:p=>{voiceReady=false;voicePromise=p},openSpeech,back,prepare,toggle,suspend,evaluateVoice,sample,
    state:()=>({mode:state,idx:part.index,turn:localTurn(),lesson})}
  `;
  vm.runInNewContext(player.replace('resize();snow()',inject),env);
@@ -180,7 +180,7 @@ test('direct start, shadow all 146 turns in eight groups, auto-advance and revie
     assert.equal(h.v.currentTime,speech[passed].a);
     h.tick(speech[passed].b);
     assert.equal(h.state().mode,'wait');
-    h.step();
+    h.step();await settle();
     assert.equal(h.state().mode,'rec');
     assert.equal(h.get('captions').hidden,false);
     assert.equal(h.get('english').textContent,speech[passed].en);
@@ -190,7 +190,7 @@ test('direct start, shadow all 146 turns in eight groups, auto-advance and revie
     if(passed===0){
      await h.record('today we are');
      assert.equal(h.state().mode,'miss');assert.equal(h.data().passed,0);
-     await h.prepare(false);await settle();h.tick(speech[passed].b);h.step();
+     await h.prepare(false);await settle();h.tick(speech[passed].b);h.step();await settle();
     }
     await h.record(speech[passed].en);
     if(passed+1<until)h.step();
@@ -236,7 +236,7 @@ test('Speaking opens a catalog before a video and never loads the player on eith
  assert.match(file('_redirects'),/^\/speaking\/shadowing \/speaking 200$/m);
  assert.match(file('shadowing.html'),/id="catalogBack" href="\/speaking\/shadowing"/);
  assert.match(file('classes.js'),/skill\('speaking','Speaking'/);
- assert.match(file('home/access.js'),/'\/speaking':'Speaking'/);
+ assert.match(file('home/access.js'),/location\.replace\('\/classes'\)/);
  const ctx={window:{addEventListener(){}},BWClass:{esc:x=>x},URLSearchParams,location:{search:''},URL,btoa,atob};
  for(const js of ['short-links.js','teacher-nav.js'])vm.runInNewContext(file(js),ctx);
  for(const name of ['ie9','ie10','ie11','ie13','teacher']){
@@ -286,7 +286,7 @@ test('during direct practice, the microphone always has both captions. Recheck r
  const h=harness();
  h.get('cc').onclick();assert.equal(h.get('vietnamese').hidden,false);
  h.toggle();await settle();
- h.tick(speech[0].b);h.step();assert.equal(h.state().mode,'rec');
+ h.tick(speech[0].b);h.step();await settle();assert.equal(h.state().mode,'rec');
  assert.equal(h.get('vietnamese').hidden,false);assert.equal(h.get('cc').textContent,'EN / VI');
  assert.equal(h.track.enabled,true);
  await h.record(phrases=>phrases?speech[0].en:speech[0].en.replace('called','cool'));
@@ -427,7 +427,7 @@ test('McRaven runs all six sections with bilingual captions, passes and resumes 
  for(let i=0;i<video.total;i++){
    const r=video.rows[i];
    assert.equal(h.state().idx,chapter);assert.equal(h.state().mode,'sample');
-   assert.equal(h.v.currentTime,r.a);h.tick(r.b);h.step();
+   assert.equal(h.v.currentTime,r.a);h.tick(r.b);h.step();await settle();
    assert.equal(h.state().mode,'rec');
    assert.equal(h.get('english').textContent,r.en);
    assert.equal(h.get('vietnamese').textContent,r.vi);
@@ -448,4 +448,41 @@ test('McRaven runs all six sections with bilingual captions, passes and resumes 
  assert.equal(h.data().played,video.end);assert.equal(h.data().finished,true);
  h.back();await settle();h.tick(video.end);assert.equal(h.state().mode,'done');
  h.openSpeech(true);assert.equal(h.state().idx,0);assert.equal(h.v.currentTime,video.rows[0].a);
+});
+test('cold start plays within the click, captures while loading and checks the same audio once ready',async()=>{
+ for(const video of [undefined,makeYourBed()]){
+  const h=harness({},video),line=video?.rows[0]||speech[0];
+  let ready;
+  h.delayVoice(new Promise(r=>ready=r));
+  const begin=h.action('resume').onclick();
+  assert.equal(h.v.paused,false);assert.equal(h.state().mode,'sample');
+  await begin;await settle();h.tick(line.b);h.step();await settle();
+  assert.equal(h.state().mode,'rec');assert.equal(h.track.enabled,true);
+  await h.record(line.en);
+  assert.equal(h.state().mode,'loadingVoice');assert.equal(h.track.enabled,false);
+  assert.equal(h.data().passed,0);assert.equal(h.passes.length,0);
+  ready();await settle();assert.equal(h.passes.length,1);assert.equal(h.data().passed,1);
+ }
+});
+test('pause while waiting cancels pending scoring, overlay restarts current sentence',async()=>{
+ const h=harness();let ready;
+ h.delayVoice(new Promise(r=>ready=r));
+ await h.prepare(true);await h.record(speech[0].en);
+ h.suspend();ready();await settle();
+ assert.equal(h.state().mode,'paused');assert.equal(h.passes.length,0);
+ h.get('stage').onclick();assert.equal(h.v.paused,false);
+ assert.equal(h.v.currentTime,speech[0].a);
+});
+test('interrupted voice download retries failed chunks only and shows progress within a chunk',async()=>{
+ const calls=[],updates=[];
+ const env={AbortController,Blob,clearTimeout,setTimeout,state:'rec',message:t=>updates.push(t),dir:'',fetch:async(name,opts)=>{
+  calls.push(name);
+  if(name==='b'&&opts.cache==='default')throw Error('stall');
+  const pieces=['12','34'];
+  return {ok:true,body:{getReader:()=>({read:async()=>pieces.length?{value:new Uint8Array(2).fill(+pieces.shift())}:{done:true}})}};
+ }};
+ const code=player.slice(player.indexOf('let voicePromise'),player.indexOf('function voiceLoader')).replace(/const files=.*/,"const files=[['a',4],['b',4]]");
+ await vm.runInNewContext(code+';downloadVoice()',env);
+ assert.deepEqual(calls,['a','b','b']);assert(updates.some(t=>t.includes('25%')));
+ assert(updates.at(-1).endsWith('100%'));
 });
