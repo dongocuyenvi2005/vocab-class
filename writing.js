@@ -967,7 +967,14 @@ async function teacherGrade(id,a){
     end=start+e.quote.length;
    }
    const mark={start,end,type:e.type,replacement:e.type==='replace'?e.replacement:'',comment:e.comment};
-   if(e.supersedes)supersedes.set(mark,e.supersedes);
+   if(e.supersedes){
+    // A deletion can include the separator after a word or just one of two spaces.
+    // Match the original label exactly, even if the new deletion ends one space earlier/later.
+    const prior=e.previousQuote??e.quote;
+    if(prior!==e.quote&&(e.type!=='delete'||typeof prior!=='string'||!prior||
+       (prior!==e.quote+' '&&e.quote!==prior+' ')||!s.essay.startsWith(prior,start)))throw Error();
+    supersedes.set(mark,{digest:e.supersedes,end:start+prior.length});
+   }
    return mark;
   }).sort(compareMarks);
   if(marks.some((m,i)=>i&&marks[i-1].end>m.start))throw Error();
@@ -977,11 +984,12 @@ async function teacherGrade(id,a){
   if(draft.aiVersion&&draft.aiVersion!==ai.created_at&&supersedes.size&&window.crypto?.subtle){
    const previous=draft.annotations;
    const next=await Promise.all(previous.map(async old=>{
-    const revision=marks.find(m=>supersedes.has(m)&&m.start===old.start&&m.end===old.end);
+    const revision=marks.find(m=>m.start===old.start&&supersedes.get(m)?.end===old.end);
     if(!revision||old.voice||old.foundation)return old;
+    if(revision.end>old.end&&previous.some(m=>m!==old&&m.start>=old.end&&m.start<revision.end))return old;
     const data=new TextEncoder().encode(JSON.stringify([old.type,old.replacement,old.comment]));
     const digest=b64(await crypto.subtle.digest('SHA-256',data));
-    return digest===supersedes.get(revision)?{...old,...revision}:old;
+    return digest===supersedes.get(revision).digest?{...old,...revision}:old;
    }));
    if(!review.isConnected)return;
    const count=next.filter((m,i)=>m!==previous[i]).length;

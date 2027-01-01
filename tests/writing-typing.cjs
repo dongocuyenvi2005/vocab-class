@@ -7,12 +7,12 @@ const {readFileSync}=require('node:fs');
 const {join}=require('node:path');
 const {chromium}=require('playwright');
 
-function localTeacher(){
+function localTeacher(options={}){
   const tables={
     ev_admins:[{user_id:'teacher'}],bw_classes:[{id:'class',active:true,name:'Test'}],
     bw_class_writing:[{assignment_id:'task'}],bw_class_roster:[],
     bw_writing_assignments:[{id:'task',title:'Test',task:2,prompt:'Prompt',published:true}],
-    bw_writing_submissions:[{id:'sample',student_id:'learner',student_name:'Test',version:1,essay:'word test '.repeat(180)}]
+    bw_writing_submissions:[{id:'sample',student_id:'learner',student_name:'Test',version:1,essay:options.essay||'word test '.repeat(180)}]
   };
   window.VOCAB_CONFIG={url:location.origin,key:'test'};
   window.supabase={createClient:()=>({
@@ -27,10 +27,11 @@ function localTeacher(){
     },
     rpc:async(name,args)=>{
       if(name==='bw_voice_ready')return {data:true};
-      if(name==='bw_review_read')return {data:args.p_submission?null:[]};
+      if(name==='bw_review_read')return {data:args.p_submission?options.review||null:[]};
       throw Error(name);
     }
   })};
+  if(options.cached)localStorage.setItem('bw-writing-grade:sample',JSON.stringify(options.cached));
   if(!localStorage.getItem('bw-writing-grade:sample')){
     const annotations=Array.from({length:40},(_,i)=>({
       start:i*10,end:i*10+4,type:'replace',replacement:'word',comment:'Note',foundation:3
@@ -127,4 +128,46 @@ test('inline grading preserves other cards, selection, history and the draft',as
     assert.deepEqual(errors,[]);
     await page.close();
   }
+});
+
+test('revising AI labels keeps teacher edits, recordings, dismissed marks and scores',async t=>{
+  const {createHash}=require('node:crypto');
+  const root=join(__dirname,'..');
+  const html=readFileSync(join(root,'writing.html'),'utf8').replace(/<link rel="preconnect"[^>]*>|<script[^>]+(?:supabase|config\.js)[^>]*><\/script>/g,'');
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined});
+  t.after(()=>browser.close());
+  const page=await browser.newPage();
+  page.setDefaultTimeout(5000);
+  const errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.route('**/*',route=>{
+    const {hostname,pathname}=new URL(route.request().url());
+    if(hostname!=='bandwing.test')return route.abort();
+    if(pathname.startsWith('/ie13/writing/'))return route.fulfill({contentType:'text/html',body:html});
+    if(/^\/[\w.-]+\.(js|css|woff2|webp|svg)$/.test(pathname))return route.fulfill({path:join(root,pathname)});
+    return route.abort();
+  });
+  const supersedes=createHash('sha256').update(JSON.stringify(['comment','','Old'])).digest('base64');
+  const edits=Array.from({length:8},(_,i)=>({type:'delete',quote:'word ',previousQuote:'word',occurrence:i+1,replacement:'',comment:'Updated',supersedes}));
+  const annotations=edits.map((_,i)=>({start:10*i,end:10*i+4,type:'comment',replacement:'',comment:'Old'}));
+  annotations[1].comment='Teacher';
+  Object.assign(annotations[2],{type:'replace',replacement:'Custom'});
+  annotations[3].voice={path:'recording',seconds:2};
+  annotations[4].foundation=2;
+  annotations[6]={start:54,end:54,type:'insert',comment:'',replacement:'!'};
+  annotations.pop();
+  const cached={aiVersion:'before',annotations,feedback:'Private note',bandUpgrade:'My guidance',ta:'6',cc:'7',lr:'8',gra:'6'};
+  await page.addInitScript(localTeacher,{cached,review:{submission_id:'sample',created_at:'after',edits,feedback:'AI',band_upgrade:'AI'}});
+  await page.goto('https://bandwing.test/ie13/writing/test~task');
+  await page.click('[data-grade]');
+  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('bw-writing-grade:sample')).aiVersion==='after');
+  const saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('bw-writing-grade:sample')));
+  const current=await saved();
+  assert.deepEqual(current.annotations[0],{start:0,end:5,type:'delete',replacement:'',comment:'Updated'});
+  assert.deepEqual(current.annotations.slice(1),annotations.slice(1));
+  for(const key of ['ta','cc','lr','gra','feedback','bandUpgrade'])assert.equal(current[key],cached[key]);
+  assert.equal(await page.isChecked('#ai-approved'),false);
+  await page.click('#undo-edit');
+  assert.deepEqual((await saved()).annotations,annotations);
+  assert.deepEqual(errors,[]);
 });
