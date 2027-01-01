@@ -122,7 +122,7 @@ function renderClips() {
     <div class="vid-player">
       <div class="vid-main">
         <div class="vid-screen">
-          <video playsinline preload="metadata" disablepictureinpicture disableremoteplayback controlslist="nofullscreen noremoteplayback" aria-label="${meta.heading}"></video>
+          <video playsinline preload="auto" disablepictureinpicture disableremoteplayback controlslist="nofullscreen noremoteplayback" aria-label="${meta.heading}"></video>
           <button type="button" class="vid-big" aria-label="Phát video">${ic('Play')}</button>
         </div>
         <div class="vid-captions" lang="en"><b></b><span lang="vi"></span></div>
@@ -145,7 +145,7 @@ function renderClips() {
     <aside class="vid-aside">
       <div class="row between"><h3 lang="en">Chapters</h3><b class="vid-count"></b></div>
       <p class="muted">7 câu trắc nghiệm và 4 ý đúng/sai dựa trên tư liệu. Trả lời đúng để xem tiếp.</p>
-      <div class="vid-steps">${stamps.map((ch,i)=>`<button type="button" data-jump="${i}"><img alt="" src="${esc(images[ch.img])}"><span><span lang="en">${esc(ch.label)}</span><small>${clock(ch.from)} · <span></span></small></span></button>`).join('')}</div>
+      <div class="vid-steps">${stamps.map((ch,i)=>`<button type="button" data-jump="${i}"><img alt="" src="${esc(ch.thumb||images[ch.img])}"><span><span lang="en">${esc(ch.label)}</span><small>${clock(ch.from)} · <span></span></small></span></button>`).join('')}</div>
       <p class="vid-result"></p>
     </aside>
   </div>`;
@@ -183,7 +183,7 @@ function renderClips() {
     if(n!==mark){mark=n;status();}
   }
   function refreshPlay(){
-    el('big').hidden=!v.paused||!!v.error;
+    el('big').hidden=!v.paused||!!v.error||d.time>.1;
     el('toggle').innerHTML=ic(v.paused?'Play':'Pause');
     el('toggle').setAttribute('aria-label',v.paused?'Phát video':'Tạm dừng');
   }
@@ -376,7 +376,7 @@ function renderClips() {
     if(clipUrl)URL.revokeObjectURL(clipUrl);
     clipUrl=null;queued=true;loadClip();
   };
-  position();present();v.poster=images[cues[0].pic??1];loadClip();
+  position();present();loadClip();
 
 }
 
@@ -596,7 +596,7 @@ function source(){
  <a href="${SGK}" target="_blank" rel="noopener">Mở Bài ${lessonNo} trên SGKVN</a> · <a href="https://sach-online.com/wp-content/uploads/SGK-Lich-su-10.pdf" target="_blank" rel="noopener">Xem sách PDF</a>
  <p>Bài luyện video do Bandwing biên soạn theo SGK và tham khảo dạng câu hỏi của các trường. Mỗi bài có 7 câu chọn đáp án và 1 tư liệu kèm 4 nhận định đúng/sai.</p>
  <p><a href="https://filethpt.hcm.edu.vn/data/doc/2023/thptnguyenvanlinh/2023_12/10/su10-mt-dacta-nd-ontap-hk-i-2023-2024_1012202317.pdf#page=3" rel="noopener" target="_blank">Đặc tả THPT Nguyễn Văn Linh</a> · <a href="https://filethpt.hcm.edu.vn/data/doc/2025/thptbinhchieu/2025_6/10/hk2-su-10_10620258.pdf" target="_blank" rel="noopener">Đề THPT Bình Chiểu</a> · <a href="https://thpt-ngogiatu-daklak.edu.vn/wp-content/uploads/2026/04/SU-10-Ma-tran-dac-ta-de-Ktra-cuoi-HK2-2025-2026.pdf" target="_blank" rel="noopener">Ma trận THPT số 1 Ngô Gia Tự</a></p>
- <p class="muted">Video dùng kịch bản riêng dựa trên bài học, giọng đọc tiếng Anh tổng hợp và tranh minh họa bằng AI. Các hình tái hiện không phải ảnh hiện vật.</p>`);
+ <p class="muted">Video dùng kịch bản dựa trên SGK, giọng đọc tiếng Anh tổng hợp, sơ đồ động và tranh minh họa bằng AI. Hình vẽ hiện vật và các tuyến giao thương chỉ mang tính minh họa.</p>`);
 }
 function menu(){
  if(page==='video')stage.querySelector('video')?.pause();
@@ -612,7 +612,7 @@ function home(){
  <div class="row between routeBottom"><span class="progress">${progress}</span><span class="btn primary">${cta}</span></div></div>
  </button>`
  stage.innerHTML=`<div class="routes">${route('reading',meta.art[0],'BookOpen','Reading',(lesson.enhanced?'Đọc trích đoạn SGK và tìm cách diễn đạt tương đương trong câu hỏi IELTS.':'Đọc bản dịch các đoạn trích từ SGK và làm bài theo dạng IELTS Reading.'),'6 đoạn · 9 câu',r.graded?ic('CircleCheck')+' Đúng '+score()+'/9 câu':complete()?complete()+'/9 câu đã làm':'True / False / Not Given · Điền từ',r.graded?'Xem bài chữa':complete()||r.seconds?'Đọc tiếp':'Làm bài')}
- ${route('video',meta.art[1],'Play','Học qua video','Nghe thuyết minh tiếng Anh với phụ đề song ngữ. Video tự dừng ở 8 điểm để kiểm tra kiến thức.',clock(cues.at(-1).end)+' · 7 câu + 4 ý',v.done?ic('CircleCheck')+' Đúng lần đầu '+v.score+'/'+lesson.quiz.length:v.frontier||v.popup?(v.passed||0)+'/'+lesson.quiz.length+' đã qua':meta.subtitle,v.done?'Xem lại':v.frontier||v.popup?'Xem tiếp':'Xem video')}</div>
+ ${route('video',meta.art[1],'Play','Học qua video','Xem sơ đồ động, nghe thuyết minh tiếng Anh và theo dõi phụ đề song ngữ. Video tự dừng ở 8 điểm để kiểm tra kiến thức.',clock(cues.at(-1).end)+' · 7 câu + 4 ý',v.done?ic('CircleCheck')+' Đúng lần đầu '+v.score+'/'+lesson.quiz.length:v.frontier||v.popup?(v.passed||0)+'/'+lesson.quiz.length+' đã qua':meta.subtitle,v.done?'Xem lại':v.frontier||v.popup?'Xem tiếp':'Xem video')}</div>
  <div class="row between note"><span>Kết nối tri thức với cuộc sống · Trang ${meta.pages}</span><button class="noteLink" data-act="source">${ic('BookMarked')} Đối chiếu SGK</button></div>`
 }
 function syncScroll(){if(page!=='reading')return;['#passage','#questions'].forEach((q,i)=>{const e=$(q);if(e?.clientHeight)r.scroll[i]=e.scrollTop})}
