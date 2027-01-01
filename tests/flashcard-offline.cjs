@@ -59,6 +59,7 @@ test('automatic offline Flashcard preparation, cold reload, reconnect and class 
   assert(!calls.some(c=>c.name==='bw_class_study'));
   const assets=await page.evaluate(async()=>{const keys=await caches.keys();return (await (await caches.open(keys.find(k=>k.startsWith('bw-flashcard-shell')))).keys()).map(r=>new URL(r.url).pathname)});
   assert(assets.includes('/hoc')&&assets.includes('/app.js')&&assets.includes('/flashcard-offline.js'));
+  assert(['/bandwing-icon.webp','/mascots/vocabulary.webp','/mascots/video.webp'].every(path=>assets.includes(path)));
   assert(!assets.some(a=>a.startsWith('/rest/')||a==='/practice'||a==='/vocab-video.js'));
   const reloadWords=async()=>{
     const start=calls.length;

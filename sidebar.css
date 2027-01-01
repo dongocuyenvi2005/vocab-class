@@ -44,6 +44,7 @@ body #menu-toggle:hover:not(:disabled),body #site-menu .menu-close:hover:not(:di
  padding:20px 0 4px 17px;text-transform:uppercase;
  font:600 12px/1.4 Lexend,sans-serif;letter-spacing:.16em
 }
+#site-menu .nav>.side-section:first-child{margin-top:0;padding-top:4px;border-top:0}
 #site-menu [data-side]{
  display:flex;align-items:center;justify-content:flex-start;box-sizing:border-box;
  gap:15px;min-height:52px;width:100%;padding:9px 12px 9px 17px;margin:0;
@@ -64,12 +65,6 @@ body #menu-toggle:hover:not(:disabled),body #site-menu .menu-close:hover:not(:di
 #site-menu :is(a,button,select):focus-visible{outline:2px solid #ffda88;outline-offset:2px}
 #site-menu .menu-close:focus-visible{outline-offset:-2px;background:#10273d}
 #site-menu .menu-close:hover:not(:disabled){color:#d9eafa}
-#side-scores{margin:4px 0 0;padding:6px 5px 10px;color:#c5d9e9;font:400 14px/1.5 Lexend,sans-serif}
-#side-scores select{display:block;box-sizing:border-box;width:100%;height:42px;color:#ffdc97;background:#102e44;border:1px solid #50677b;border-radius:9px;font:400 15px Lexend,sans-serif;padding:6px 9px;margin-bottom:9px}
-#side-scores .score-list{max-height:36dvh;overflow:auto;scrollbar-width:thin}
-#side-scores .score-list a{display:block;padding:10px 3px;color:#dcebfa;font:inherit;overflow-wrap:anywhere;text-decoration:none;border-bottom:1px solid var(--rail-line)}
-#side-scores .score-list a:hover{color:#ffda88}
-#side-scores .score-list strong{display:block;color:#9de6d4}
 @media(max-height:740px){
  #site-menu .nav{margin-top:9px;gap:3px}
  #site-menu [data-side]{min-height:45px;padding-block:7px}

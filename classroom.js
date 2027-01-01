@@ -61,7 +61,7 @@ window.BWClass=(()=>{
 
  const get=()=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch{return null}};
  const save=v=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}};
- const clear=()=>{foundationVisibility(null);window.BWSidebar?.reset();try{localStorage.removeItem(k)}catch{}};
+ const clear=()=>{foundationVisibility(null);try{localStorage.removeItem(k)}catch{}};
  const code=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
  const must=r=>{if(r.error)throw r.error;return r.data};
  const rpc=(db,n,a={})=>db.rpc(n,a).then(must);
@@ -140,7 +140,7 @@ window.BWClass=(()=>{
    document.addEventListener('visibilitychange',()=>{if(!document.hidden&&pending())schedule(100)});
    return {record,attach,flush,pending};
  })();
- async function profile(db,id=get()){foundationVisibility(null);if(!id?.code)return null;const p=await rpc(db,'bw_class_profile',{p_code:id.code});foundationVisibility(p);window.BWSidebar?.student(db,p,id.code);if(p?.active&&get()?.code===id.code)flashProgress.attach(db);return {...p,code:id.code};}
+ async function profile(db,id=get()){foundationVisibility(null);if(!id?.code)return null;const p=await rpc(db,'bw_class_profile',{p_code:id.code});foundationVisibility(p);if(p?.active&&get()?.code===id.code)flashProgress.attach(db);return {...p,code:id.code};}
  // Only reuse public option labels. A successfully refreshed list (including
  // an empty one) supersedes the deployment snapshot on this device.
  const directoryKey='bw-public-classes-v1:'+window.VOCAB_CONFIG?.url;
@@ -241,7 +241,6 @@ window.BWClass=(()=>{
     const id={...p,code:secret};
     foundationVisibility(id);
     if(!save(id))notify('Trình duyệt không lưu được hồ sơ. Lần sau hãy nhập lại tên.');
-    window.BWSidebar?.student(db,id,secret);
     flashProgress.attach(db);
     await onLogin(id);
    }catch(x){notify(x.message||String(x))}

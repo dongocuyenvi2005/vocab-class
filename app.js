@@ -261,7 +261,7 @@ async function run(fn){
 function navMark(name){
   if(state.admin)return;
   document.querySelectorAll('[data-nav]').forEach(b=>b.classList.toggle('active',b.dataset.nav===name));
-  $('nav-manage').hidden=!state.admin;$('nav-results').hidden=!state.admin;$('nav-classes').hidden=!state.admin;
+  $('nav-manage').hidden=!state.admin;$('nav-classes').hidden=!state.admin;
   $('teacher-label').textContent=state.admin?'Đăng xuất giáo viên':'Đăng nhập giáo viên';
 }
 let closeVocabVideo=null;

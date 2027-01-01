@@ -27,93 +27,15 @@
   }
   decorate();
 
-  // Read only the selected skill, using the page's already verified class session.
-  const results=menu.querySelector('#side-results');
-  let session=null,revision=0;
-  const panel=document.createElement('div');
-  panel.id='side-scores';panel.hidden=true;
-  panel.innerHTML='<select aria-label="Xem kết quả theo môn"><option value="">Chọn môn</option><option value="listening">Listening</option><option value="reading">Reading</option><option value="writing">Writing</option><option value="vocab">Từ vựng</option></select><div class="score-list" aria-live="polite"></div>';
-  const picker=panel.firstElementChild,list=panel.lastElementChild;
-  function closeResults(){
-    revision++;panel.hidden=true;
-    results?.setAttribute('aria-expanded','false');
-    picker.value='';list.replaceChildren();
-  }
-  function reset(){
-    closeResults();session=null;
-    if(results)results.hidden=true;
-  }
-  function student(db,p,code){
-    if(!results||!results.isConnected)return;
-    if(!p?.active||!p.class_id||!code||BWClass.get()?.code!==code||!BWClass.matchesLinkClass(p)){reset();return}
-    if(session?.code!==code)reset();
-    session={db,code,classId:p.class_id,id:p.id};results.hidden=false;
-  }
-  window.BWSidebar={decorate,student,reset};
-  const valid=()=>session&&session.code===window.BWClass?.get()?.code&&results?.isConnected;
-  function entry(url,name,mark){
-    const link=document.createElement('a'),value=document.createElement('strong');
-    link.href=url;link.textContent=name;value.textContent=mark;link.append(value);list.append(link);
-  }
-  picker.onchange=async()=>{
-    const rev=++revision,skill=picker.value;
-    list.replaceChildren();
-    if(!valid()){reset();return}
-    if(!skill)return;
-    const {db,code,classId,id}=session;
-    const rpc=(name,args={})=>BWClass.rpc(db,name,{p_code:code,...args});
-    const current=()=>rev===revision&&valid()&&menu.open;
-    list.textContent='Đang tải…';
-    try{
-      const data=await (skill==='writing'?rpc('bw_writing_home'):skill==='vocab'?rpc('bw_class_profile'):rpc('bw_practice_home',{p_skill:skill}));
-      if(!current())return;
-      list.replaceChildren();
-      if(skill==='writing'){
-        const titles=new Map(data.assignments.map(a=>[a.id,a.title]));
-        const rows=data.submissions.filter(r=>titles.has(r.assignment_id)&&(!r.class_id||r.class_id===classId)&&(!r.student_id||r.student_id===id));
-        for(const row of rows.sort((a,b)=>Date.parse(b.submitted_at)-Date.parse(a.submitted_at))){
-          const mark=!row.returned_at?'Chờ chấm':row.overall!=null?'Band '+row.overall:'Đã trả bài';
-          entry(BWClass.studentLink('/writing',classId,{assignment:row.assignment_id}),titles.get(row.assignment_id),'Lần '+row.version+' · '+mark);
-        }
-      }else if(skill==='vocab'){
-        if(data.id!==id||data.class_id!==classId||!data.active){reset();return}
-        for(const deck of data.decks){
-          entry(BWClass.studentLink('/hoc',classId,{set:deck.id}),deck.name,deck.passed===true?'Đã đạt':deck.passed===false?'Chưa đạt':'Mở bộ từ');
-        }
-      }else{
-        for(const row of data.filter(a=>a.submitted_at||a.score!=null).sort((a,b)=>Date.parse(b.submitted_at)-Date.parse(a.submitted_at))){
-          entry(BWClass.studentLink('/practice',classId,{skill,assignment:row.id}),row.title,row.score==null?'Đã nộp':row.score+' / '+row.question_count);
-        }
-      }
-      if(!list.childElementCount)list.textContent=skill==='vocab'?'Chưa có bộ từ.':'Chưa có bài đã nộp.';
-      list.scrollTop=0;
-    }catch{if(current())list.textContent='Chưa tải được kết quả. Hãy chọn lại môn.'}
-  };
-  if(results){
-    results.after(panel);
-    results.setAttribute('aria-controls',panel.id);
-    closeResults();
-    results.onclick=()=>{
-      if(!valid()){reset();return}
-      if(!panel.hidden){closeResults();return}
-      panel.hidden=false;results.setAttribute('aria-expanded','true');picker.focus();
-    };
-  }
-  window.addEventListener('storage',e=>{
-    if(e.key===null||e.key==='bandwing-writing-identity-v1'||e.key==='vocab-class-auth-v1'){
-      if(!valid()||e.key==='vocab-class-auth-v1')reset();
-    }
-  });
+  window.BWSidebar={decorate};
   toggle.addEventListener('click',()=>{
     decorate();
-    if(!valid())reset();
     for(const el of menu.querySelectorAll('[data-side].active'))el.setAttribute('aria-current','page');
     menu.showModal();menu.scrollTop=0;
     toggle.setAttribute('aria-expanded','true');
   });
-  menu.addEventListener('close',()=>{closeResults();toggle.setAttribute('aria-expanded','false')});
+  menu.addEventListener('close',()=>toggle.setAttribute('aria-expanded','false'));
   menu.addEventListener('click',event=>{
-    if(event.target.closest('#side-results'))return;
     const onBackdrop=event.target===menu && event.clientX>=menu.getBoundingClientRect().right;
     if(onBackdrop || event.target.closest('button,a'))menu.close();
   },true);

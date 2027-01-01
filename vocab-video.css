@@ -159,8 +159,8 @@ main:has(.vc-catalog) .retro-art{display:none}
 .vc-mode-arrow{display:grid;place-items:center;position:absolute;right:clamp(20px,2.9vw,40px);bottom:clamp(21px,2.6vw,36px);width:42px;height:42px;border:2px solid var(--ink);background:var(--yellow);font-size:25px;font-weight:700;line-height:1}
 .vc-mode-video .vc-mode-arrow{background:#0d595f;color:white}
 /* One local sprite for the two study modes and their catalog thumbnails. */
-.vc-glyph{display:block;flex:none;width:clamp(88px,8vw,108px);aspect-ratio:1;background:url(vocab-penguins.webp) left center/200% 100% no-repeat}
-.vc-glyph-video{background-position:right center}
+.vc-glyph{display:block;flex:none;width:clamp(88px,8vw,108px);aspect-ratio:1;background:url(mascots/vocabulary.webp?v=dd997e57552d) center/contain no-repeat}
+.vc-glyph-video{background-image:url(mascots/video.webp?v=c2965a4faa16)}
 .vc-list-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px;background:var(--cream);border:var(--paper);box-shadow:4px 4px var(--ink);padding:clamp(14px,2vw,26px)}
 .vc-list-head h2{font-size:clamp(22px,2.45vw,36px);line-height:1.2;color:var(--ink);margin:0 0 5px;font-weight:700;letter-spacing:-.02em}
 .vc-list-head small{font-size:clamp(13px,1.1vw,16px);color:#435f6c;margin:0}

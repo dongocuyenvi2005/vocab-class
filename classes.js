@@ -144,8 +144,16 @@ async function openClass(id){
    count(db.from('bw_practice_assignments').select('id',{count:'exact',head:true}).eq('class_id',id).eq('skill','reading').like('title','% · Passage %'))
  ]);
  const claimedSet=new Set(claimed),links=T.links(id);
- const skill=(key,title,detail,art)=>'<a class="t-skill" href="'+esc(links[key])+'"><span><strong>'+title+'</strong><small>'+detail+'</small>'+arrow+'</span><img alt="" src="'+(key==='speaking'?'/mascots/speaking.webp':'retro-penguin.svg#'+art)+'"></a>';
- const skills=skill('vocab','Học từ',vocab+' bộ từ','manage')+skill('writing','Writing',writing+' đề','writing')+skill('reading','Reading',reading+' passage','manage')+skill('listening','Listening',listening+' đề','listening')+skill('speaking','Speaking','Shadowing qua video')+(B.foundationAllowed(c)?skill('foundation','Foundation','Đầu vào · 10 Unit','classes'):'');
+ const artwork={
+   vocab:'/mascots/vocabulary.webp?v=dd997e57552d',
+   writing:'/mascots/writing.webp?v=ec9d52bc1f5c',
+   reading:'/mascots/reading.webp?v=1a39870c26cb',
+   listening:'/mascots/listening.webp?v=41221d5074bc',
+   speaking:'/mascots/speaking.webp?v=38c168678440',
+   foundation:'/mascots/foundation.webp?v=d4a5690a4d89'
+ };
+ const skill=(key,title,detail)=>'<a class="t-skill" href="'+esc(links[key])+'"><span><strong>'+title+'</strong><small>'+detail+'</small>'+arrow+'</span><img alt="" src="'+artwork[key]+'"></a>';
+ const skills=skill('vocab','Học từ',vocab+' bộ từ')+skill('writing','Writing',writing+' đề')+skill('reading','Reading',reading+' passage')+skill('listening','Listening',listening+' đề')+skill('speaking','Speaking','Shadowing qua video')+(B.foundationAllowed(c)?skill('foundation','Foundation','Đầu vào · 10 Unit'):'');
  app.className='t-class';
  app.innerHTML=head(c.name,roster.filter(x=>x.active).length+' học sinh'+(c.active?'':' · Đã ẩn'),(T.videoTrackingAllowed(c)?btn('video-editor','Quản lý video')+btn('video-tracking','Theo dõi video'):'')+btn('rename-class','Đổi tên lớp')+btn('toggle',c.active?'Ẩn lớp':'Mở lớp',!c.active)+
    '<button type="button" id="delete-class" class="w-remove" aria-haspopup="dialog">Xóa lớp</button>')+

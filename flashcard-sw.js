@@ -5,7 +5,7 @@ const CACHE='bw-flashcard-shell-v1',SHELL='/hoc';
 const optional=[
  '/winter/coast.webp?v=9fba83fd1ce0','/winter/vocab-menu.webp?v=0d0d9e8f8444',
  '/home/assets/hero-ba0c217a7733.webp','/home/assets/scarf-dc594bc27ed5.webp',
- '/vocab-penguins.webp','/bandwing-logo.webp'
+ '/mascots/vocabulary.webp?v=dd997e57552d','/mascots/video.webp?v=c2965a4faa16'
 ];
 const versioned=u=>u.searchParams.has('v')||/^\/vendor\/supabase-[\d.]+\.js$/.test(u.pathname);
 const navigation=url=>url.pathname==='/'||/^\/(?:hoc(?:\.html)?\/?|[^/]+\/flashcard\/[^/]+\/?)$/.test(url.pathname);
@@ -13,12 +13,12 @@ const photo=url=>url.origin===self.location.origin&&/^\/flashcard-photos\/[a-z0-
 const staticFile=url=>url.origin===self.location.origin&&(
  /^\/(?:sidebar|classroom|teacher-nav|short-links|flashcard-photos|flashcard-speech|flashcard-offline|app|retro|teacher|vocab-video|config)\.(?:js|css)$/.test(url.pathname)||
  /^\/(?:lexend|bungee)\.woff2$/.test(url.pathname)||
- /^\/(?:bandwing-(?:icon|logo|winter)|vocab-penguins)\.webp$/.test(url.pathname)||
- /^\/retro-(?:snow|penguin)\.svg$/.test(url.pathname)||
+ /^\/bandwing-icon\.webp$/.test(url.pathname)||
+ /^\/retro-snow\.svg$/.test(url.pathname)||
  /^\/vendor\/supabase-[\d.]+\.js$/.test(url.pathname)||
  /^\/winter\/(?:inner|scene|cards|coast)\.(?:js|css|webp)$/.test(url.pathname)||
  /^\/home\/assets\/(?:hero|scarf)-[a-f0-9]+\.webp$/.test(url.pathname)||
- /^\/mascots\/vocabulary\.webp$/.test(url.pathname)||url.pathname==='/winter/vocab-menu.webp'||photo(url));
+ /^\/mascots\/(?:vocabulary|video)\.webp$/.test(url.pathname)||url.pathname==='/winter/vocab-menu.webp'||photo(url));
 let refreshing;
 async function saveShell(response){
  if(!response.ok||!response.headers.get('content-type')?.includes('text/html'))throw Error('No flashcard shell');

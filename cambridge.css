@@ -183,9 +183,9 @@
 #listening-menu button:active{transform:translate(2px,2px);box-shadow:2px 2px var(--ice-shadow)}
 #listening-menu .lis-choice-art{
  grid-column:1/-1;width:clamp(100px,9.5vw,144px);aspect-ratio:1;margin-bottom:10px;
- background:url(mascots/listening.webp) center/contain no-repeat
+ background:url(mascots/listening.webp?v=41221d5074bc) center/contain no-repeat
 }
-#lis-drills .lis-choice-art{background-image:url(mascots/writing.webp)}
+#lis-drills .lis-choice-art{background-image:url(mascots/writing.webp?v=ec9d52bc1f5c)}
 #listening-menu strong{font-size:clamp(28px,3.15vw,44px);letter-spacing:-.025em;line-height:1.18}
 #listening-menu small{grid-column:1;font-size:clamp(14px,1.2vw,18px);color:#354968;line-height:1.45}
 #listening-menu .lis-choice-arrow{
