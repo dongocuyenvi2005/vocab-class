@@ -511,35 +511,74 @@ function readingGroups(cards,level){
   }
   return [...groups].sort(([a],[b])=>a.localeCompare(b,'en',{numeric:true}));
 }
-function readingLandscape(index){
-  const x=[96,126,76,115,86,132,95,110,78][index%9], y=25+(index*7)%20;
-  const moon=x>103?x-47:x+40;
-  return `<svg class="rv-land" preserveAspectRatio="xMaxYMax meet" aria-hidden="true" viewBox="0 0 180 100" fill="none">
-    <circle cx="${moon}" cy="33" r="17" fill="#ffe2a0" opacity=".09"/>
-    <circle cx="${moon}" cy="33" r="11" fill="#ffe2a0"/>
-    <path d="M41 42h6m-3-3v6m48-32h5m-2.5-2.5v5M149 48h6m-3-3v6" stroke="#d8f6ff" stroke-linecap="round"/>
-    <path d="M0 94 55 48 82 66 128 42 180 75V100H0Z" fill="currentColor" opacity=".24"/>
-    <path d="M10 100 54 74 ${x} ${y} 145 71 180 54V100Z" fill="currentColor" opacity=".65"/>
-    <path d="M${x} ${y} 145 71 180 54V100H${x-13}L${x+6} ${y+28} ${x-2} ${y+19}Z" fill="#163653" opacity=".7"/>
-    <path d="M${x} ${y} ${(x+145)/2} ${(y+71)/2} ${x+5} ${y+12} ${x} ${y+17} ${x-2} ${y+10} ${(54+x)/2} ${(74+y)/2}Z" fill="#e3f5ff"/>
-    <path d="M0 100 55 90 92 76 127 87 180 69V100Z" fill="#0b253d"/>
-    <path d="M0 97 45 93 93 84 134 92 180 83" stroke="currentColor" opacity=".55"/>
-  </svg>`;
-}
-function readingFolders(cards,level){
-  return '<div class="rv-grid">'+readingGroups(cards,level).map(([label,items],i)=>{
-    const done=items.filter(c=>c.done).length,total=items.length;
-    const tests=new Set(items.map(c=>readingPath(c.d)[1])).size;
-    const prefix=level===3?(label===classSets?'Giáo viên giao':label==='Reading VOL'?'VOL 01–09':'CAM 15–21'):level===0?tests+' Test':'';
-    const tint=['#85cfef','#85e2cc','#c2baff'][i%3];
-
-    return `<button type="button" class="rv-tile" style="--tint:${tint}" data-reading-group="${esc(label)}">
-      ${level?'':readingLandscape(i)}
-      <span class="rv-line"><strong>${esc(label)}</strong><span class="rv-go" aria-hidden="true">→</span></span>
-      <span class="rv-meta">${prefix?prefix+' · ':''}${done===total?'✓ ':''}${done}/${total} bộ đã đạt</span>
-      <span class="rv-track" aria-hidden="true"><span style="width:${100*done/total}%"></span></span>
-    </button>`;
-  }).join('')+'</div>';
+let flashMode='shelf',flashPart='',flashQuery='';
+function mountFlashShelf(cards){
+  const root=$('flash-picker'),groups=readingGroups(cards,3);
+  if(catalogOwner!==classProfile.class_id||!groups.some(([k])=>k===readingCategory)){
+    catalogOwner=classProfile.class_id;
+    readingCategory=groups.find(([k])=>k==='Reading VOL')?.[0]||groups[0][0];
+    readingVolume=readingTest=flashPart=flashQuery='';flashMode='shelf';
+  }
+  const label=(what,value,active,content)=>`<button type="button" data-pick="${what}" data-choice="${esc(value)}" aria-pressed="${active}">${content||esc(value)}</button>`;
+  const ratio=items=>items.filter(c=>c.done).length+'/'+items.length+' bộ đã đạt';
+  const searchKey=x=>key(x).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d').replace(/(vol|cam|test|part|passage)\s*0*(\d+)/g,'$1 $2').replace(/[^a-z0-9]+/g,' ').trim();
+  function draw(){
+    const items=groups.find(([k])=>k===readingCategory)[1];
+    const own=readingCategory===classSets,books=readingGroups(items,0);
+    const [book,current]=books.find(([k])=>k===readingVolume)||books[0];readingVolume=book;
+    const tests=readingGroups(current,1);
+    const [test,units]=tests.find(([k])=>k===readingTest)||tests[0];readingTest=test;
+    units.sort((a,b)=>readingPath(a.d)[2].localeCompare(readingPath(b.d)[2]));
+    const selected=units.find(c=>c.d.id===flashPart)||units[0];flashPart=selected.d.id;
+    const list=own||flashMode==='list'||!!flashQuery.trim();
+    const tabs=groups.map(([k])=>label('category',k,k===readingCategory)).join('');
+    const modes=label('mode','shelf',!list,'Kệ sách')+label('mode','list',list,'Danh sách');
+    const volumes=books.map(([k])=>{
+      const [series,num]=k.split(' ');
+      return label('book',k,k===book,`<span class="bw-book-label">${esc(series)} </span><b class="bw-book-number" data-display="${esc(num)}">${esc(num)}</b>`);
+    }).join('');
+    const steps=()=>`<div class="bw-shelf-stages"><h3>${esc(book)} <small>${ratio(current)}</small></h3>
+      <div class="bw-shelf-tests" role="group" aria-label="Chọn Test">${tests.map(([k,rows])=>label('test',k,k===test,esc(k)+(rows.every(r=>r.done)?' ✓':''))).join('')}</div>
+      <div class="bw-shelf-parts" role="group" aria-label="Chọn phần">${units.map(c=>{
+        const part=readingPath(c.d)[2],n=part.split(' ')[1];
+        return label('part',c.d.id,c===selected,`<span class="bw-n bw-n${n}" aria-hidden="true">${n}</span>${esc(part)}${c.done?' ✓':''}`);
+      }).join('')}</div></div>`;
+    root.innerHTML=`<div class="fp-tabs" role="group" aria-label="Nhóm từ vựng">${tabs}</div>
+      <section class="fp-paper"><div class="bw-shelf-head"><h2>${own?'Bài của lớp':'Chọn bộ đề'}</h2>${own?'':'<div class="bw-shelf-modes" role="group" aria-label="Cách chọn bài">'+modes+'</div>'}</div>
+      ${own?'':'<div class="bw-shelf-books">'+volumes+'</div>'}
+      <input id="fp-search" type="search" aria-label="Tìm bộ từ" placeholder="${own?'Tìm bài của lớp…':'Tìm bài trong tất cả sách…'}" value="${esc(flashQuery)}">
+      <div id="fp-results"></div></section>`;
+    function results(){
+      const q=searchKey(flashQuery),showList=own||flashMode==='list'||!!flashQuery.trim();
+      const filtered=q?items.filter(c=>(' '+searchKey(c.d.name)+' ').includes(' '+q+(/\d$/.test(q)?' ':''))):current;
+      const shown=showList?[...filtered].sort((a,b)=>Number(a.done)-Number(b.done)):[selected];
+      root.querySelectorAll('[data-pick=mode]').forEach(b=>b.setAttribute('aria-pressed',String((b.dataset.choice==='list')===showList)));
+      $('fp-results').innerHTML=(showList?`<p class="fp-total">${filtered.length?ratio(filtered):'Không tìm thấy bộ từ phù hợp.'}</p>`:steps())+shown.map(({d,done})=>{
+        const title=own?d.name:d.name.split(' · ').slice(3).join(' · ');
+        const context=own?'':d.name.split(' · ').slice(0,3).join(' · ');
+        return `<article class="fp-row"><div><small>${esc(context)}${done?' ✓ Đã đạt':''}</small>
+          <h4>${esc(title)}</h4>${isOffline()&&!O?.words(classProfile,d.id)?'<small>Chưa lưu bộ này · Cần Internet</small>':''}</div>
+          <div class="fp-actions"><button type="button" data-study-deck="${esc(d.id)}" data-study-mode="cards">Học Flashcard</button>
+          <button type="button" data-study-deck="${esc(d.id)}" data-study-mode="quiz">Kiểm tra ngay</button></div></article>`;
+      }).join('');
+      refreshOfflineStatus();
+    }
+    $('fp-search').oninput=e=>{flashQuery=e.target.value;results()};
+    results();
+  }
+  root.onclick=e=>{
+    const b=e.target.closest('[data-pick]');if(!b)return;
+    const {pick,choice}=b.dataset;
+    flashQuery='';
+    if(pick==='category'){readingCategory=choice;readingVolume=readingTest=flashPart=''}
+    if(pick==='book'){readingVolume=choice;readingTest=flashPart=''}
+    if(pick==='test'){readingTest=choice;flashPart=''}
+    if(pick==='part')flashPart=choice;
+    if(pick==='mode')flashMode=choice;
+    draw();
+    root.querySelector('[data-pick="'+pick+'"][aria-pressed=true]')?.focus({preventScroll:true});
+  };
+  draw();
 }
 function manageReading(decks,d){
   if(!decks.some(x=>readingPath(x)[1]))return {list:decks,menu:''};
@@ -571,55 +610,17 @@ function renderHome(view='hub',preserveTarget=false){
     void B.loadAssets('bw-cards').catch(()=>{});
     // Keep each set's original chronological number, and put passed sets after the others.
     const cards=published.map((d,i)=>({d,i,done:d.passed===true}));
-    const incomplete=cards.filter(c=>!c.done),completed=cards.filter(c=>c.done);
-    let ordered=[...incomplete,...completed], folders='',heading='Flashcard';
-    const grouped=cards.some(c=>readingPath(c.d)[1]);
-    let visible=cards;
-    if(grouped){
-      if(catalogOwner!==classProfile.class_id||!cards.some(c=>readingPath(c.d)[3]===readingCategory)){
-        catalogOwner=classProfile.class_id;
-        readingCategory=readingVolume=readingTest='';
-      }
-      if(readingCategory)visible=cards.filter(c=>readingPath(c.d)[3]===readingCategory);
-      if(!visible.some(c=>readingPath(c.d)[0]===readingVolume))readingVolume=readingTest='';
-      if(readingVolume)visible=visible.filter(c=>readingPath(c.d)[0]===readingVolume);
-      if(!visible.some(c=>readingPath(c.d)[1]===readingTest))readingTest='';
-      if(readingTest)visible=visible.filter(c=>readingPath(c.d)[1]===readingTest);
-      heading=[readingCategory||'Flashcard',readingVolume,readingTest].filter(Boolean).map(esc).join(' · ');
-      if(!readingCategory)folders=readingFolders(cards,3);
-      else if(readingCategory!==classSets&&!readingVolume)folders=readingFolders(visible,0);
-      else if(readingVolume&&!readingTest)folders=readingFolders(visible,1);
-      else {
-        ordered=visible.map((c,i)=>({...c,i})).sort((a,b)=>Number(a.done)-Number(b.done)||readingPath(a.d)[2].localeCompare(readingPath(b.d)[2]));
-      }
-    }
-    const summary=visible.filter(c=>c.done).length+'/'+visible.length+' bộ đã đạt';
-    const header=grouped?`<div class="rv-bar"><div><h2>${heading}</h2><small>${summary}</small>${offlineStatusMarkup()}</div>${button('vc-back','← Học từ')}</div>`
-      :vocabCatalogTitle(heading,`${published.length} bộ từ vựng · ${completed.length} đã đạt`)+offlineStatusMarkup();
-    html(vocabHead()+`<section class="vc-catalog${grouped?' rv-shelf':''}" aria-label="Danh sách Flashcard">
-      ${header}
-      ${savedMarkup}
-      ${folders|| (published.length?`<div class="${grouped?'rv-grid':'vc-item-grid'}">${ordered.map(({d,i,done})=>`<article class="vc-item vc-deck-item${grouped?' rv-deck':''}${done?' is-completed':''}">
-        <div class="vc-item-top"><span class="${grouped?'rv-passage':'vc-number'}">${grouped&&readingTest?readingPath(d)[2]:vocabNumber(i)}</span>${done?'<span class="vc-complete-badge">✓ Đã đạt</span>':grouped?'':vocabGlyph()}</div>
-        <h3 class="vc-item-name">${esc(grouped&&readingTest?d.name.split(' · ').slice(3).join(' · '):d.name)}</h3>
-        ${isOffline()&&!O?.words(classProfile,d.id)?'<small>Chưa lưu bộ này · Cần Internet</small>':''}
-        <div class="vc-item-actions"><button type="button" class="primary" data-study-deck="${esc(d.id)}" data-study-mode="cards">Học Flashcard</button><button type="button" data-study-deck="${esc(d.id)}" data-study-mode="quiz">Kiểm tra ngay</button></div>
-      </article>`).join('')}</div>`:'<p class="vc-empty">Chưa có bộ từ nào được mở.</p>')}
+    const completed=cards.filter(c=>c.done);
+    html(vocabHead()+`<section class="vc-catalog rv-shelf" aria-label="Danh sách Flashcard">
+      <div class="rv-bar"><div><h2>Flashcard</h2><small>${completed.length}/${cards.length} bộ đã đạt</small>${offlineStatusMarkup()}</div>${button('vc-back','← Học từ')}</div>
+      ${savedMarkup}<div id="flash-picker">${cards.length?'':'<p class="vc-empty">Chưa có bộ từ nào được mở.</p>'}</div>
     </section>`);
-    if(grouped&&readingCategory)$('vc-back').textContent='← '+(readingTest?readingVolume:readingVolume?readingCategory:'Flashcard');
-    $('app').querySelectorAll('[data-reading-group]').forEach(b=>b.onclick=()=>{
-      if(!readingCategory)readingCategory=b.dataset.readingGroup;
-      else if(readingVolume)readingTest=b.dataset.readingGroup;
-      else readingVolume=b.dataset.readingGroup;
-      renderHome('cards');
-    });
-    bind('vc-back',()=>{
-      if(!grouped||!readingCategory)return renderHome();
-      if(readingTest)readingTest='';else if(readingVolume)readingVolume='';else readingCategory='';
-      renderHome('cards');
-    });bind('resume-study',()=>{const p=readProgress();if(p)resumeProgress(p);else renderHome('cards');});
+    if(cards.length)mountFlashShelf(cards);
+    bind('vc-back',()=>renderHome());
+    bind('resume-study',()=>{const p=readProgress();if(p)resumeProgress(p);else renderHome('cards');});
     bind('discard-study',()=>{if(confirm('Bỏ tiến độ đã lưu trên thiết bị này? Điểm đã nộp vẫn được giữ.')){clearProgress();renderHome('cards');}});
-    $('app').querySelectorAll('[data-study-deck]').forEach(b=>b.onclick=()=>{
+    $('flash-picker').addEventListener('click',e=>{
+      const b=e.target.closest('[data-study-deck]');if(!b||b.disabled)return;
       const deck=deckOf(b.dataset.studyDeck);
       if(!deck?.published||!classProfile)return;
       if(readProgress()&&!confirm('Bắt đầu lượt mới và thay thế tiến độ đã lưu trên thiết bị này?'))return;
