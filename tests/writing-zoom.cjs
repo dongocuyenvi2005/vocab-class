@@ -23,7 +23,10 @@ async function openStudent(browser,mobile){
   return c.toDataURL('image/jpeg');
  });
  const tasks=['chart','review','rewrite','plain'].map(id=>({id,title:'Writing Task 1',task:1,published:true,prompt:'Compare the figures.'}));
- const submissions=['review','rewrite'].map(id=>({assignment_id:id,essay:'Example',version:1,returned_at:'2025-01-01',rewrite_required:id==='rewrite'}));
+ const submissions=['review','rewrite'].map(id=>({assignment_id:id,essay:'Overall,the UK imported tea.',annotations:[
+  {start:12,end:14,type:'replace',replacement:'United Kingdom',comment:'Second'},
+  {start:0,end:11,type:'comment',comment:'Sai khoảng trắng',insertions:[{type:'insert',start:24,end:24,replacement:'more '}]}
+ ],version:1,returned_at:'2025-01-01',rewrite_required:id==='rewrite'}));
  await page.route('**/*',route=>{
   const url=new URL(route.request().url()),path=url.pathname;
   if(url.origin!==origin)return route.abort();
@@ -80,6 +83,23 @@ test('students can inspect a prompt image without changing their draft',async t=
    await go(id);await trigger.click();
    await modal.locator('[data-close]').click();
    assert.equal(await essay.count(),id==='rewrite'?1:0);
+   if(id==='rewrite')await page.click('.w-revision summary');
+   const card=page.locator('.w-annotation:visible');
+   assert.equal(await card.count(),0);
+   const pick=sel=>mobile?page.tap(sel):page.click(sel);
+   await pick('.w-comment');
+   assert.equal(await card.count(),1);
+   assert.match(await card.textContent(),/Sai khoảng trắng/);
+   assert.equal(await page.locator('[data-edit-mark],[data-remove-mark]').count(),0);
+   await pick('[data-step="1"]');
+   assert.equal(await card.count(),1);
+   assert.match(await card.textContent(),/Second/);
+   assert.equal(await page.locator('sup.w-current').textContent(),'2');
+   await pick('[data-close-mark]');
+   await pick('sup[data-i="2"]');
+   assert.match(await card.textContent(),/more/);
+   await page.keyboard.press('Escape');
+   assert.equal(await card.count(),0);
   }
   await go('plain');await essay.waitFor();
   assert.equal(await trigger.count(),0);

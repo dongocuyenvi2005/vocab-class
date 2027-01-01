@@ -15,7 +15,7 @@
 <script defer src="classroom.js?v=e71a127b69fa"></script>
 <script defer src="teacher-nav.js?v=f0f008c644a4"></script>
 <script defer src="writing-remove.js?v=1"></script>
-<script defer src="writing.js?v=3e78e7b94cf8"></script>
+<script defer src="writing.js?v=169d57ebe43e"></script>
 <style>
 *{box-sizing:border-box} :root{--ink:#111;--muted:#686868;--line:#141414;--soft:#f4f4f4}
 body{margin:0;background:#fff;color:var(--ink);font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
@@ -299,6 +299,41 @@ html:has(#w-zoom[open]){overflow:hidden}
  #locked-prompt .w-open-image{padding-inline:6px;font-size:13px}
 }
 @media print{#locked-prompt .w-open-image,#w-zoom[open]{display:none}}
+</style>
+<style id="writing-annotations">
+#w-app .w-marked [data-i]{cursor:pointer;scroll-margin-block:12px}
+#w-app .w-marked ins[data-i]{cursor:text}
+#w-app .w-marked:not(#original) ins[data-i]{cursor:pointer}
+#w-app .w-marked del+ins{margin-left:.26em}
+#w-app .w-marked sup[data-i]{
+ display:inline-block;vertical-align:super;min-width:1.55em;margin:0 2px;padding:0 3px;
+ font:700 11px/1.55 Lexend,sans-serif;text-align:center;white-space:nowrap;
+ border-radius:5px;color:#8c1155;background:#fbe1ee;user-select:none
+}
+#w-app .w-marked [data-i].w-current:not(sup){
+ background:#ffebad;box-shadow:0 2px #b05a0e;box-decoration-break:clone;-webkit-box-decoration-break:clone
+}
+#w-app .w-marked sup:is(.w-current,:focus-visible,:hover){background:#91205c;color:white}
+#w-app .w-mark-panel{
+ position:fixed;z-index:1100;width:min(380px,calc(100vw - 24px));margin:0;
+ overflow:auto;overscroll-behavior:contain;background:#fffdf8;color:#132f40;
+ border:2px solid #142f42;box-shadow:4px 5px 0 #132f4033,0 10px 28px #0a213422;
+ font:400 15px/1.55 Lexend,sans-serif;text-align:left
+}
+#w-app .w-mark-nav{
+ position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:8px;
+ background:#fff2d6;padding:9px 12px;border-bottom:1px solid #dccdb3
+}
+#w-app .w-mark-nav strong{margin-right:auto;font-size:14px}
+#w-app .w-mark-panel button{font-size:14px;padding:6px 10px;min-height:36px;box-shadow:2px 2px #132f40;max-width:100%;white-space:normal}
+#w-app .w-mark-nav button{font:700 20px/1 Lexend,sans-serif;min-width:36px;padding:4px}
+#w-app .w-mark-panel .w-annotation{background:transparent;border:0;padding:14px;gap:10px;grid-template-columns:minmax(0,1fr)}
+#w-app .w-mark-panel .w-actions{gap:9px}
+#w-app .w-mark-panel .w-actions strong{flex:1 0 100%}
+#w-app .w-mark-panel [data-replacement]{color:#07694f}
+#w-app .w-mark-panel [data-edit-mark]{background:#ffcf75}
+#w-app .w-mark-panel p+p{padding-top:9px;border-top:1px solid #e6dfd6}
+#w-app .w-mark-panel audio{width:100%;min-width:0}
 </style>
 </head><body data-page="writing"><button type="button" id="menu-toggle" aria-label="Mở menu" title="Mở menu" aria-haspopup="dialog" aria-controls="site-menu" aria-expanded="false"></button>
 <dialog class="sidebar" id="site-menu" aria-label="Menu Bandwing">
