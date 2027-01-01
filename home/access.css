@@ -24,3 +24,11 @@
 @media(max-width:460px){#account span{max-width:68px}#access{padding:24px}#access h2{font-size:23px}}
 @media(max-width:365px){#account span{max-width:48px}#account{gap:5px;padding-inline:7px}}
 @media(max-height:580px){#access .welcome img{display:none}#access{padding:20px}}
+
+#nav #staff-beyond{color:var(--gold)}
+@media(min-width:901px) and (max-width:1250px){
+ #bar:has(#staff-beyond) .shell{width:95%;gap:10px}
+ #nav:has(#staff-beyond){gap:clamp(12px,1.65vw,20px);font-size:15px}
+ #bar:has(#staff-beyond) .tools{gap:8px}
+ #bar:has(#staff-beyond) .login{padding-inline:12px}
+}

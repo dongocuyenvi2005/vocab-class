@@ -600,7 +600,7 @@ function source(){
 }
 function menu(){
  if(page==='video')stage.querySelector('video')?.pause();
- popup('History',`<div class="mini-nav">${button('home',ic('Landmark')+'Lịch sử 10 · Bài '+lessonNo)+button('reading',ic('BookOpen')+'Reading')+button('video',ic('Clapperboard')+'Học qua video')+button('words',ic('Layers3')+'Thẻ từ vựng')+button('hist',ic('ListChecks')+'Kiểm tra Sử')+button('source',ic('BookMarked')+'Nguồn bài học')}</div>`,true)
+ popup('History',`<div class="mini-nav"><a class="btn flat" href="/beyond">← Beyond IELTS</a><a class="btn flat" href="/beyond#history">History · Chọn bài</a>${button('home',ic('Landmark')+'Lịch sử 10 · Bài '+lessonNo)+button('reading',ic('BookOpen')+'Reading')+button('video',ic('Clapperboard')+'Học qua video')+button('words',ic('Layers3')+'Thẻ từ vựng')+button('hist',ic('ListChecks')+'Kiểm tra Sử')+button('source',ic('BookMarked')+'Nguồn bài học')}</div>`,true)
 }
 function home(){
  const v=s.video;
@@ -631,7 +631,7 @@ function go(to,link=true){
  $('#intro').innerHTML='';stage.innerHTML='';
  if(to==='home')home();
  if(to==='video'){
-  $('#intro').innerHTML=`<div><div class="kicker">${ic('Clapperboard')} Lịch sử 10 <span>/</span> Bài ${lessonNo}</div><h1>Học qua video</h1><div class="chapters" lang="en">${esc(meta.heading)}</div></div>${button('home',ic('Landmark')+'History','returnHome')}`
+  $('#intro').innerHTML=`<div><div class="kicker">${ic('Clapperboard')} Lịch sử 10 <span>/</span> Bài ${lessonNo}</div><h1>Học qua video</h1><div class="chapters" lang="en">${esc(meta.heading)}</div></div>${button('home',ic('Landmark')+'Bài '+lessonNo,'returnHome')}`
   renderClips()
  }
  if(to==='reading'){renderReading();lastTick=Date.now();tickId=setInterval(clockTick,500)}
@@ -706,11 +706,11 @@ function questions(){
  ${[0,1,2,3,4].map(qHtml).join('')}
  <div class="instructions" lang="en"><b>Questions 6–9</b>Complete the sentences below. Choose <strong>NO MORE THAN TWO WORDS</strong> from the passage for each answer.</div>
  ${[5,6,7,8].map(qHtml).join('')}
- <div class="row between endQ">${button('home','Về History','subtle')}${r.graded?button('video','Học qua video','btn primary'):button('submit','Nộp bài','btn primary')}</div>`
+ <div class="row between endQ">${button('home','Về Bài '+lessonNo,'subtle')}${r.graded?button('video','Học qua video','btn primary'):button('submit','Nộp bài','btn primary')}</div>`
 }
 function renderReading(){
  stage.innerHTML=`<section class="readTop">
- <div class="meta row">${button('home',ic('ChevronLeft')+' History','tohome')}<span>Reading <i>/</i> Sử 10 · Bài ${lessonNo}</span></div>
+ <div class="meta row"><a class="tohome" style="text-decoration:none" href="/beyond#history">${ic('ChevronLeft')} History</a><span>Reading <i>/</i> Sử 10 · Bài ${lessonNo}</span></div>
  <nav id="qnav" aria-label="Chọn câu">${qNav()}</nav>
  <div class="actions row"><span id="howmany"></span><span class="row timer">${ic('Clock3')}<span id="rtimer">${clock(r.seconds)}</span></span>${r.graded?button('retry','Làm lại','btn primary'):button('submit','Nộp bài','btn primary')}</div></section>
  <div class="tools"><span class="toolLabel">${ic('Highlighter')} Bút tô</span>${colors.map((c,i)=>`<button data-act="pen" data-i="${i+1}" class="pen" aria-label="Bút ${['vàng','xanh','hồng'][i]}" style="--swatch:${c}"><i></i></button>`).join('')}

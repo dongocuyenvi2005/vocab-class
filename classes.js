@@ -21,13 +21,13 @@ async function home(){
  app.className='t-picker';
  const cards=cs.map(c=>'<a class="t-card" href="'+esc(T.links(c.id).overview)+'"><span><strong>'+esc(c.name)+'</strong><small>'+(c.bw_class_roster?.[0]?.count||0)+' học sinh</small></span>'+arrow+'</a>').join('');
  const hiddenButton=!hidden&&classes.length>cs.length?btn('hidden-classes','Lớp đã ẩn ('+(classes.length-cs.length)+')'):'';
- app.innerHTML='<div class="w-head"><div><h1>'+(hidden?'Lớp đã ẩn':'Chọn lớp')+'</h1></div><div class="w-actions">'+btn('staff-history','History')+btn('video-editor','Quản lý video')+hiddenButton+(hidden?btn('active-classes','← Lớp học'):btn('create-class-btn','+ Tạo lớp',true))+'</div></div>'+
+ app.innerHTML='<div class="w-head"><div><h1>'+(hidden?'Lớp đã ẩn':'Chọn lớp')+'</h1></div><div class="w-actions">'+btn('staff-beyond','Beyond IELTS')+btn('video-editor','Quản lý video')+hiddenButton+(hidden?btn('active-classes','← Lớp học'):btn('create-class-btn','+ Tạo lớp',true))+'</div></div>'+
  '<div class="t-classes">'+(cards||'<div class="w-panel">Tạo lớp đầu tiên để thêm học sinh và giao bài.</div>')+'</div>';
  try{
    const name=sessionStorage.getItem(deletedNotice);
    if(name){sessionStorage.removeItem(deletedNotice);note('Đã xóa lớp “'+name+'”.')}
  }catch{}
- bind('staff-history',()=>location.href='/history');
+ bind('staff-beyond',()=>location.href='/beyond');
  bind('hidden-classes',()=>location.href='/classes?view=hidden');
  bind('active-classes',()=>location.href='/classes');
  bind('video-editor',()=>location.href='/classes?view=video-editor');

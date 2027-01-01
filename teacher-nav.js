@@ -55,9 +55,9 @@ window.BWTeacher=(()=>{
       nav=link('/classes','Lớp học','pick')+link('/classes?view=video-editor','Quản lý video','video-editor');
       if(area==='video-editor')document.title='Quản lý video · Bandwing IELTS';
     }
-    nav+=group('Chỉ giáo viên')+link('/history','History','history');
+    nav+=group('Chỉ giáo viên')+link('/beyond','Beyond IELTS','beyond');
     rail.insertAdjacentHTML('beforeend','<nav class="nav t-nav" aria-label="Quản lý lớp">'+nav+'</nav><div class="sidebottom"><button data-side="logout" id="t-logout" type="button">Đăng xuất giáo viên</button></div>');
-    rail.querySelector('[data-side="history"]').insertAdjacentHTML('afterbegin','<svg class="rail-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 9 12 3 22 9Z M3 21h18 M5 12v6 M10 12v6 M14 12v6 M19 12v6"/></svg>');
+    rail.querySelector('[data-side="beyond"]').insertAdjacentHTML('afterbegin','<svg class="rail-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15M5 9l4 .5M15 9.5l4-.5"/></svg>');
     window.BWSidebar?.decorate();
     const logout=document.getElementById('t-logout');
     logout.onclick=async()=>{

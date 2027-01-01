@@ -56,14 +56,17 @@
   dialog.addEventListener('close',()=>{version++;if(!user&&!dialog.open)dialog.showModal()});
   function enter(p){
     user=p;
-    $('staff-history')?.remove();
+    $('staff-beyond')?.remove();
     if(p.teacher){
+      if(location.hash==='#beyond'||location.hash==='#beyond-history'){
+        location.replace('/beyond'+(location.hash==='#beyond-history'?'#history':''));return;
+      }
       const jump=/^#history-(8|10|11)(?:-(video|reading))?$/.exec(location.hash);
       if(jump){location.replace('/history?bai='+jump[1]+(jump[2]?'#'+jump[2]:''));return}
       const link=document.createElement('a');
-      link.id='staff-history';link.href='/history';
-      link.innerHTML='<svg class="ico" aria-hidden="true"><use href="#book"/></svg> History';
-      $('submenu').appendChild(link);
+      link.id='staff-beyond';link.href='/beyond';
+      link.textContent='Beyond IELTS';
+      $('nav').insertBefore(link,$('nav').querySelector('[data-dialog="help"]'));
     }
     staffForm.reset();
     student.replaceChildren();
@@ -102,7 +105,7 @@
     }
   }
   function signIn(teacher){
-    $('staff-history')?.remove();
+    $('staff-beyond')?.remove();
     user=null;
     campus.inert=true;
     show('sign-in','Đăng nhập Bandwing');
