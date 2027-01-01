@@ -89,7 +89,7 @@ h1 em{font-size:.97em;display:inline-block;white-space:nowrap;letter-spacing:-.0
 .trim:before{content:"";width:clamp(46px,7vw,122px);height:1px;background:linear-gradient(90deg,transparent,#eab867c7)}
 .trim svg{width:.4em;height:.4em;filter:drop-shadow(0 0 8px #ffc56899)}
 .back{transform:scaleX(-1)}
-#selection{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(16px,1.68vw,30px);padding-top:clamp(27px,2.55vw,46px)}
+#selection{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(16px,1.68vw,30px);padding-top:clamp(27px,2.55vw,46px)}
 .skill{position:relative;isolation:isolate;display:flex;align-items:flex-end;aspect-ratio:1/1.17;border-radius:clamp(16px,1.7vw,28px);background:#092135;box-shadow:0 11px 30px #00000026;overflow:hidden;transition:transform .42s cubic-bezier(.22,1,.36,1),box-shadow .3s;--fx:50%;--fy:50%;--highlight:#ffcf81}
 .skill:after{content:"";position:absolute;inset:0;border:1px solid #cde8ff45;border-radius:inherit;pointer-events:none;transition:border-color .34s}
 .picture{position:absolute;inset:0;z-index:-1}
@@ -151,6 +151,7 @@ dialog li,dialog>div>p{margin-bottom:21px}
 @keyframes sweep{to{transform:translateX(60%)}}
 @media(min-width:2094px){.land{right:50%;transform:translateX(50%);mask-image:linear-gradient(90deg,transparent,#000 12% 91%,transparent)}}
 @media(max-width:1102px){
+ #selection{grid-template-columns:repeat(2,minmax(0,1fr))}
  :root{--pad:4.6vw}
  .land{width:103%}
  #night{height:calc(45.78vw + 66px)}

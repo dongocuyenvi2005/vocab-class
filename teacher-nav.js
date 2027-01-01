@@ -12,6 +12,7 @@ window.BWTeacher=(()=>{
       results:'/hoc?mode=teacher&class='+key+'&view=results',
       videoTracking:overview+'&view=video-tracking',videoEditor:'/classes?view=video-editor',
       writing:'/writing?mode=teacher&class='+key,
+      shadowing:'/shadowing?mode=teacher&class='+key,
       foundation:'/foundation?mode=teacher&class='+key,
       reading:'/practice?skill=reading&class='+key,
       listening:'/practice?skill=listening&class='+key,
@@ -31,6 +32,7 @@ window.BWTeacher=(()=>{
     home.href='/classes';home.title='Danh sách lớp';home.setAttribute('aria-label',home.title);
     rail.querySelectorAll('.nav,.sidebottom').forEach(x=>x.remove());
     document.body.classList.add('teacher-mode');
+    if(area==='shadowing')area='speaking';
     if(area==='vocab'&&new URLSearchParams(location.search).get('view')==='results')area='results';
     const link=(href,title,key)=>'<a data-side="'+key+'" href="'+esc(href)+'"'+(key===area?' aria-current="page"':'')+'>'+esc(title)+'</a>';
     const group=title=>'<div class="side-section">'+title+'</div>';
@@ -40,13 +42,13 @@ window.BWTeacher=(()=>{
       nav=link(url.overview,c.name+(c.active?'':' · Đã ẩn'),'overview')+
         link(url.results,'Kết quả học từ','results')+group('Luyện kỹ năng')+
         link(url.listening,'Listening','listening')+link(url.reading,'Reading','reading')+
-        link(url.writing,'Writing','writing')+
+        link(url.writing,'Writing','writing')+link(url.shadowing,'Shadowing','speaking')+
         group('Bổ trợ')+link(url.vocab,'Từ vựng','vocab')+
         (BWClass.foundationAllowed(c)?link(url.foundation,'Foundation','foundation'):'')+
         group('Quản lý')+link('/classes','Đổi lớp','pick')+link(url.students,'Học sinh','students')+
         (videoTrackingAllowed(c)?link(url.videoTracking,'Theo dõi video','video-tracking'):'')+
         link(url.videoEditor,'Quản lý video','video-editor');
-      document.title=c.name+' | '+({vocab:'Học từ',results:'Kết quả học từ',writing:'Writing',reading:'Reading',listening:'Listening',foundation:'Foundation',overview:'Lớp học','video-tracking':'Theo dõi video'}[area]||'Giáo viên')+' · Bandwing IELTS';
+      document.title=c.name+' | '+({vocab:'Học từ',results:'Kết quả học từ',writing:'Writing',speaking:'Shadowing',reading:'Reading',listening:'Listening',foundation:'Foundation',overview:'Lớp học','video-tracking':'Theo dõi video'}[area]||'Giáo viên')+' · Bandwing IELTS';
     }else{
       nav=link('/classes','Lớp học','pick')+link('/classes?view=video-editor','Quản lý video','video-editor');
       if(area==='video-editor')document.title='Quản lý video · Bandwing IELTS';

@@ -143,8 +143,8 @@ async function openClass(id){
    count(db.from('bw_practice_assignments').select('id',{count:'exact',head:true}).eq('class_id',id).eq('skill','reading').like('title','% · Passage %'))
  ]);
  const claimedSet=new Set(claimed),links=T.links(id);
- const skill=(key,title,detail,art)=>'<a class="t-skill" href="'+esc(links[key])+'"><span><strong>'+title+'</strong><small>'+detail+'</small>'+arrow+'</span><img alt="" src="retro-penguin.svg#'+art+'"></a>';
- const skills=skill('vocab','Học từ',vocab+' bộ từ','manage')+skill('writing','Writing',writing+' đề','writing')+skill('reading','Reading',reading+' passage','manage')+skill('listening','Listening',listening+' đề','listening')+(B.foundationAllowed(c)?skill('foundation','Foundation','Đầu vào · 10 Unit','classes'):'');
+ const skill=(key,title,detail,art)=>'<a class="t-skill" href="'+esc(links[key])+'"><span><strong>'+title+'</strong><small>'+detail+'</small>'+arrow+'</span><img alt="" src="'+(key==='shadowing'?'/mascots/speaking.webp':'retro-penguin.svg#'+art)+'"></a>';
+ const skills=skill('vocab','Học từ',vocab+' bộ từ','manage')+skill('writing','Writing',writing+' đề','writing')+skill('reading','Reading',reading+' passage','manage')+skill('listening','Listening',listening+' đề','listening')+skill('shadowing','Shadowing','HeForShe · 146 câu')+(B.foundationAllowed(c)?skill('foundation','Foundation','Đầu vào · 10 Unit','classes'):'');
  app.className='t-class';
  app.innerHTML=head(c.name,roster.filter(x=>x.active).length+' học sinh'+(c.active?'':' · Đã ẩn'),(T.videoTrackingAllowed(c)?btn('video-editor','Quản lý video')+btn('video-tracking','Theo dõi video'):'')+btn('rename-class','Đổi tên lớp')+btn('toggle',c.active?'Ẩn lớp':'Mở lớp',!c.active)+
    '<button type="button" id="delete-class" class="w-remove" aria-haspopup="dialog">Xóa lớp</button>')+

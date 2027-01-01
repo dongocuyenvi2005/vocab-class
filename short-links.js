@@ -21,7 +21,7 @@ window.BWShort=(()=>{
  }
  const classToken=id=>Object.keys(classes).find(k=>classes[k]===String(id))||('c-'+compact(id));
  function classID(token){return (Object.prototype.hasOwnProperty.call(classes,token)?classes[token]:'')||(/^c-[A-Za-z0-9_-]{1,120}$/.test(token)?(unpack(token.slice(2))||token.slice(2)):'')}
- const skillSet=new Set(['reading','listening','writing','flashcard','video','foundation']);
+ const skillSet=new Set(['reading','listening','writing','flashcard','video','foundation','shadowing']);
  const textSlug=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[đĐ]/g,'d').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,44).replace(/-+$/,'')||'bai-hoc';
  function semantic(row){const t=String(row?.title||row?.name||'').match(/^\s*vol\s*0*(\d+)\s*[·.\-–—:\s]+test\s*0*(\d+)(?:\s*[·.\-–—:\s]+(part|passage)\s*0*(\d+))?/i);return t?'vol'+Number(t[1])+'test'+Number(t[2])+(t[3]?t[3].toLowerCase()+Number(t[4]):''):'';}
  const shortId=id=>uuid.test(String(id))?String(id).replace(/-/g,'').slice(0,10).toLowerCase():compact(id);

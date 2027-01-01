@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>HeForShe · Video Shadowing | Bandwing IELTS</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#041725">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self' 'wasm-unsafe-eval'; media-src 'self' blob: data:; img-src 'self' data:; worker-src 'self'; font-src 'self' data:; connect-src 'self' blob: https://szjlglfofuqpapoqapmw.supabase.co; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="/bandwing-icon.webp">
+<link rel="stylesheet" href="/shadowing.css?v=6d38b80513c6">
+<link rel="stylesheet" href="/sidebar.css?v=392fdef51fb9">
+<script defer src="/winter/scene.js?v=74dd90adeaa8"></script>
+<script defer src="/sidebar.js?v=51ec447cd222"></script>
+<script defer src="/vendor/supabase-2.121.0.js"></script>
+<script defer src="/config.js?v=596bfa93b7b2"></script>
+<script defer src="/short-links.js?v=8b54aeb2545b"></script>
+<script defer src="/classroom.js?v=7d9d86fc7f59"></script>
+<script defer src="/teacher-nav.js?v=e852a8501f0f"></script>
+</head>
+<body data-page="shadowing">
+<button type="button" id="menu-toggle" hidden aria-label="Mở menu" title="Mở menu" aria-haspopup="dialog" aria-controls="site-menu" aria-expanded="false"></button>
+<dialog class="sidebar" id="site-menu" aria-label="Menu Bandwing">
+<div class="side-brand"><button type="button" class="menu-close" aria-label="Đóng menu" title="Đóng menu"></button><a class="brand bandwing-brand" href="/" aria-label="Về trang chủ Bandwing IELTS"><img src="/bandwing-icon.webp" width="40" height="40" alt=""><span>Bandwing <b>IELTS</b></span></a></div>
+<nav class="nav" aria-label="Điều hướng">
+<a data-side="overview" href="/">Tổng quan</a>
+<button type="button" data-side="results" id="side-results" hidden>Kết quả</button>
+<div class="side-section">Luyện kỹ năng</div>
+<a data-side="listening" href="/practice?skill=listening">Listening</a>
+<a data-side="reading" href="/practice?skill=reading">Reading</a>
+<a data-side="writing" href="/writing">Writing</a>
+<a data-side="speaking" aria-current="page" href="/shadowing">Shadowing</a>
+<div class="side-section">Bổ trợ</div>
+<a data-side="vocab" href="/hoc">Từ vựng</a>
+<a data-side="foundation" id="nav-foundation" hidden href="/foundation">Foundation</a>
+</nav>
+<div class="sidebottom"><button data-side="logout" id="switch-person" type="button">Đổi học sinh / Đăng xuất</button></div>
+</dialog>
+<header><div class="wrap"><a class="brand" href="/" aria-label="Về trang chủ"><img src="/bandwing-icon.webp" alt="">Bandwing <b>IELTS</b></a><div class="tools"><button hidden id="snowbtn" class="snow" title="Tuyết rơi" aria-label="Tuyết rơi"></button><span class="divider" hidden></span><button id="guide" hidden aria-label="Cách luyện"></button></div></div></header>
+<section class="hero"><div class="art"></div><canvas id="snow" aria-hidden="true"></canvas><div class="wrap">
+<div class="eyebrow"><span data-ic="wave"></span>Video Shadowing<i></i><span>Bài 01</span></div>
+<h1 lang="en">He<em>For</em>She</h1>
+<div class="meta"><span>Emma Watson</span><i class="dot"></i><span>United Nations</span><i class="dot"></i><span>11 phút 24 giây</span></div>
+</div></section>
+<section class="wrap" id="gate" aria-label="Vào bài Shadowing">
+<div id="signin"><h2>Đang xác nhận lớp…</h2></div>
+<p id="problem" role="alert"></p>
+<button class="outline" id="refresh" hidden>Thử lại</button>
+<noscript>Hãy bật JavaScript để mở bài học.</noscript>
+</section>
+<main class="wrap" hidden id="lesson">
+<div id="identity"><span id="room"></span><span id="sync" role="status"></span>
+<div id="staff" hidden><button id="copyLink" class="outline">Sao chép link lớp</button><button class="outline" id="reportBtn">Tiến độ lớp</button></div></div>
+<nav id="steps" aria-label="Tiến trình"><div id="one" class="now"><i>1</i>Nghe bài phát biểu</div><div id="two"><i>2</i>Luyện từng câu</div></nav>
+<div id="panel">
+<div class="left">
+<div class="screen">
+<video id="v" playsinline preload="auto" poster="data:image/jpeg;base64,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" disablepictureinpicture></video>
+<button id="cover" aria-label="Phát video"><b data-ic="play"></b><span id="playhint">Đang mở video…</span></button>
+<div id="onair"></div>
+<div id="stage" hidden><div id="pulse" class="mic"></div><h2 id="stageTitle"></h2><p id="stageText"></p><div id="levels" hidden><span></span></div></div>
+</div>
+<div class="bar">
+<button id="play" aria-label="Phát video"></button><input id="seek" aria-label="Vị trí phát" type="range" min="0" max="100" step="0.01" value="0">
+<span id="clock"></span>
+<label><span data-ic="speed"></span><select id="rate" aria-label="Tốc độ phát"><option value=".75">0.75×</option><option value=".85">0.85×</option><option value="1" selected>1.0×</option></select></label>
+<button id="cc" aria-pressed="true" title="Bật hoặc tắt bản dịch tiếng Việt">EN / VI</button>
+</div>
+<div id="captions"><p id="english" lang="en"></p><p id="vietnamese"></p></div>
+</div>
+<aside class="right">
+<section id="setup">
+<div class="listenInfo">
+<h2 id="listenTitle">Bài phát biểu</h2>
+<p class="sub" id="intro">Nghe Emma Watson nói về chiến dịch HeForShe và theo dõi phụ đề Anh–Việt.</p>
+<div id="listenMeter">
+<div class="line"><span>Tiến độ nghe</span><strong id="percent">0%</strong></div>
+<div class="track"><span id="watched"></span></div>
+</div>
+<div class="upnext"><span data-ic="mic"></span><div><h3>Tiếp theo · Luyện từng câu</h3>
+<p class="sub" id="nextHint">Hết bài, câu đầu tiên sẽ tự phát lại. Khi phụ đề ẩn, em nói theo mẫu.</p></div></div>
+</div>
+</section>
+<section id="practice" hidden>
+<div class="line"><span id="count"></span><span id="npass"></span></div>
+<div class="track"><span id="progress"></span></div>
+<h2 id="title" aria-live="polite"></h2>
+<p id="description" class="sub"></p><div id="reply"></div>
+</section>
+<div class="action"><div id="controls">Đang chuẩn bị video…</div><p id="hint"></p><p id="status" role="status" hidden></p></div>
+</aside></div>
+<footer><span><span data-ic="headphones"></span> Nên dùng tai nghe để mic thu rõ giọng em.</span><a href="https://www.youtube.com/watch?v=gkjW9PZBRfk&amp;t=68s" id="playerAlt" target="_blank" rel="noopener noreferrer">Video gốc</a><button id="reset">Luyện lại từ đầu</button></footer>
+</main>
+<dialog id="help"><div class="line"><h3>Hai bước luyện nói</h3><button aria-label="Đóng" id="close" data-ic="close"></button></div>
+<ol><li><b>Nghe bài phát biểu.</b> Bấm phát và nghe Emma Watson trình bày về chiến dịch HeForShe. Nút EN / VI bật hoặc tắt nghĩa tiếng Việt.</li>
+<li><b>Luyện từng câu.</b> Hết bài, em sẽ tự chuyển sang luyện từng câu. Nếu trình duyệt hỏi, hãy cho phép dùng mic. Nghe và nhìn lời thoại. Khi chữ biến mất và màn hình hiện “Mời em nói”, nhắc lại trọn câu. Máy tự dừng khi em nói xong.</li></ol>
+<p>Nếu máy chưa nhận đủ từ theo đúng thứ tự, hãy nghe lại hoặc nói lại. Từ gạch dưới là chỗ máy nghe khác mẫu. Máy có thể nghe nhầm, nhất là tên riêng. Đây là bài kiểm tra từ nghe được, không chấm điểm phát âm.</p>
+<p>Câu dài được ngắt theo ý. Dạng viết tắt như “I’m” được tính như “I am”. Với chỗ người nói tự sửa lời, em có thể nói luôn bản đã sửa. Phần luyện bỏ qua tiếng vỗ tay và những chỗ người nói mới bắt đầu rồi ngắt lời.</p>
+<p>Nhận diện ngay trên thiết bị. Mic chỉ thu ở lượt nói. Máy sẽ chuẩn bị bộ nhận diện khi gần nghe hết bài. Giọng của em không được lưu lại hay gửi qua mạng. Bandwing lưu tiến độ của học sinh theo lớp. Khi mất kết nối, tiến độ được giữ trên máy và đồng bộ khi em mở lại bài có mạng. Lượt giáo viên luyện thử chỉ lưu trên máy.</p>
+</dialog>
+<dialog id="report" aria-labelledby="reportTitle">
+<div class="line"><h2 id="reportTitle">Tiến độ lớp</h2><button id="dismiss" data-ic="close" aria-label="Đóng"></button></div>
+<p id="summary" role="status"></p>
+<div id="table"></div>
+<button class="outline" id="reloadReport">Cập nhật</button>
+</dialog>
+<script defer src="/shadowing-access.js?v=1fe3a637bdb8"></script>
+<script defer src="/shadowing.js?v=791d3477c65d"></script>
+</body></html>

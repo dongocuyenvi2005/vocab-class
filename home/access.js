@@ -140,11 +140,11 @@
   // while choosing it instead of sending every link to the classes dashboard.
   document.addEventListener('click',async e=>{
     const a=e.target.closest('a');
-    if(!user?.teacher||!a||a.origin!==location.origin||!['/practice','/writing','/hoc','/foundation'].includes(a.pathname)||a.closest('#class-choice'))return;
+    if(!user?.teacher||!a||a.origin!==location.origin||!['/practice','/writing','/shadowing','/hoc','/foundation'].includes(a.pathname)||a.closest('#class-choice'))return;
     e.preventDefault();
     if($('sheet').open)$('sheet').close();
     const url=new URL(a.href);
-    const label=url.searchParams.get('skill')||{'/writing':'Writing','/hoc':'Học từ','/foundation':'Foundation'}[a.pathname];
+    const label=url.searchParams.get('skill')||{'/writing':'Writing','/shadowing':'Shadowing','/hoc':'Học từ','/foundation':'Foundation'}[a.pathname];
     show('class-choice','Chọn lớp · '+label[0].toUpperCase()+label.slice(1));
     const token=version;
     choice.textContent='Đang tải lớp…';

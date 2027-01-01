@@ -1,0 +1,549 @@
+(()=>{
+
+'use strict'
+const $=id=>document.getElementById(id)
+const iconPaths={
+  play:'<path d="M7 4.7 19 12 7 19.3Z" fill="currentColor"/>',pause:'<path stroke-width="4.7" d="M8 5v14M16 5v14"/>',
+  next:'<path d="M4 12h16m-7-7 7 7-7 7"/>',prev:'<path d="M20 12H4m7-7-7 7 7 7"/>',
+  repeat:'<path d="m4 8 3-3h12m-2-2 3 2-3 3M20 10v4M20 16l-3 3H5m2 2-3-2 3-3M4 14v-4"/>',
+  replay:'<path d="M4 11a8 8 0 1 1 2 6M4 5v6h6"/>',
+  text:'<path d="M3 5h18M3 10h14M3 15h18M3 20h10"/>',
+  ear:'<path d="M4 10a8 8 0 0 1 16 0c0 5-4 5-5 9-1 4-8 4-8-1M9 14c4 1 4-3 1-4-1-1 0-4 2-4s4 2 4 4"/>',
+  sound:'<path d="M3 9v6h4l5 4V5L7 9zM16 9q3 3 0 6M19 6q6 6 0 12"/>',
+  snow:'<path d="M12 2v20M3.34 7l17.32 10M20.66 7 3.34 17M9 4l3 3 3-3M9 20l3-3 3 3M4 11l4-1-1-4m10 12-1-4 4-1M4 13l4 1-1 4M17 6l-1 4 4 1"/>',
+  help:'<circle cx="12" cy="12" r="9.5"/><path d="M9 9a3 3 0 1 1 4.4 2.6q-1.4.7-1.4 2.2M12 17h.01"/>',
+  mic:'<rect x="8" y="2" width="8" height="13" rx="4"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M9 22h6"/>',
+  headphones:'<path d="M3 13v-2a9 9 0 0 1 18 0v2M3 12h4v8H5q-2 0-2-2zM21 12h-4v8h2q2 0 2-2z"/>',
+  close:'<path d="m6 6 12 12m0-12L6 18"/>',stop:'<rect x="5" y="5" width="14" height="14" rx="1.5" fill="currentColor"/>',
+  time:'<circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/>',
+  speed:'<path d="M3 18a10 10 0 1 1 18 0H3zM12 14l5-5"/><circle cx="12" cy="14" r="1"/>',
+  tick:'<path d="m5 12 4 4L19 6"/>',done:'<circle cx="12" cy="12" r="10"/><path d="m7 12 3 3 7-7"/>',
+  wave:'<path d="M2 10v4m4-8v12M10 2v20M14 8v8m4-11v14m4-9v4"/>',
+  eye:'<path d="M2 12Q12-4 22 12 12 28 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  bulb:'<path d="M9 18c0-3-4-4-4-9a7 7 0 1 1 14 0c0 5-4 6-4 9zM10 22h4"/>'
+}
+const ic=k=>'<svg aria-hidden="true" class="ic" viewBox="0 0 24 24">'+iconPaths[k]+'</svg>'
+
+const rows=[{"a":1.22,"b":5.92,"en":"Today, we are launching a campaign called HeForShe.","vi":"Hôm nay, chúng tôi phát động một chiến dịch mang tên HeForShe."},{"a":6.92,"b":9.92,"en":"I am reaching out to you because we need your help.","vi":"Tôi muốn ngỏ lời với quý vị vì chúng tôi cần sự giúp đỡ của quý vị."},{"a":11.38,"b":14.48,"en":"We want to end gender inequality.","vi":"Chúng tôi muốn chấm dứt tình trạng bất bình đẳng giới."},{"a":14.71,"b":19.11,"en":"And to do this, we need everyone involved.","vi":"Và để làm được điều đó, chúng tôi cần tất cả mọi người cùng tham gia."},{"a":20.32,"b":23.55,"en":"This is the first campaign of its kind at the UN.","vi":"Đây là chiến dịch đầu tiên thuộc loại này tại Liên Hợp Quốc."},{"a":23.7,"b":28.33,"en":"We want to try and galvanise as many men and boys as possible","vi":"Chúng tôi muốn vận động càng nhiều nam giới và trẻ em trai càng tốt"},{"a":28.33,"b":30.45,"en":"to be advocates for change.","vi":"để họ cùng lên tiếng thúc đẩy sự thay đổi."},{"a":30.83,"b":33.16,"en":"And we don't just want to talk about it.","vi":"Và chúng tôi muốn làm nhiều hơn là chỉ nói về điều đó."},{"a":33.43,"b":36.22,"en":"We want to try and make sure that it's tangible.","vi":"Chúng tôi muốn nỗ lực để sự thay đổi thực sự diễn ra."},{"a":38.12,"b":42.77,"en":"I was appointed as Goodwill Ambassador for UN Women six months ago.","vi":"Sáu tháng trước, tôi được bổ nhiệm làm Đại sứ thiện chí của UN Women."},{"a":43.41,"b":46.04,"en":"And the more I've spoken about feminism,","vi":"Càng nói nhiều về nữ quyền,"},{"a":46.27,"b":48.27,"en":"the more I have realised","vi":"tôi càng nhận ra"},{"a":48.36,"b":50.69,"en":"that fighting for women's rights","vi":"rằng việc đấu tranh cho quyền của phụ nữ"},{"a":50.88,"b":55.16,"en":"has too often become synonymous with man-hating.","vi":"rất hay bị đánh đồng với việc ghét đàn ông."},{"a":56.89,"b":61.1,"en":"If there is one thing I know for certain,","vi":"Nếu có một điều tôi biết chắc,"},{"a":61.71,"b":65.02,"en":"it is that this has to stop.","vi":"thì đó là chuyện này phải chấm dứt."},{"a":66.32,"b":72.27,"en":"For the record, feminism, by definition, is the belief","vi":"Tôi xin nói rõ, theo định nghĩa, nữ quyền là niềm tin"},{"a":72.29,"b":76.91,"en":"that men and women should have equal rights and opportunities.","vi":"rằng nam giới và phụ nữ phải được hưởng quyền lợi và cơ hội như nhau."},{"a":77.38,"b":84.61,"en":"It is the theory of the political, economic and social equality of the sexes.","vi":"Đó là học thuyết về bình đẳng giới trong chính trị, kinh tế và xã hội."},{"a":86.76,"b":90.52,"en":"I started questioning gender-based assumptions a long time ago.","vi":"Từ rất lâu rồi, tôi đã bắt đầu đặt câu hỏi về những định kiến giới."},{"a":91.08,"b":96.55,"en":"When I was eight, I was confused being called bossy","vi":"Lúc tám tuổi, tôi không hiểu vì sao mình bị gọi là hay sai khiến người khác"},{"a":96.63,"b":101.16,"en":"because I wanted to direct the plays that we would put on for our parents,","vi":"chỉ vì tôi muốn đạo diễn những vở kịch mà chúng tôi sẽ diễn cho bố mẹ xem,"},{"a":101.68,"b":103.32,"en":"but the boys were not.","vi":"trong khi các bạn nam lại không bị gọi như thế."},{"a":104.45,"b":109.54,"en":"When at fourteen, I started to be sexualised by certain elements of the media.","vi":"Năm mười bốn tuổi, tôi bắt đầu bị một bộ phận truyền thông nhìn nhận dưới góc độ tình dục."},{"a":110.36,"b":115.66,"en":"When at fifteen, my girlfriends started dropping out of their beloved sports teams","vi":"Năm mười lăm tuổi, tôi thấy các bạn nữ lần lượt rời những đội thể thao mình yêu thích"},{"a":115.76,"b":118.24,"en":"because they didn't want to appear muscly.","vi":"vì họ không muốn trông quá cơ bắp."},{"a":119.18,"b":125.03,"en":"When at eighteen, my male friends were unable to express their feelings.","vi":"Năm mười tám tuổi, tôi nhận ra các bạn nam của mình không thể bày tỏ cảm xúc."},{"a":126.37,"b":129.79,"en":"I decided that I was a feminist.","vi":"Tôi xác định mình là người ủng hộ nữ quyền."},{"a":130.26,"b":132.96,"en":"And this seemed uncomplicated to me.","vi":"Với tôi, điều ấy thật đơn giản."},{"a":133.32,"b":136.64,"en":"But my recent research has shown me","vi":"Thế nhưng, những tìm hiểu gần đây cho tôi thấy"},{"a":136.86,"b":140.15,"en":"that feminism has become an unpopular word.","vi":"“nữ quyền” đã trở thành một từ không được nhiều người ưa thích."},{"a":142.35,"b":148.1,"en":"Women are choosing not to identify as feminist.","vi":"Nhiều phụ nữ quyết định không tự nhận mình là người ủng hộ nữ quyền."},{"a":150.13,"b":154.39,"en":"Apparently, I am among the ranks of women","vi":"Có vẻ như tôi thuộc nhóm những phụ nữ"},{"a":154.39,"b":157.82,"en":"whose expressions are seen as too strong,","vi":"mà cách bày tỏ quan điểm bị cho là quá mạnh mẽ,"},{"a":158.74,"b":165.03,"en":"too aggressive, isolating and anti-men.","vi":"quá gay gắt, khiến người khác xa cách và chống lại nam giới."},{"a":166.15,"b":168.13,"en":"Unattractive, even.","vi":"Thậm chí còn bị coi là kém hấp dẫn."},{"a":169.93,"b":175.25,"en":"Why has the word become such an uncomfortable one?","vi":"Vì sao từ ấy lại khiến mọi người khó chịu đến vậy?"},{"a":177.35,"b":179.03,"en":"I am from Britain.","vi":"Tôi đến từ Anh."},{"a":179.81,"b":184.8,"en":"And I think it is right that I am paid the same as my male counterparts.","vi":"Và tôi cho rằng việc tôi được trả lương ngang với các đồng nghiệp nam là điều chính đáng."},{"a":185.81,"b":191.45,"en":"I think it is right that I should be able to make decisions about my own body.","vi":"Tôi cho rằng tôi có quyền tự quyết định những việc liên quan đến cơ thể mình."},{"a":192.68,"b":193.67,"en":"I think…","vi":"Tôi nghĩ…","skip":true},{"a":202.67,"b":207.55,"en":"I think it is right that women be involved on my behalf","vi":"Tôi cho rằng việc có phụ nữ đại diện cho mình tham gia"},{"a":207.55,"b":211.57,"en":"in the policies and the decisions that will affect my life.","vi":"xây dựng chính sách và đưa ra những quyết định ảnh hưởng đến đời mình là điều chính đáng."},{"a":212.49,"b":216.06,"en":"I think it is right that socially,","vi":"Tôi cho rằng trong xã hội,"},{"a":216.15,"b":219.32,"en":"I am afforded the same respect as men.","vi":"tôi xứng đáng được tôn trọng như nam giới."},{"a":221.22,"b":224.45,"en":"But sadly, I can say","vi":"Nhưng thật đáng buồn, tôi có thể nói"},{"a":224.53,"b":228.34,"en":"that there is no one country in the world","vi":"rằng trên thế giới chưa có lấy một quốc gia"},{"a":228.36,"b":232.73,"en":"where all women can expect to receive these rights.","vi":"mà ở đó mọi phụ nữ đều có thể tin rằng mình sẽ được hưởng những quyền này."},{"a":233.59,"b":237.21,"en":"No country in the world can yet say","vi":"Chưa một quốc gia nào trên thế giới có thể khẳng định"},{"a":237.21,"b":240.17,"en":"that they have achieved gender equality.","vi":"rằng mình đã đạt được bình đẳng giới."},{"a":241.54,"b":245.59,"en":"These rights I consider to be human rights.","vi":"Với tôi, đó là những quyền cơ bản của con người."},{"a":246.11,"b":248.25,"en":"But I am one of the lucky ones.","vi":"Nhưng tôi là một trong những người may mắn."},{"a":249.04,"b":252.06,"en":"My life is a sheer privilege","vi":"Tôi thực sự may mắn trong cuộc sống này"},{"a":252.25,"b":257.1,"en":"because my parents didn't love me less because I was born a daughter.","vi":"vì bố mẹ không hề thương tôi ít đi chỉ vì tôi sinh ra là con gái."},{"a":257.72,"b":262.5,"en":"My school did not limit me because I was a girl.","vi":"Nhà trường không hạn chế cơ hội của tôi chỉ vì tôi là con gái."},{"a":263.43,"b":267.81,"en":"My mentors didn't assume that I would go less far","vi":"Những người dìu dắt tôi không cho rằng tôi sẽ khó tiến xa"},{"a":267.81,"b":270.79,"en":"because I might give birth to a child one day.","vi":"chỉ vì một ngày nào đó tôi có thể sẽ sinh con."},{"a":272.19,"b":276.06,"en":"These influencers were the gender equality ambassadors","vi":"Những người có ảnh hưởng đến tôi ấy chính là những đại sứ bình đẳng giới"},{"a":276.06,"b":278.57,"en":"that made me who I am today.","vi":"đã giúp tôi trở thành con người tôi hôm nay."},{"a":279.31,"b":281.01,"en":"They may not know it,","vi":"Có lẽ chính họ cũng không biết,"},{"a":281.11,"b":285.68,"en":"but they are the inadvertent feminists who are changing the world today.","vi":"nhưng họ đang đấu tranh cho nữ quyền và thay đổi thế giới mà không hề hay biết."},{"a":286.51,"b":288.36,"en":"We need more of those.","vi":"Chúng ta cần thêm nhiều người như thế."},{"a":288.79,"b":291.09,"en":"And if you still hate the word,","vi":"Và nếu quý vị vẫn ghét từ ấy,"},{"a":291.69,"b":295.65,"en":"it is not the word that is important.","vi":"thì bản thân từ ấy đâu phải điều quan trọng."},{"a":296.18,"b":300.24,"en":"It's the idea and the ambition behind it.","vi":"Điều quan trọng là tư tưởng và khát vọng đằng sau nó."},{"a":300.73,"b":305.75,"en":"Because not all women have received the same rights that I have.","vi":"Bởi không phải phụ nữ nào cũng được hưởng những quyền như tôi."},{"a":306.16,"b":311.73,"en":"In fact, statistically, very few have been.","vi":"Thực tế, các số liệu cho thấy rất ít phụ nữ được như vậy."},{"a":313.36,"b":319.67,"en":"In 1997, Hillary Clinton made a famous speech in Beijing about women's rights.","vi":"Năm 1997, bà Hillary Clinton đã có một bài phát biểu nổi tiếng về quyền phụ nữ tại Bắc Kinh."},{"a":320.38,"b":326.3,"en":"Sadly, many of the things that she wanted to change are still true today.","vi":"Đáng buồn là đến nay, nhiều điều bà muốn thay đổi vẫn còn tồn tại."},{"a":327.56,"b":330.04,"en":"But what stood out for me the most","vi":"Nhưng điều khiến tôi chú ý nhất"},{"a":330.33,"b":336.38,"en":"was that less than thirty percent of the audience were male.","vi":"là nam giới chỉ chiếm chưa đến ba mươi phần trăm số người nghe."},{"a":337.85,"b":340.69,"en":"How can we effect change in the world","vi":"Làm sao chúng ta có thể thay đổi thế giới"},{"a":340.69,"b":343.68,"en":"when only half of it is invited","vi":"khi chỉ một nửa dân số được mời"},{"a":343.68,"b":347.43,"en":"or feel welcome to participate in the conversation?","vi":"hoặc cảm thấy mình được chào đón khi tham gia cuộc đối thoại này?"},{"a":348.89,"b":354.18,"en":"Men, I would like to take this opportunity","vi":"Thưa các anh, tôi muốn nhân dịp này"},{"a":354.22,"b":358.26,"en":"to extend your formal invitation.","vi":"chính thức gửi lời mời tới các anh."},{"a":369.99,"b":374.23,"en":"Gender equality is your issue too.","vi":"Bình đẳng giới cũng là vấn đề của các anh."},{"a":375.56,"b":380.54,"en":"Because to date, I've seen my father's role as a parent","vi":"Bởi cho đến nay, tôi vẫn thấy vai trò làm cha của bố tôi"},{"a":380.54,"b":383.56,"en":"being valued less by society,","vi":"bị xã hội xem nhẹ,"},{"a":383.58,"b":388.13,"en":"despite my needing his presence as a child as much as my mother's.","vi":"dù hồi nhỏ, tôi cần bố ở bên chẳng kém gì cần mẹ."},{"a":388.52,"b":392.22,"en":"I've seen young men suffering from mental illness,","vi":"Tôi đã chứng kiến những chàng trai mắc bệnh tâm lý"},{"a":392.22,"b":394.2,"en":"unable to ask for help,","vi":"mà không dám nhờ ai giúp đỡ"},{"a":394.21,"b":400.61,"en":"for fear it would make them less of a men — or less of a man.","vi":"vì sợ làm thế sẽ khiến mình kém nam tính đi.","alt":"for fear it would make them less of a man"},{"a":401.57,"b":407.23,"en":"In fact, in the UK, suicide is the biggest killer of men","vi":"Trên thực tế, ở Anh, tự tử là nguyên nhân tử vong hàng đầu ở nam giới"},{"a":407.23,"b":409.28,"en":"between twenty to forty-nine,","vi":"trong độ tuổi từ hai mươi đến bốn mươi chín,"},{"a":409.31,"b":414.71,"en":"eclipsing road accidents, cancer and coronary heart disease.","vi":"vượt xa tai nạn giao thông, ung thư và bệnh mạch vành."},{"a":416.21,"b":419.67,"en":"I've seen men made fragile and insecure","vi":"Tôi đã thấy những người đàn ông trở nên dễ tổn thương và thiếu tự tin"},{"a":419.67,"b":424.96,"en":"by a distorted sense of what constitutes male success.","vi":"vì quan niệm méo mó về thước đo thành công của đàn ông."},{"a":425.98,"b":430.54,"en":"Men don't have the benefits of equality either.","vi":"Nam giới cũng chưa được hưởng những lợi ích của bình đẳng giới."},{"a":431.78,"b":436.12,"en":"We don't often talk about men being imprisoned by gender stereotypes,","vi":"Chúng ta ít khi nói về việc đàn ông bị gò bó bởi những khuôn mẫu giới,"},{"a":436.31,"b":439.42,"en":"but I can see that they are,","vi":"nhưng tôi thấy rõ họ đang bị trói buộc,"},{"a":439.9,"b":442.09,"en":"and that when they are free,","vi":"và một khi họ được giải phóng,"},{"a":442.17,"b":446.38,"en":"things will change for women as a natural consequence.","vi":"cuộc sống của phụ nữ cũng sẽ tự nhiên thay đổi theo."},{"a":447.74,"b":452.28,"en":"If men don't have to be aggressive in order to be accepted,","vi":"Nếu đàn ông không cần tỏ ra hung hăng để được chấp nhận,"},{"a":452.45,"b":455.97,"en":"women won't feel compelled to be submissive.","vi":"phụ nữ sẽ không còn cảm thấy mình buộc phải phục tùng."},{"a":456.51,"b":458.94,"en":"If men don't have to control,","vi":"Nếu đàn ông không cần phải kiểm soát người khác,"},{"a":459.09,"b":461.72,"en":"women won't have to be controlled.","vi":"phụ nữ sẽ không phải chịu sự kiểm soát."},{"a":462.61,"b":466.34,"en":"Both men and women should feel free to be sensitive.","vi":"Cả nam và nữ đều nên được tự do thể hiện sự nhạy cảm của mình."},{"a":466.51,"b":470.68,"en":"Both men and women should feel free to be strong.","vi":"Cả nam và nữ đều nên được tự do thể hiện sự mạnh mẽ của mình."},{"a":471.24,"b":475.1,"en":"It is time that we all perceive gender on a spectrum","vi":"Đã đến lúc tất cả chúng ta nhìn nhận giới như một dải liên tục"},{"a":475.17,"b":479.16,"en":"instead of two sets of opposing ideals.","vi":"thay vì chia con người thành hai nhóm với những chuẩn mực đối lập."},{"a":480.28,"b":481.1,"en":"If…","vi":"Nếu như…","skip":true},{"a":487.17,"b":490.91,"en":"If we stop defining each other by what we are not,","vi":"Nếu chúng ta thôi nhìn nhận nhau qua những gì mỗi người còn thiếu,"},{"a":491.03,"b":494.4,"en":"and start defining ourselves by who we are,","vi":"và bắt đầu nhìn nhận bản thân đúng với con người thật của mình,"},{"a":494.5,"b":496.54,"en":"we can all be freer.","vi":"tất cả chúng ta đều có thể sống tự do hơn."},{"a":497.29,"b":500.6,"en":"And this is what HeForShe is about.","vi":"Và đó chính là điều HeForShe hướng tới."},{"a":501.65,"b":503.79,"en":"It's about freedom.","vi":"Đó là sự tự do."},{"a":504.71,"b":507.41,"en":"I want men to take up this mantle,","vi":"Tôi mong nam giới đứng ra gánh vác trách nhiệm này,"},{"a":507.43,"b":511.85,"en":"so that their daughters, sisters and mothers can be free from prejudice,","vi":"để con gái, chị em gái và mẹ của họ thoát khỏi những định kiến,"},{"a":511.96,"b":517.76,"en":"but also so that their sons have permission to be vulnerable and human too,","vi":"và cũng để con trai họ được phép yếu lòng, được sống thật với cảm xúc của mình,"},{"a":518.03,"b":521.18,"en":"reclaim those parts of themselves they abandoned,","vi":"tìm lại những phần con người mình mà các em từng phải từ bỏ,"},{"a":521.2,"b":527.23,"en":"and in doing so, be a more true and complete version of themselves.","vi":"qua đó sống đúng với chính mình hơn, trọn vẹn hơn."},{"a":528.62,"b":532.56,"en":"You might be thinking, who is this Harry Potter girl?","vi":"Có lẽ quý vị đang nghĩ, cô gái đóng Harry Potter này là ai vậy?"},{"a":532.72,"b":536.06,"en":"And what is she doing speaking at the UN?","vi":"Và sao cô ấy lại đứng phát biểu ở Liên Hợp Quốc?"},{"a":536.07,"b":537.92,"en":"And it's a really good question.","vi":"Đó quả là một câu hỏi hay."},{"a":537.93,"b":540.87,"en":"I've been asking myself the same thing.","vi":"Chính tôi cũng vẫn tự hỏi như vậy."},{"a":541.67,"b":545.81,"en":"All I know is that I care about this problem,","vi":"Tôi chỉ biết là mình quan tâm đến vấn đề này"},{"a":545.81,"b":547.96,"en":"and I want to make it better.","vi":"và muốn góp phần cải thiện tình hình."},{"a":548.34,"b":552.56,"en":"And having seen what I've seen, and given the chance,","vi":"Sau những gì đã tận mắt chứng kiến, giờ đây khi có cơ hội,"},{"a":552.83,"b":557.44,"en":"I feel it is my responsibility to say something.","vi":"tôi thấy mình có trách nhiệm phải lên tiếng."},{"a":558.92,"b":561.28,"en":"Statesman Edmund Burke said,","vi":"Chính khách Edmund Burke từng nói,"},{"a":561.64,"b":565.8,"en":"“All that is needed for the forces of evil to triumph","vi":"“Để cái ác chiến thắng,"},{"a":565.8,"b":570.08,"en":"is for good men and women to do nothing.”","vi":"chỉ cần những người tốt khoanh tay đứng nhìn.”"},{"a":571.99,"b":575.18,"en":"In my nervousness for this speech,","vi":"Khi lo lắng về bài phát biểu này,"},{"a":575.44,"b":577.87,"en":"and in my moments of doubt,","vi":"và cả những lúc tôi thấy hoài nghi,"},{"a":578.58,"b":581.19,"en":"I've told myself firmly,","vi":"tôi đã dứt khoát tự nhủ,"},{"a":581.83,"b":584.64,"en":"If not me, who?","vi":"Nếu không phải tôi thì là ai?"},{"a":585.45,"b":588.47,"en":"If not now, when?","vi":"Nếu không phải bây giờ thì là khi nào?"},{"a":589.52,"b":594.47,"en":"If you have similar doubts when opportunities are presented to you,","vi":"Nếu khi cơ hội đến, quý vị cũng có những băn khoăn như thế,"},{"a":595.02,"b":598.06,"en":"I hope that those words will be helpful.","vi":"tôi hy vọng những lời ấy sẽ giúp ích cho quý vị."},{"a":599.4,"b":606.09,"en":"Because the reality is that if we do nothing,","vi":"Bởi trên thực tế, nếu chúng ta cứ đứng yên,"},{"a":606.41,"b":609.39,"en":"it will take seventy-five years,","vi":"thì phải mất 75 năm nữa,"},{"a":609.43,"b":612.25,"en":"or for me to be nearly a hundred,","vi":"tức là đến lúc tôi gần 100 tuổi,"},{"a":612.46,"b":619.33,"en":"before women can expect to be paid the same as men for the same work.","vi":"phụ nữ mới có thể mong được trả lương ngang với nam giới cho cùng một công việc."},{"a":620.23,"b":626.83,"en":"Fifteen point five million girls will be married in the next sixteen years as children.","vi":"Trong 16 năm tới, 15,5 triệu bé gái sẽ phải kết hôn khi vẫn còn là trẻ em."},{"a":627.51,"b":632.64,"en":"And at current rates, it won't be until two thousand and eighty-six","vi":"Và với tốc độ hiện nay, phải đến năm 2086"},{"a":632.86,"b":637.97,"en":"before all rural African girls can have a secondary education.","vi":"tất cả các bé gái ở vùng nông thôn châu Phi mới được học lên bậc trung học."},{"a":640.52,"b":643.85,"en":"If you believe in equality,","vi":"Nếu quý vị tin vào bình đẳng,"},{"a":644.06,"b":648.76,"en":"you might be one of those inadvertent feminists that I spoke of earlier.","vi":"có lẽ quý vị cũng đang ủng hộ nữ quyền mà không hay biết, như tôi đã nói lúc nãy."},{"a":649.06,"b":652.2,"en":"And for this, I applaud you.","vi":"Vì điều đó, tôi xin hoan nghênh quý vị."},{"a":652.94,"b":656.67,"en":"We are struggling for a uniting word,","vi":"Chúng ta vẫn đang loay hoay tìm một từ có thể gắn kết mọi người,"},{"a":656.74,"b":661.39,"en":"but the good news is that we have a uniting movement.","vi":"nhưng tin vui là chúng ta đã có một phong trào làm được điều đó."},{"a":662.17,"b":664.45,"en":"It is called HeForShe.","vi":"Phong trào ấy mang tên HeForShe."},{"a":665.93,"b":669.34,"en":"I am inviting you to step forward,","vi":"Tôi xin mời quý vị bước lên,"},{"a":669.76,"b":673.94,"en":"to be seen, and to ask yourself,","vi":"để mọi người thấy quý vị đã có mặt, và hãy tự hỏi,"},{"a":674.87,"b":677.43,"en":"If not me, who?","vi":"Nếu không phải tôi thì là ai?"},{"a":678.09,"b":681.25,"en":"If not now, when?","vi":"Nếu không phải bây giờ thì là khi nào?"},{"a":682.31,"b":684.12,"en":"Thank you very, very much.","vi":"Xin chân thành cảm ơn quý vị rất nhiều."}]
+const c={title:'Bài phát biểu',from:0,to:rows.at(-1).b,key:'talk',list:rows.filter(r=>!r.skip)}
+const vid=$('v'), fmt=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')
+let prog={}, seq=0, state='initial', lesson=false, frame=0, timer=0, lastCaption=null, viet=true
+let stream=null,context=null,work=null,source=null,recordId=0,mediaReady=false,warming=false
+let storage,mediaURL
+const dir='/shadow-assets/v1/'
+function save(urgent=false){storage.write(prog,urgent)}
+async function openFile(){
+ const ctx=await window.BWShadow.open(suspend)
+ if(!ctx)return
+ storage=ctx
+ $('guide').hidden=$('snowbtn').hidden=document.querySelector('.divider').hidden=false
+ resize()
+ await openVideo()
+}
+let videoBusy=false
+async function openVideo(){
+ if(videoBusy)return
+ videoBusy=true
+ const id=seq, controller=new AbortController()
+ const timeout=setTimeout(()=>controller.abort(),90000)
+ let received=0
+ $('play').disabled=$('seek').disabled=$('cover').disabled=$('reset').disabled=true
+ $('controls').textContent='Đang mở bài phát biểu…'
+ $('playhint').textContent='Đang tải video…'
+ $('cover').hidden=false
+ try{
+   const parts=await Promise.all([6500000,6500000,5765095].map(async (size,i)=>{
+     const res=await fetch(dir+'heforshe-part-'+i+'.bin',{signal:controller.signal})
+     if(!res.ok)throw Error('video')
+     const part=await res.blob()
+     if(part.size!==size)throw Error('video incomplete')
+     received+=part.size
+     $('playhint').textContent='Đang tải video · '+Math.round(received/18765095*100)+'%'
+     return part
+   }))
+   if(id!==seq)return
+   if(mediaURL)URL.revokeObjectURL(mediaURL)
+   mediaURL=URL.createObjectURL(new Blob(parts,{type:'video/mp4'}))
+   mediaReady=false
+   openSpeech()
+ }catch{
+   if(id===seq)tryAgain()
+ }finally{clearTimeout(timeout);controller.abort()}
+}
+function tryAgain(){
+ mediaReady=false;videoBusy=false;stop();lesson=false;state='intro'
+ $('stage').hidden=true;$('practice').hidden=true;$('setup').hidden=false
+ $('cover').disabled=$('play').disabled=false; $('seek').disabled=true
+ $('playhint').textContent='Thử mở lại'
+ $('cover').hidden=false
+ $('playerAlt').href='https://www.youtube.com/watch?v=gkjW9PZBRfk&t=68s';$('playerAlt').textContent='Video gốc'
+ caption('Chưa phát được video.','Em có thể mở video gốc bằng liên kết bên dưới.')
+ actions(['reload','Thử mở lại','replay',()=>openVideo()])
+ hint('headphones','Mở trang trong Chrome hoặc Safari, rồi thử lại.')
+}
+const dict={"i'm":"i am","we're":"we are","you're":"you are","they're":"they are","we've":"we have","i've":"i have","don't":"do not","won't":"will not","didn't":"did not","it's":"it is","she's":"she is","let's":"let us","heforshe":"he for she","cohost":"co host","uk":"u k","un":"u n","galvanize":"galvanise","realized":"realised","sexualized":"sexualised","1997":"nineteen ninety seven","8":"eight","14":"fourteen","15":"fifteen","18":"eighteen","20":"twenty","30":"thirty","49":"forty nine","75":"seventy five","100":"one hundred","2086":"two thousand and eighty six"}
+function words(text){
+ return text.toLowerCase().replaceAll('’',"'").replace(/15\.5\b/g,'fifteen point five').replace(/%/g,' percent').replace(/\bshe's been\b/g,'she has been').replace(/\bits kind\b|\bit's kind\b/g,'its kind').replace(/[^a-z0-9']+/g,' ').trim().split(/\s+/).filter(Boolean).flatMap(w=>{w=w.replace(/^'+|'+$/g,'');return (Object.hasOwn(dict,w)?dict[w]:w).split(' ')}).filter(Boolean)
+}
+function compareText(r,heard){
+ const h=words(heard)
+ let best
+ for(const s of [r.en,r.alt].filter(Boolean)){
+  const ref=words(s),n=ref.length,m=h.length
+  const dp=Array.from({length:n+1},(_,i)=>Array.from({length:m+1},(_,j)=>i+j))
+  for(let i=1;i<=n;i++)for(let j=1;j<=m;j++)dp[i][j]=ref[i-1]===h[j-1]?dp[i-1][j-1]:1+Math.min(dp[i-1][j-1],dp[i-1][j],dp[i][j-1])
+  const diff=[],wrong=new Set()
+  let i=n,j=m
+  while(i||j){
+   if(i&&j&&ref[i-1]===h[j-1]){i--;j--;diff.unshift([h[j],true]);continue}
+   if(i&&j&&dp[i][j]===dp[i-1][j-1]+1){wrong.add(--i);diff.unshift([h[--j],false])}
+   else if(i&&dp[i][j]===dp[i-1][j]+1){wrong.add(--i);diff.unshift(['▢',false])}
+   else diff.unshift([h[--j],false])
+  }
+  const result={match:n>0&&dp[n][m]===0,changes:dp[n][m],diff,wrong,n,ref}
+  if(!best||result.changes<best.changes)best=result
+ }
+ return best
+}
+function actions(...arr){
+ const node=$('controls');node.replaceChildren()
+ for(const [id,label,icon,onClick,cls='primary'] of arr){
+  const b=document.createElement('button');b.id=id;b.className=cls;b.innerHTML=(icon?ic(icon):'')+label;b.onclick=onClick;node.append(b)
+ }
+}
+function hint(icon,t){$('hint').innerHTML=ic(icon)+'<span>'+t+'</span>'}
+function message(t=''){$('status').hidden=!t;$('status').textContent=t}
+function row(){return c.list[prog.passed]}
+function caption(en='',vi=''){
+ $('english').textContent=en;$('vietnamese').textContent=vi;$('vietnamese').hidden=!viet||!vi
+ $('captions').hidden=lesson&&!en
+}
+function overlay(icon,title='',description=''){
+ $('stage').hidden=!icon;$('pulse').innerHTML=icon?ic(icon):'';$('stageTitle').textContent=title;$('stageText').textContent=description
+ $('levels').hidden=state!=='rec';$('pulse').classList.toggle('live',state==='rec')
+}
+function controls(){
+ const full=!lesson, playing=state==='listen'||state==='sample', canPlay=full||['sample','paused','miss','idle','ready'].includes(state)
+ const label=playing?'Tạm dừng':full?'Phát video':'Nghe lại câu mẫu'
+ $('play').innerHTML='<i>'+ic(playing?'pause':'play')+'</i>'
+ $('play').disabled=!canPlay;$('play').setAttribute('aria-label',label);$('play').title=label
+ $('cover').hidden=playing||!canPlay||!$('stage').hidden;$('playhint').textContent=full?(prog.finished?'Nghe lại':prog.played>0.1?'Tiếp tục':'Bấm để nghe'):'Nghe lại câu'
+ $('cover').setAttribute('aria-label',label)
+ $('seek').disabled=!full;$('cc').disabled=$('rate').disabled=!canPlay
+ $('onair').hidden=!$('stage').hidden;$('onair').innerHTML=ic(full?'headphones':'sound')+(full?' Bước 1':' Câu '+(prog.passed+1))
+ $('one').className=full?'now':'done';$('one').querySelector('i').innerHTML=full?'1':ic('tick')
+ $('two').className=full?'':state==='done'?'done':'now'
+ $('setup').hidden=lesson;$('practice').hidden=!lesson
+ if(lesson){
+  $('count').textContent=state==='done'?'Hoàn thành':'Câu '+(prog.passed+1)+' / '+c.list.length
+  $('npass').textContent=prog.passed+' câu đã đạt';$('progress').style.width=(100*prog.passed/c.list.length)+'%'
+ }
+ $('reset').disabled=state==='ask'
+}
+function bar(at){
+ if(!lesson){
+  const p=prog.finished ? 100 : Math.min(99,Math.floor(100*prog.played/c.to))
+  if($('percent').textContent!==p+'%'){$('percent').textContent=p+'%';$('watched').style.width=p+'%'}
+ }
+ const start=lesson?row()?.a??0:c.from,end=lesson?row()?.b??0:c.to,d=Math.max(0,end-start)
+ $('seek').max=d||1;$('seek').value=Math.max(0,at-start)
+ $('clock').textContent=fmt(at>=end-.03?Math.round(d):Math.min(Math.max(0,at-start),d))+' / '+fmt(Math.round(d))
+}
+function setPractice(t,d){
+ $('title').textContent=t;$('description').textContent=d;$('reply').replaceChildren()
+}
+function prompt(icon,t){const p=document.createElement('p');p.className='prompt';p.innerHTML=ic(icon)+'<span>'+t+'</span>';$('reply').append(p)}
+function cancelCapture(){
+ recordId++
+ if(work){work.onaudioprocess=null;work.disconnect();work=null}
+ if(source){source.disconnect();source=null}
+ if(stream)for(const t of stream.getTracks())t.enabled=false
+}
+function release(){
+ cancelCapture()
+ if(stream){for(const t of stream.getTracks())t.stop();stream=null}
+ if(context){context.close().catch(()=>{});context=null}
+}
+function stop(discard=true){
+ seq++;cancelAnimationFrame(frame);clearTimeout(timer);vid.pause();vid.onended=null
+ if(discard)release();else cancelCapture()
+ message()
+}
+let voicePromise
+function voiceLoader(){
+ if(voicePromise)return voicePromise
+ voicePromise=(async()=>{
+  const files=[["voice-0.bin", 7700000], ["voice-1.bin", 7700000], ["voice-2.bin", 7700000], ["voice-3.bin", 7700000], ["voice-4.bin", 7700000], ["voice-5.bin", 2705403]]
+  if(!window.BWASR)await new Promise((yes,no)=>{
+   const script=document.createElement('script')
+   script.onload=yes;script.onerror=()=>{script.remove();no(new Error('engine'))}
+   script.src=dir+'engine.js';document.head.appendChild(script)
+  })
+  const chunks=new Array(files.length)
+  let next=0,got=0
+  async function reader(){
+   for(;;){
+    const at=next++;if(at>=files.length)break
+    const [name,size]=files[at]
+    const abort=new AbortController(),tm=setTimeout(()=>abort.abort(),65000)
+    try{
+     const resp=await fetch(dir+name,{signal:abort.signal})
+     if(!resp.ok)throw new Error('network')
+     const blob=await resp.blob()
+     if(blob.size!==size)throw new Error('incomplete')
+     chunks[at]=blob;got+=size
+     if(state==='ask')$('stageText').textContent='Đã tải '+Math.round(100*got/41205403)+'% · Chưa thu âm'
+    }finally{clearTimeout(tm)}
+   }
+  }
+  await Promise.all([reader(),reader()])
+  if(state==='ask')$('stageText').textContent='Đang khởi động · Chưa thu âm'
+  await BWASR.ready(chunks)
+ })().catch(e=>{voicePromise=null;throw e})
+ return voicePromise
+}
+function overview(){
+ overlay('')
+ const reviewing=prog.finished,playing=state==='listen'
+ $('listenTitle').textContent=reviewing?'Nghe lại bài phát biểu':'Bài phát biểu'
+ $('intro').textContent='Nghe Emma Watson nói về chiến dịch HeForShe và theo dõi phụ đề Anh–Việt.'
+ const next=prog.passed+1
+ $('nextHint').textContent=next>c.list.length?'Em đã hoàn thành tất cả các câu.':(
+  (prog.passed?'Hết bài, em sẽ luyện tiếp từ câu '+next+'.':'Hết bài, câu đầu tiên sẽ tự phát lại.')+' Khi phụ đề ẩn, em nói theo mẫu.')
+ if(reviewing&&!playing){
+  actions(row()?['resumeTalk','Luyện tiếp câu '+next,'mic',()=>prepare(false)]:['results','Xem kết quả','done',done])
+ }else{
+  actions(['listen',playing?'Tạm dừng':prog.played>.1?'Tiếp tục nghe':'Nghe bài phát biểu',playing?'pause':'play',toggle])
+ }
+ hint('mic','Nếu trình duyệt hỏi quyền dùng mic, em chọn “Cho phép”.')
+ controls()
+}
+function focusPanel(){if(innerWidth<=780||$('steps').getBoundingClientRect().top<0)$('steps').scrollIntoView({block:'start'})}
+function openSpeech(reset=false){
+ stop();lesson=false
+ const data=reset?storage.restart():storage.read()
+ const finished=data.finished===true,passed=finished&&Number.isInteger(data.passed)?Math.min(Math.max(data.passed,0),c.list.length):0
+ prog={finished,passed,played:Math.min(Math.max(0,+data.played||0),c.to-c.from),tries:+data.tries||0}
+ state='intro';lastCaption=null
+ const at=prog.finished?c.from:Math.min(c.to-1,c.from+prog.played)
+ const name=mediaURL
+ $('cover').disabled=false
+ $('playerAlt').href=mediaURL;$('playerAlt').textContent='Mở riêng video'
+ bar(at);overview();showLine(at,true)
+ if(!mediaReady){
+   mediaReady=false;videoBusy=true
+   $('playhint').textContent='Đang mở video…'
+   $('play').disabled=true;$('seek').disabled=true
+   const id=seq
+   const start=()=>{
+    if(seq!==id)return
+    clearTimeout(timer);videoBusy=false;mediaReady=true;vid.currentTime=Math.max(0,at);message();controls();if(prog.passed===c.list.length)done()
+   }
+   vid.onloadedmetadata=start
+   vid.onerror=()=>{if(seq===id)tryAgain()}
+   timer=setTimeout(()=>{if(seq===id&&!mediaReady)tryAgain()},22000)
+   vid.src=name;vid.load()
+ }else vid.currentTime=at
+
+}
+function showLine(t,preview=false){
+ const line=rows.find(r=>r.a>=c.from&&t>=r.a&&t<r.b)
+ if(preview&&t<=c.from+.02){caption(c.list[0].en,c.list[0].vi);lastCaption=null;return}
+ if(lastCaption===line&&!preview)return
+ lastCaption=line
+ if(line)caption(line.en,line.vi)
+ else if((t>193&&t<202.67)||(t>358&&t<370)||(t>481&&t<487.17))caption('[Applause]','[Tiếng vỗ tay]')
+ else caption()
+}
+function endOverview(){
+ if(lesson||state!=='listen')return
+ prog.finished=true;prog.played=c.to;save(true);bar(c.to)
+ if(!row())return done()
+ if(document.hidden)return pauseLesson('Đã nghe hết bài. Tiếp tục để luyện câu '+(prog.passed+1)+'.')
+ prepare(false,true)
+}
+function primeContext(){
+ if(!window.AudioContext)return
+ if(!context||context.state==='closed')context=new AudioContext({sampleRate:16000})
+ if(context.state==='suspended')context.resume().catch(()=>{})
+}
+function runVideo(isSample){
+ const id=seq
+ let hasEnded=false
+ const end=isSample?row().b:c.to,initial=isSample?row().a:c.from
+ vid.playbackRate=+$('rate').value
+ const ended=()=>{
+  if(id!==seq||hasEnded)return
+  hasEnded=true
+  if(isSample){
+   vid.pause();cancelAnimationFrame(frame);vid.onended=null;bar(end)
+   state='wait';caption();overlay('mic','Chuẩn bị nói','Đợi tín hiệu mở mic')
+   controls();timer=setTimeout(()=>{if(seq===id)capture()},275)
+  }else endOverview()
+ }
+ const tick=()=>{
+  if(seq!==id)return
+  const t=vid.currentTime
+  if(!vid.seeking&&t>=end-.012&&t>=initial){ended();return}
+  if(!isSample&&!vid.seeking){
+   // Prepare locally near the end. No microphone track is requested while listening.
+   if(!warming&&row()&&end-t<=60&&!navigator.connection?.saveData){
+    warming=true;voiceLoader().catch(()=>{})
+   }
+   if(!prog.finished&&t-c.from>=prog.played&&t<=c.to){
+    const n=t-c.from;if(Math.floor(n)>Math.floor(prog.played)) {prog.played=n;save()}else prog.played=n
+   }
+   showLine(t)
+  }
+  bar(t);frame=requestAnimationFrame(tick)
+ }
+ vid.onended=ended
+ vid.play().then(()=>{if(id===seq&&!hasEnded)frame=requestAnimationFrame(tick)}).catch(()=>{
+  if(id!==seq)return
+  if(lesson)pauseLesson()
+  else{stop();state='intro';overview()}
+  message('Trình duyệt chưa phát được video. Bấm phát lại hoặc mở riêng video.')
+ })
+}
+function toggle(){
+ if(!mediaReady){if(!videoBusy)openVideo();else message('Đang chuẩn bị video…');return}
+ if(lesson){
+  if(state==='sample')pauseLesson()
+  else if(['idle','paused','miss','ready'].includes(state))prepare(false)
+  return
+ }
+ if(state==='listen'){if(!prog.finished&&!vid.seeking)prog.played=Math.max(prog.played,Math.min(c.to,vid.currentTime)-c.from);stop();save(true);state='intro';overview();return}
+ stop();state='listen';lastCaption=null
+ if(vid.currentTime>=c.to-.08||vid.currentTime<c.from-.02)vid.currentTime=c.from
+ try{primeContext()}catch{}
+ overview();runVideo(false)
+}
+function pauseLesson(msg){
+ stop();state='paused';lesson=true;caption();overlay('pause','Đã tạm dừng','Mic đã tắt')
+ setPractice('Tiếp tục luyện',msg||'Khi sẵn sàng, em nghe lại câu này rồi nói theo.')
+ actions(['resume','Nghe lại và luyện tiếp','replay',()=>prepare(false)],['exit','Về bước 1','',back,'secondary'])
+ controls();hint('mic','Câu đã đạt vẫn được giữ.')
+}
+function back(){openSpeech();focusPanel()}
+function denied(text){
+ pauseLesson(text)
+ $('title').textContent='Chưa thể thu âm'
+ overlay('mic','Mic chưa sẵn sàng','Câu này chưa được tính.')
+}
+async function prepare(voiceOnly,fromPlayback=false){
+ if(!prog.finished||!row()||state==='ask')return
+ stop(!fromPlayback);const id=seq;lesson=true;state='ask';caption();bar(row().a)
+ overlay('wave','Đang mở bộ nhận diện','Chuẩn bị dữ liệu · Chưa thu âm')
+ setPractice('Chuẩn bị luyện nói','Giọng của em được nhận diện trên thiết bị. Mic chỉ thu sau khi phụ đề ẩn.')
+ actions(['exit','Về bước 1','',back,'outline']);hint('mic','Chỉ thu lời của em ở lượt nói.');controls();focusPanel()
+ if(!navigator.mediaDevices?.getUserMedia||!window.AudioContext)return denied('Mở liên kết bằng Chrome trên máy tính và cho phép dùng mic.')
+ try{
+  primeContext()
+  try{await voiceLoader()}catch{
+   if(id===seq){pauseLesson('Kiểm tra kết nối rồi thử lại. Câu đã đạt vẫn được giữ nguyên.');$('title').textContent='Chưa tải được bộ nhận diện'}
+   return
+  }
+  if(seq!==id)return
+  if(document.hidden)return pauseLesson()
+  overlay('mic','Cho phép dùng mic','Trình duyệt có thể hỏi quyền truy cập')
+  setPractice('Kết nối mic','Chọn cho phép khi trình duyệt hỏi. Mic chỉ thu sau khi câu mẫu kết thúc.')
+  const input=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true}})
+  if(id!==seq||document.hidden){if(id===seq)pauseLesson();input.getTracks().forEach(t=>t.stop());return}
+  stream=input
+  for(const t of input.getTracks()){t.enabled=false;t.onended=()=>{if(stream===input)denied('Mic vừa bị ngắt. Em kiểm tra thiết bị rồi thử lại nhé.')}}
+  overlay('wave','Sẵn sàng','Mic chưa thu âm')
+  if(context.state!=='running'){
+   await Promise.race([context.resume().catch(()=>{}),new Promise(resolve=>setTimeout(resolve,2200))])
+  }
+  if(id!==seq)return
+  if(document.hidden)return pauseLesson()
+  if(context.state!=='running')return pauseLesson('Trình duyệt đã tạm dừng âm thanh. Bấm luyện tiếp để nghe câu mẫu.')
+  if(voiceOnly)capture();else sample()
+ }catch(e){
+  if(id!==seq)return
+  const noMic=e.name==='NotAllowedError'||e.name==='SecurityError'
+  denied(noMic?'Bật quyền mic trong trình duyệt rồi bấm luyện tiếp. Máy sẽ giữ nguyên câu này.':e.name==='NotFoundError'?'Không tìm thấy mic. Kiểm tra kết nối của thiết bị.':'Hãy đóng bớt tab, kiểm tra mic và mở lại trang bằng Chrome trên máy tính.')
+ }
+}
+function sample(){
+ stop(false);state='sample';lastCaption=null;overlay('')
+ const r=row();caption(r.en,r.vi);bar(r.a)
+ setPractice('Nghe câu mẫu','Đọc theo phụ đề trong lúc nghe. Đợi giọng mẫu dừng rồi mới nói.')
+ prompt('eye','Khi đến lượt em, cả hai dòng phụ đề sẽ ẩn.')
+ prompt('mic','Mic tự mở. Nói lại từ đầu đến cuối câu, theo đúng thứ tự.')
+ actions(['pause','Tạm dừng','pause',()=>pauseLesson(),'outline'])
+ hint('headphones','Máy sẽ tự phát câu kế tiếp khi nhận đủ từ.')
+ controls();if(innerWidth<=780&&$('steps').getBoundingClientRect().top< -20)focusPanel();vid.currentTime=r.a;runVideo(true)
+}
+function capture(){
+ if(!stream||!context||context.state!=='running')return denied('Chưa nhận được âm thanh. Em thử kết nối lại mic nhé.')
+ cancelCapture();state='rec';const take=recordId
+ caption();setPractice('Đến lượt em','Nói lại trọn câu. Máy sẽ tự dừng khi em ngừng nói.')
+ overlay('mic','Mời em nói','Đang nghe…');$('levels').firstChild.style.width='0%'
+ prompt('wave','Cứ nói tự nhiên. Em có thể dừng thu sớm nếu đã nói xong.')
+ actions(['finish','Em đã nói xong','stop',()=>finish()],['repeat','Nghe lại mẫu','replay',sample,'outline'],['pause','Tạm dừng','pause',()=>pauseLesson(),'secondary'])
+ hint('mic','Máy chỉ kiểm tra từ nhận diện được, không chấm điểm phát âm.')
+ controls()
+ const rate=context.sampleRate,r=row(),blocks=[]
+ let total=0,heard=0,loud=0,done=false
+ const max=Math.max(11,(r.b-r.a)*2.6+3),gap=(r.a>348.5&&r.a<351)?2.85:1.55
+ const finish=()=>{
+  if(done||recordId!==take)return
+  done=true;clearTimeout(timer);cancelCapture()
+  if(heard<.15){noSpeech();return}
+  let data=new Float32Array(total),at=0
+  for(const a of blocks){data.set(a,at);at+=a.length}
+  if(rate!==16000)data=retime(data,rate/16000)
+  const samples=new Float32Array(data.length+4000)
+  samples.set(data,2400)
+  evaluateVoice(samples)
+ }
+ try{
+  source=context.createMediaStreamSource(stream)
+  work=context.createScriptProcessor(2048,1,1)
+  work.onaudioprocess=e=>{
+   if(done||take!==recordId)return
+   const x=e.inputBuffer.getChannelData(0)
+   let energy=0
+   for(let k=0;k<x.length;k++)energy+=x[k]*x[k]
+   const rms=Math.sqrt(energy/x.length)
+   blocks.push(x.slice());total+=x.length
+   const secs=total/rate
+   $('levels').firstChild.style.width=Math.min(100,rms*620)+'%'
+   $('pulse').style.setProperty('--size',Math.min(17,5+rms*82)+'px')
+   if(rms>.007){loud=secs;heard+=x.length/rate;$('stageText').textContent='Đang thu giọng của em'}
+   if((heard>=.20&&secs-loud>gap)||secs>max||(!heard&&secs>8.5))finish()
+  }
+  stream.getTracks().forEach(t=>t.enabled=true)
+  source.connect(work);work.connect(context.destination)
+  timer=setTimeout(finish,(max+1)*1000)
+ }catch{denied('Mic chưa thu được âm thanh. Em kiểm tra lại quyền truy cập nhé.')}
+}
+function retime(x,s){return Float32Array.from({length:Math.floor(x.length/s)},(_,i)=>x[Math.floor(i*s)])}
+function attempt(){
+ actions(['retry','Nói lại','mic',()=>prepare(true)],['repeat','Nghe lại rồi nói','replay',()=>prepare(false),'outline'],['exit','Về bước 1','',back,'secondary'])
+ hint('mic','Nhận diện có thể nghe nhầm. Em có thể giảm tốc độ mẫu và thử lại.')
+ controls()
+}
+function noSpeech(){
+ release();state='miss';caption();overlay('mic','Chưa nghe rõ','Mic đã tắt')
+ setPractice('Thử lại câu này','Máy chưa nhận được lời nói rõ ràng. Hãy kiểm tra mic và nói gần hơn một chút.');attempt()
+}
+function misses(r,txt,result){
+ release();state='miss';overlay('replay','Thử lại câu này','Chưa chuyển sang câu tiếp theo')
+ caption(r.en,r.vi)
+ setPractice('Máy nghe khác mẫu','Chỗ gạch dưới là từ máy nghe khác hoặc nghe thừa. Ô trống là từ máy chưa nghe được.')
+ const p=document.createElement('p');p.className='answer';p.lang='en'
+ $('reply').innerHTML='<h4>Máy nghe được</h4>'
+ for(const [str,ok] of result.diff){
+  const t=document.createElement('span');t.textContent=str;t.className=ok?'ok':'bad';p.append(t,' ')
+ }
+ $('reply').append(p)
+ const missing=[...result.wrong].sort((a,b)=>a-b).map(i=>result.ref[i])
+ if(missing.length&&missing.length<=4){const b=document.createElement('p');b.textContent='Nghe kỹ lại “'+missing.join(' · ')+'”.';b.style.marginTop='12px';$('reply').append(b)}
+ attempt()
+}
+async function evaluateVoice(samples){
+ const id=seq,r=row()
+ state='checking';setPractice('Đang đối chiếu','Máy kiểm tra từng từ và thứ tự trong câu.')
+ overlay('wave','Đang nhận diện','Phụ đề vẫn ẩn');caption()
+ actions(['pause','Tạm dừng','pause',()=>pauseLesson(),'outline']);controls()
+ hint('wave','Âm thanh chỉ được xử lý trên máy của em.')
+ try{
+  let txt=await BWASR.transcribe(samples)
+  if(id!==seq)return
+  let res=compareText(r,txt)
+  if(!res.match&&res.changes<=Math.max(2,Math.ceil(res.n*.34))){
+   $('stageText').textContent='Đang kiểm tra lại bản thu'
+   const other=await BWASR.transcribe(retime(samples,1.08))
+   if(id!==seq)return
+   const alt=compareText(r,other)
+   if(alt.changes<res.changes){res=alt;txt=other}
+  }
+  if(!txt.trim())return noSpeech()
+  prog.tries++
+  if(!res.match){save(true);misses(r,txt,res);return}
+  prog.passed++;save(true);state='pass'
+  if(!row())return done()
+  overlay('done','Đã khớp đủ từ','Chuẩn bị nghe câu tiếp theo')
+  setPractice('Đúng rồi!','Câu vừa rồi đã khớp đủ từ và đúng thứ tự.')
+  actions(['pause','Tạm dừng','pause',()=>pauseLesson(),'outline'])
+  $('progress').style.width=(100*prog.passed/c.list.length)+'%';$('npass').textContent=prog.passed+' câu đã đạt'
+  timer=setTimeout(()=>{if(seq===id)sample()},1150)
+ }catch{if(seq===id)pauseLesson('Bộ nhận diện chưa xử lý được lượt này. Em thử lại nhé.')}
+}
+function done(){
+ stop();lesson=true;state='done';caption()
+ overlay('done','Hoàn thành!','Đã khớp '+prog.passed+' / '+c.list.length+' câu')
+ controls()
+ setPractice('Em đã hoàn thành bài luyện',c.title+' · '+prog.tries+' lượt nói được nhận diện.')
+ prompt('tick','Máy đã nhận đủ các từ theo thứ tự ở từng câu.')
+ prompt('headphones','Thử nghe lại cả bài một lần và chú ý cách người nói ngắt nhịp.')
+ actions(['again','Luyện lại từ đầu','repeat',()=>{if(storage.canRestart()){openSpeech(true);focusPanel()}}],['exit','Nghe lại bài phát biểu','headphones',back,'outline'])
+ hint('wave','Kết quả chỉ phản ánh từ máy nhận diện được.')
+}
+$('play').onclick=$('cover').onclick=toggle
+$('cc').onclick=()=>{viet=!viet;$('cc').textContent=viet?'EN / VI':'EN';$('cc').setAttribute('aria-pressed',String(viet));$('vietnamese').hidden=!viet||!$('vietnamese').textContent}
+$('rate').onchange=()=>vid.playbackRate=+$('rate').value
+$('seek').oninput=()=>{
+ if(lesson)return
+ const requested=+$('seek').value
+ const at=c.from+Math.min(requested,prog.finished?c.to-c.from:prog.played)
+ if(requested>prog.played+.1&&!prog.finished)message('Hãy nghe theo thứ tự. Em có thể tua lại phần đã nghe.')
+ else message()
+ vid.currentTime=at;bar(at);showLine(at,true)
+}
+$('guide').innerHTML=ic('help')+'<span class="label">Cách luyện</span>'
+$('guide').onclick=()=>{
+ if(lesson&&state==='ask')pauseLesson()
+ if(lesson&&state!=='done'&&state!=='miss'&&state!=='paused')pauseLesson()
+ if(state==='listen')toggle()
+ $('help').showModal()
+}
+$('reset').onclick=()=>{
+ if(!mediaReady||!storage.canRestart())return
+ if(lesson&&state!=='done'&&state!=='miss'&&state!=='paused')pauseLesson()
+ if(state==='listen')toggle()
+ if((!prog.passed&&!prog.finished&&prog.played<.1)||confirm('Bắt đầu lượt luyện mới từ đầu? Kết quả lượt trước của học sinh vẫn được giữ.'))openSpeech(true)
+}
+$('close').onclick=()=>$('help').close()
+document.querySelectorAll('[data-ic]').forEach(n=>n.innerHTML=ic(n.dataset.ic))
+document.addEventListener('keydown',e=>{
+ if(!storage||$('lesson').hidden||!mediaReady||e.repeat||document.querySelector('dialog[open]')||e.metaKey||e.ctrlKey||e.altKey||e.target.closest('input,select,button,a'))return
+ if(e.code==='Space'){e.preventDefault();if(state==='rec')$('finish').click();else toggle()}
+})
+function suspend(){
+ if(lesson&&state==='ask')return pauseLesson()
+
+ if(lesson&&!['done','paused','miss','ask'].includes(state))pauseLesson('Đã tắt mic khi em rời trang. Hãy nghe lại để tiếp tục.')
+ if(!lesson&&state==='listen')toggle()
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&state!=='ask')suspend()})
+window.addEventListener('pagehide',suspend)
+$('menu-toggle').addEventListener('click',suspend)
+vid.addEventListener('error',()=>{if(mediaReady)tryAgain()})
+
+caption('Đang mở video…')
+window.addEventListener('DOMContentLoaded',()=>openFile().catch(()=>window.BWShadow.error()),{once:true})
+
+const canvas=$('snow'),ctx=canvas.getContext('2d')
+let falling=!matchMedia('(prefers-reduced-motion: reduce)').matches, request,last=0,flakes=[]
+function resize(){
+ const w=canvas.width=canvas.clientWidth,h=canvas.height=canvas.clientHeight
+ flakes=Array.from({length:Math.floor(w*h/4700)},()=>({x:Math.random()*w,y:Math.random()*h,r:Math.random()*1.5+.5,s:Math.random()*13+8}))
+}
+function draw(t){
+ const dt=Math.min(.08,(t-last)/1000);last=t
+ ctx.clearRect(0,0,canvas.width,canvas.height);ctx.fillStyle='#fff9'
+ for(const f of flakes){f.y=(f.y+dt*f.s)%canvas.height;ctx.beginPath();ctx.arc(f.x+Math.sin(t/1400+f.x)*4,f.y,f.r,0,Math.PI*2);ctx.fill()}
+ if(falling)request=requestAnimationFrame(draw)
+}
+function snow(){
+ cancelAnimationFrame(request);$('snowbtn').innerHTML=ic('snow');$('snowbtn').setAttribute('aria-pressed',String(falling));$('snowbtn').classList.toggle('toggled',falling)
+ if(falling)request=requestAnimationFrame(draw);else ctx.clearRect(0,0,canvas.width,canvas.height)
+}
+window.addEventListener('resize',resize)
+$('snowbtn').onclick=()=>{falling=!falling;snow()}
+resize();snow()
+
+})();

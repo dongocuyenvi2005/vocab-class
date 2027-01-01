@@ -115,3 +115,9 @@
   Cache-Control: public, max-age=86400
 /flashcard-speech.js
   Cache-Control: public, max-age=86400
+/shadow-assets/v1/*
+  Cache-Control: public, max-age=31536000, immutable
+/shadowing
+  Permissions-Policy: microphone=(self), camera=()
+/shadow-assets/v1/recognizer.js
+  Content-Security-Policy: default-src 'none'; script-src 'unsafe-eval'; connect-src blob: data:; worker-src 'none'
