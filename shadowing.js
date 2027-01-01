@@ -121,22 +121,26 @@ function tryAgain(){
  hint('headphones','Mở trang trong Chrome hoặc Safari, rồi thử lại.')
 }
 // Normalize compounds and alternate spellings used by the bundled English model.
-const dict={"outpaddled":"out paddled","outran":"out ran","outswam":"out swam","wanna":"want to","you'll":"you will","can't":"can not","cannot":"can not","toward":"towards","travelling":"traveling","slews":"sloughs","i'm":"i am","we're":"we are","you're":"you are","they're":"they are","we've":"we have","i've":"i have","don't":"do not","won't":"will not","didn't":"did not","it's":"it is","she's":"she is","let's":"let us","heforshe":"he for she","cohost":"co host","uk":"u k","un":"u n","galvanize":"galvanise","realized":"realised","sexualized":"sexualised","1997":"nineteen ninety seven","8":"eight","14":"fourteen","15":"fifteen","18":"eighteen","20":"twenty","30":"thirty","49":"forty nine","75":"seventy five","100":"one hundred","2086":"two thousand and eighty six"}
+const dict={"that's":"that is","there's":"there is","i'll":"i will","we'll":"we will","they'll":"they will","isn't":"is not","aren't":"are not","wasn't":"was not","wouldn't":"would not","couldn't":"could not","shouldn't":"should not","would've":"would have","could've":"could have","should've":"should have","gonna":"going to","gotta":"got to","kinda":"kind of","outpaddled":"out paddled","outran":"out ran","outswam":"out swam","wanna":"want to","you'll":"you will","can't":"can not","cannot":"can not","toward":"towards","travelling":"traveling","slews":"sloughs","i'm":"i am","we're":"we are","you're":"you are","they're":"they are","we've":"we have","i've":"i have","don't":"do not","won't":"will not","didn't":"did not","it's":"it is","she's":"she is","let's":"let us","heforshe":"he for she","cohost":"co host","uk":"u k","un":"u n","galvanize":"galvanise","realized":"realised","sexualized":"sexualised","1997":"nineteen ninety seven","8":"eight","14":"fourteen","15":"fifteen","18":"eighteen","20":"twenty","30":"thirty","49":"forty nine","75":"seventy five","100":"one hundred","2086":"two thousand and eighty six"}
 function words(text){
  return text.toLowerCase().replaceAll('’',"'").replace(/15\.5\b/g,'fifteen point five').replace(/%/g,' percent').replace(/\bshe's been\b/g,'she has been').replace(/\bits kind\b|\bit's kind\b/g,'its kind').replace(/[^a-z0-9']+/g,' ').trim().split(/\s+/).filter(Boolean).flatMap(w=>{w=w.replace(/^'+|'+$/g,'');return (Object.hasOwn(dict,w)?dict[w]:w).split(' ')}).filter(Boolean)
 }
 // The local model transcribes homophones as different spellings. Only use
 // these pairs when the whole utterance still has the expected order and length.
 const sounds=new Map()
-for(const group of ['to too two','for four','their there','right write','no know','one won','our hour','seen scene','by buy','hear here','role roll','male mail','effect affect','whether weather','be bee','peace piece','passed past']){
+for(const group of ['to too two','for four','their there','right write','no know','one won','our hour','seen scene','by buy','hear here','role roll','male mail','effect affect','whether weather','be bee','peace piece','passed past',"women's womens","father's fathers","mother's mothers",'air heir','board bored','break brake','fair fare','heard herd','main mane','mind mined','pair pear','raise rays','real reel','sight site','son sun','wait weight','which witch','wore war','you ewe','where wear','way weigh','new knew','made maid','great grate','would wood','through threw','so sew','or oar','some sum','see sea','eight ate','sail sale','night knight','whole hole','meet meat','fourth forth','allowed aloud','sent scent cent','higher hire','weak week','due dew']){
  const set=new Set(group.split(' '))
  for(const word of set)sounds.set(word,set)
 }
 function closeWord(want,got){
  if(sounds.get(want)?.has(got))return true
  if(want==='called')return ['call','cold','cooled'].includes(got)
+ if(want.length>4&&want.endsWith('ing')&&got===want.slice(0,-1))return true
+ if(want==='our'&&got==='are')return true
+ if(want==='are'&&got==='our')return true
  // A weak final /t/ or /d/ may disappear in connected speech.
- return want.length>=5&&want.endsWith('ed')&&(got===want.slice(0,-1)||got===want.slice(0,-2)||got===want.slice(0,-3)&&want.at(-3)===want.at(-4))
+ if(want.length<5||!want.endsWith('ed'))return false
+ return got===want.slice(0,-1)||got===want.slice(0,-2)||got===want.slice(0,-3)&&want.at(-3)===want.at(-4)
 }
 function nearbyPhrases(lines,index,isolated=false){
  const start=Math.max(0,Math.min(index-3,lines.length-7))
@@ -154,26 +158,34 @@ function nearbyPhrases(lines,index,isolated=false){
  // The bundled model has no 'muscly' entry. Its two sounds are in the vocabulary.
  return [...new Set([...phrases.map(s=>s.replace(/\bmuscly\b/g,'muscle lee').replace(/\bmalala\b/g,'ma la la')),'[unk]'])]
 }
+function comparable(w,g){return w===g||closeWord(w,g)}
 function compareText(r,heard){
- const h=words(heard.replace(/\bmuscle lee\b/gi,'muscly').replace(/\bma la la\b/gi,'malala')).filter(w=>!['um','uh','erm'].includes(w))
+ const h=words(heard.replace(/\bmuscle lee\b/gi,'muscly').replace(/\bma la la\b/gi,'malala')).filter(w=>!['um','uh','erm','umm','uhh','er','hmm'].includes(w))
  let best
  for(const s of [r.en,r.alt].filter(Boolean)){
-  const ref=words(s),n=ref.length,m=h.length
+  const ref=words(s),n=ref.length
+  // Drop extra copies only after matching the expected number in this run.
+  // Preserve real repetitions such as “very, very much”.
+  const spoken=[]
+  let cursor=0
+  for(const w of h){
+   if(cursor<n&&comparable(ref[cursor],w)){spoken.push(w);cursor++;continue}
+   if(cursor&&spoken.at(-1)===w&&comparable(ref[cursor-1],w))continue
+   spoken.push(w)
+  }
+  const m=spoken.length
   const dp=Array.from({length:n+1},(_,i)=>Array.from({length:m+1},(_,j)=>i+j))
-  for(let i=1;i<=n;i++)for(let j=1;j<=m;j++)dp[i][j]=ref[i-1]===h[j-1]?dp[i-1][j-1]:1+Math.min(dp[i-1][j-1],dp[i-1][j],dp[i][j-1])
+  for(let i=1;i<=n;i++)for(let j=1;j<=m;j++)dp[i][j]=comparable(ref[i-1],spoken[j-1])?dp[i-1][j-1]:1+Math.min(dp[i-1][j-1],dp[i-1][j],dp[i][j-1])
   const diff=[],wrong=new Set()
   let i=n,j=m
   while(i||j){
-   if(i&&j&&ref[i-1]===h[j-1]){i--;j--;diff.unshift([h[j],true]);continue}
-   if(i&&j&&dp[i][j]===dp[i-1][j-1]+1){wrong.add(--i);diff.unshift([h[--j],false])}
+   if(i&&j&&comparable(ref[i-1],spoken[j-1])){i--;j--;diff.unshift([spoken[j],true]);continue}
+   if(i&&j&&dp[i][j]===dp[i-1][j-1]+1){wrong.add(--i);diff.unshift([spoken[--j],false])}
    else if(i&&dp[i][j]===dp[i-1][j]+1){wrong.add(--i);diff.unshift(['▢',false])}
-   else diff.unshift([h[--j],false])
+   else diff.unshift([spoken[--j],false])
   }
   const changes=dp[n][m]
-  const pos=wrong.values().next().value
-  const similar=n===m&&changes===1&&wrong.size===1&&closeWord(ref[pos],h[pos])
-  const repeated=m===n+1&&changes===1&&h.some((w,k)=>k>0&&w===h[k-1]&&ref.every((v,j)=>v===h[j+(j>=k?1:0)]))
-  const result={match:n>0&&(!changes||similar||repeated),changes,diff,wrong,n,ref}
+  const result={match:n>0&&!changes,changes,diff,wrong,n,ref}
   if(!best||result.changes<best.changes||result.match&&!best.match)best=result
  }
  return best
@@ -248,7 +260,7 @@ let liveMic=null,repairIndex=-1
 // A skipped word must not move the highlights for the rest of the line.
 function liveMatches(ref,heard){
  const n=ref.length,m=heard.length,ok=new Set()
- const same=(i,j)=>ref[i]===heard[j]||closeWord(ref[i],heard[j])
+ const same=(i,j)=>comparable(ref[i],heard[j])
  const dp=Array.from({length:n+1},()=>new Uint16Array(m+1))
  for(let i=n-1;i>=0;i--)for(let j=m-1;j>=0;j--)
   dp[i][j]=same(i,j)?1+dp[i+1][j+1]:Math.max(dp[i+1][j],dp[i][j+1])
@@ -312,7 +324,28 @@ function voiceNotice(text){
  if(state==='loadingVoice')$('stageText').textContent=text
  else if(state==='rec'||state==='sample')message(text)
 }
+// Only immutable public voice model files go into this cache. Never save PCM.
+const voiceCacheName='bandwing-shadowing-voice-v1'
+async function voiceCache(){
+ try{return await globalThis.caches?.open(voiceCacheName)}catch{return null}
+}
 async function downloadVoice(){
+ const cache=await voiceCache()
+ if(cache){
+  voiceNotice('Đang mở bộ nhận diện trên máy…')
+  await Promise.all(files.map(async([name,size],i)=>{
+   if(chunks[i])return
+   try{
+    const saved=await cache.match(dir+name)
+    if(!saved)return
+    const blob=await saved.blob()
+    if(blob.size===size)chunks[i]=blob
+    else await cache.delete(dir+name)
+   }catch{}
+  }))
+ }
+ if(files.every((_,i)=>chunks[i]))return
+
  const loaded=files.map((_,i)=>chunks[i]?.size||0),total=files.reduce((n,f)=>n+f[1],0)
  function update(){
   const pct=Math.floor(loaded.reduce((a,b)=>a+b,0)*100/total)
@@ -347,7 +380,10 @@ async function downloadVoice(){
       blob=new Blob(pieces)
      }else blob=await resp.blob()
      if(blob.size!==size)throw Error('incomplete')
-     chunks[i]=blob;loaded[i]=size;update();break
+     chunks[i]=blob;loaded[i]=size;update()
+     clearTimeout(timeout)
+     if(cache)try{await cache.put(dir+name,new Response(blob))}catch{}
+     break
     }catch{
      abort.abort();loaded[i]=0
      if(attempt===2){failed=true;break}
@@ -371,7 +407,16 @@ function voiceLoader(){
   })
   await downloadVoice()
   voiceNotice('Đang khởi động nhận diện…')
-  await BWASR.ready(chunks.slice())
+  try{await BWASR.ready(chunks.slice())}
+  catch(err){
+   // A damaged archive can still have the expected length.
+   if(String(err?.message).includes('Không đọc được mô hình')){
+    chunks.fill(null)
+    const cache=await voiceCache()
+    if(cache)await Promise.allSettled(files.map(([name])=>cache.delete(dir+name)))
+   }
+   throw err
+  }
   chunks.fill(null)
  })().catch(e=>{voicePromise=null;voiceNotice('Tải bị ngắt. Máy sẽ thử lại khi đối chiếu.');throw e})
  return voicePromise
@@ -602,7 +647,7 @@ function capture(focus=''){
  }
  if(voiceReady)attach()
  else{message(voiceStatus);voicePromise?.then(attach,()=>{})}
- const max=Math.max(11,(r.b-r.a)*2.6+3),gap=focus?1:(c.id==='heforshe'&&r.a>348.5&&r.a<351)?2.85:(r.gap||1.55)
+ const max=Math.max(11,(r.b-r.a)*2.6+3),gap=focus?1.25:(c.id==='heforshe'&&r.a>348.5&&r.a<351)?2.85:Math.max(r.gap||0,2.15)
  const finish=()=>{
   if(done||recordId!==take)return
   done=true;clearTimeout(timer);cancelCapture()
@@ -708,7 +753,7 @@ async function evaluateVoice(samples,focus=''){
   // nearby lines and an unknown token, without stitching partial results together.
   if(!res.match&&(focus||txt.trim()&&res.changes<=Math.max(2,Math.ceil(res.n*.5)))){
    $('stageText').textContent='Đang nghe lại theo ngữ cảnh'
-   const omitted=res.changes===1&&res.diff.some(([token])=>token==='▢')
+   const omitted=res.diff.some(([token])=>token==='▢')
    const other=await BWASR.transcribe(samples,16000,nearbyPhrases(c.list,prog.passed,!!focus||omitted))
    if(id!==seq)return
    const alt=compareText(target,other)

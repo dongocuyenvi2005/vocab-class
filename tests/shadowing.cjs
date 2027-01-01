@@ -486,3 +486,32 @@ test('interrupted voice download retries failed chunks only and shows progress w
  assert.deepEqual(calls,['a','b','b']);assert(updates.some(t=>t.includes('25%')));
  assert(updates.at(-1).endsWith('100%'));
 });
+test('voice data survives reopening across lessons, repairs missing files, tolerates blocked storage',async()=>{
+ const code=player.slice(player.indexOf('let voicePromise'),player.indexOf('function voiceLoader'));
+ const saved=new Map(),calls=[];
+ const cache={match:async k=>saved.get(k)?.clone(),put:async(k,v)=>saved.set(k,v),delete:async k=>saved.delete(k)};
+ const sizes=new Map(JSON.parse(code.match(/const files=(\[.*\])/)[1]));
+ const run=async(store=cache)=>{
+  const env={Response,Blob,AbortController,setTimeout,clearTimeout,dir:'/shadow-assets/v1/',state:'rec',message(){},
+   caches:{open:async()=>{if(!store)throw Error('private');return store}},
+   fetch:async path=>{calls.push(path);return {ok:true,blob:async()=>new Blob([new Uint8Array(sizes.get(path.split('/').pop()))])}}};
+  await vm.runInNewContext(code+';downloadVoice()',env);
+ };
+ await run();assert.equal(saved.size,6);assert.equal(calls.length,6);
+ calls.length=0;await run();assert.deepEqual(calls,[]);
+ const k='/shadow-assets/v1/voice-3.bin';saved.set(k,new Response('broken'));
+ await run();assert.deepEqual(calls,[k]);
+ calls.length=0;await run(null);assert.equal(calls.length,6);
+ calls.length=0;await run({match:async()=>null,put:async()=>{throw Error('quota')}});assert.equal(calls.length,6);
+});
+test('several sound-alike spellings, hesitations and repetitions can coexist without hiding dropped content',()=>{
+ const diff=vm.runInNewContext(player.slice(player.indexOf('const dict='),player.indexOf('function actions('))+';compareText');
+ const r={en:'I walked to the right house at night'};
+ assert(diff(r,'umm I I walk too the write house at knight').match);
+ assert(diff(speech[0],'today we are launchin a campaign call he four she').match);
+ assert(diff({en:'We are going to make it'}, "we're gonna make it").match);
+ assert(!diff(r,'I walk too the write at knight').match);
+ assert(!diff(r,'I walk to the right school at night').match);
+ assert(!diff({en:'Thank you very very much'},'Thank you very much').match);
+ assert(!diff({en:'They are not going to school'},'they are going to school').match);
+});
