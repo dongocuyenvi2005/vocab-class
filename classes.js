@@ -11,15 +11,34 @@ const btn=(id,t,p=false)=>'<button type="button" id="'+id+'"'+(p?' class="primar
 const T=BWTeacher,params=window.BWShort?.params()||new URLSearchParams(location.search),view=params.get('view');
 const arrow='<span class="t-arrow" aria-hidden="true">→</span>';
 const deletedNotice='bw-class-deleted';
+// Keep the picker usable even if the roster service is slow or unavailable.
+async function showCounts(classes,labels){
+ if(!classes.length)return;
+ const ids=classes.map(c=>c.id), totals=new Map(ids.map(id=>[id,0]));
+ let offset=0;
+ while(labels[0]?.isConnected){
+   const result=await db.from('bw_class_roster').select('class_id',{count:'exact'})
+     .eq('active',true).in('class_id',ids).order('class_id').order('id').range(offset,offset+999);
+   const rows=must(result);
+   if(result.count==null)return;
+   for(const row of rows)totals.set(row.class_id,totals.get(row.class_id)+1);
+   offset+=rows.length;
+   if(offset===result.count){
+     labels.forEach((el,i)=>{el.textContent=totals.get(ids[i])+' học sinh'});
+     return;
+   }
+   if(!rows.length||offset>result.count)return;
+ }
+}
 async function home(){
  const hidden=view==='hidden';
  T.mount(db,null,hidden?'hidden':'pick');
- const classes=must(await db.from('bw_classes').select('id,name,active,bw_class_roster(count)').eq('bw_class_roster.active',true));
+ const classes=must(await db.from('bw_classes').select('id,name,active'));
  const cs=classes.filter(c=>c.active===!hidden);
  if(hidden&&!cs.length)return T.goHome();
  cs.sort((a,b)=>a.name.localeCompare(b.name,'vi',{numeric:true}));
  app.className='t-picker';
- const cards=cs.map(c=>'<a class="t-card" href="'+esc(T.links(c.id).overview)+'"><span><strong>'+esc(c.name)+'</strong><small>'+(c.bw_class_roster?.[0]?.count||0)+' học sinh</small></span>'+arrow+'</a>').join('');
+ const cards=cs.map(c=>'<a class="t-card" href="'+esc(T.links(c.id).overview)+'"><span><strong>'+esc(c.name)+'</strong><small>Mở lớp</small></span>'+arrow+'</a>').join('');
  const hiddenButton=!hidden&&classes.length>cs.length?btn('hidden-classes','Lớp đã ẩn ('+(classes.length-cs.length)+')'):'';
  app.innerHTML='<div class="w-head"><div><h1>'+(hidden?'Lớp đã ẩn':'Chọn lớp')+'</h1></div><div class="w-actions">'+btn('staff-beyond','Beyond IELTS')+btn('video-editor','Quản lý video')+hiddenButton+(hidden?btn('active-classes','← Lớp học'):btn('create-class-btn','+ Tạo lớp',true))+'</div></div>'+
  '<div class="t-classes">'+(cards||'<div class="w-panel">Tạo lớp đầu tiên để thêm học sinh và giao bài.</div>')+'</div>';
@@ -27,6 +46,7 @@ async function home(){
    const name=sessionStorage.getItem(deletedNotice);
    if(name){sessionStorage.removeItem(deletedNotice);note('Đã xóa lớp “'+name+'”.')}
  }catch{}
+ showCounts(cs,app.querySelectorAll('.t-card small')).catch(()=>{});
  bind('staff-beyond',()=>location.href='/beyond');
  bind('hidden-classes',()=>location.href='/classes?view=hidden');
  bind('active-classes',()=>location.href='/classes');
@@ -155,7 +175,7 @@ async function openClass(id){
  const skill=(key,title,detail)=>'<a class="t-skill" href="'+esc(links[key])+'"><span><strong>'+title+'</strong><small>'+detail+'</small>'+arrow+'</span><img alt="" src="'+artwork[key]+'"></a>';
  const skills=skill('vocab','Học từ',vocab+' bộ từ')+skill('writing','Writing',writing+' đề')+skill('reading','Reading',reading+' passage')+skill('listening','Listening',listening+' đề')+skill('speaking','Speaking','Shadowing qua video')+(B.foundationAllowed(c)?skill('foundation','Foundation','Đầu vào · 10 Unit'):'');
  app.className='t-class';
- app.innerHTML=head(c.name,roster.filter(x=>x.active).length+' học sinh'+(c.active?'':' · Đã ẩn'),(T.videoTrackingAllowed(c)?btn('video-editor','Quản lý video')+btn('video-tracking','Theo dõi video'):'')+btn('rename-class','Đổi tên lớp')+btn('toggle',c.active?'Ẩn lớp':'Mở lớp',!c.active)+
+ app.innerHTML=head(c.name,roster.filter(x=>x.active).length+' học sinh'+(c.active?'':' · Đã ẩn'),btn('switch-class','Đổi lớp',true)+(T.videoTrackingAllowed(c)?btn('video-editor','Quản lý video')+btn('video-tracking','Theo dõi video'):'')+btn('rename-class','Đổi tên lớp')+btn('toggle',c.active?'Ẩn lớp':'Mở lớp',!c.active)+
    '<button type="button" id="delete-class" class="w-remove" aria-haspopup="dialog">Xóa lớp</button>')+
  '<div class="t-skills">'+skills+'</div>'+
  '<section class="w-panel t-roster" id="students"><div class="t-roster-top"><h2>Danh sách học sinh</h2><button id="add-students" class="primary" aria-expanded="false" aria-controls="roster-add">+ Thêm học sinh</button></div>'+
@@ -163,6 +183,7 @@ async function openClass(id){
  '<div class="tablewrap"><table><thead><tr><th>Họ tên</th><th>Hồ sơ</th><th>Thao tác</th></tr></thead><tbody>'+
  (roster.map(r=>'<tr><td>'+esc(r.name)+(r.archived_at?' (đã xóa tạm)':r.active?'':' (đã ẩn)')+'</td><td>'+(claimedSet.has(r.id)?'Đã mở':'Chưa mở')+'</td><td>'+(r.archived_at?'':'<button data-roster="'+esc(r.id)+'">'+(r.active?'Ẩn':'Mở')+'</button>')+' <button type="button" style="color:#a31e32" data-remove-student="'+esc(r.id)+'">Xóa</button></td></tr>').join('')||'<tr><td colspan="3">Chưa có học sinh.</td></tr>')+
  '</tbody></table></div></section>';
+ bind('switch-class',()=>location.href='/classes');
  bind('video-tracking',()=>location.href=links.videoTracking);
  bind('video-editor',()=>location.href=links.videoEditor);
  bind('add-students',()=>{
