@@ -3,6 +3,29 @@ window.BWShadow=(()=>{
   const by=id=>document.getElementById(id), B=window.BWClass;
   const authKey='vocab-class-auth-v1', ownerKey='bandwing-writing-identity-v1';
   const end=684.12, total=146;
+  // Cut only in the pauses between ideas. The counters are cumulative so
+  // the same saved lesson also works for people who heard the whole speech.
+  function sections(duration,turns,breaks,lastTitle){
+    const plan=duration>300?breaks:[];
+    let from=0,first=0;
+    return [...plan,[duration,turns,lastTitle]].map(([to,until,title],index)=>{
+      if(to<=from||to-from>300||!Number.isInteger(until)||until<=first)
+        throw Error('Invalid lesson boundaries');
+      const part={from,to,first,until,title,index,size:until-first};
+      from=to;first=until;
+      return Object.freeze(part);
+    });
+  }
+  const parts=sections(end,total,[
+    [86,19,'Chiến dịch HeForShe'],
+    [176,37,'Định kiến từ thuở nhỏ'],
+    [246,50,'Quyền bình đẳng của phụ nữ'],
+    [312,66,'Những người ủng hộ Emma'],
+    [431,88,'Áp lực đối với nam giới'],
+    [528,110,'Tự do là chính mình'],
+    [599,128,'Vì sao Emma lên tiếng?']
+  ],'Lời kêu gọi hành động');
+  const partFor=passed=>parts.find(p=>passed<p.until)||parts.at(-1);
   const blank=(attempt=1)=>({attempt,played:0,finished:false,passed:0,tries:0});
   const owner=raw=>{try{const v=JSON.parse(raw);return v?.user?.id||v?.code}catch{return null}};
   const notify=text=>{by('problem').textContent=text};
@@ -23,9 +46,11 @@ window.BWShadow=(()=>{
   }
   function normal(x,attempt){
     const finished=x.finished===true;
-    const passed=finished?Math.max(0,Math.min(total,Math.floor(+x.passed||0))):0;
-    return {attempt,played:finished?end:Math.max(0,Math.min(684.119,Math.floor((+x.played||0)*1000)/1000)),
-      finished,passed,tries:finished?Math.max(passed,Math.min(1000000,Math.floor(+x.tries||0))):0};
+    const played=finished?end:Math.max(0,Math.min(end-.001,Math.floor((+x.played||0)*1000)/1000));
+    const unlocked=parts.find(p=>played<p.to)?.first??total;
+    const passed=Math.max(0,Math.min(unlocked,Math.floor(+x.passed||0)));
+    const tries=unlocked?Math.max(passed,Math.min(1000000,Math.floor(+x.tries||0))):0;
+    return {attempt,played,finished,passed,tries};
   }
   const same=(a,b)=>a&&b&&a.attempt===b.attempt&&a.played===b.played&&a.passed===b.passed&&a.tries===b.tries&&a.finished===b.finished;
   const valid=x=>Number.isInteger(x?.attempt)&&x.attempt>0&&x.attempt<=1000000;
@@ -152,14 +177,17 @@ window.BWShadow=(()=>{
         if(!rows.length)return;
         const table=document.createElement('table');
         const header=table.createTHead().insertRow();
-        for(const label of ['Học sinh','Đã nghe','Lượt','Đạt trên 146 câu','Tốt nhất']){
+        for(const label of ['Học sinh','Đang học','Đã nghe','Lượt','Câu đã đạt','Tốt nhất']){
           const th=document.createElement('th');th.scope='col';th.textContent=label;header.append(th);
         }
         const body=table.createTBody();
         for(const x of rows){
           const tr=body.insertRow();
           const heard=x.finished?'100%':x.played>0?Math.min(99,Math.floor(x.played/end*100))+'%':'Chưa nghe';
-          for(const value of [x.name,heard,(x.played||x.attempt>1)?x.attempt:'—',x.finished?x.passed+' / 146':'—',x.best?x.best+' / 146':'—']){
+          const part=partFor(x.passed);
+          const where=x.passed===total?'Hoàn thành':!x.played?'Chưa học':
+            'Đoạn '+(part.index+1)+' · '+(x.played>=part.to?'Câu '+(x.passed-part.first+1):'Nghe');
+          for(const value of [x.name,where,heard,(x.played||x.attempt>1)?x.attempt:'—',x.played?x.passed+' / '+total:'—',x.best?x.best+' / '+total:'—']){
             tr.insertCell().textContent=value;
           }
         }
@@ -225,5 +253,5 @@ window.BWShadow=(()=>{
     by('gate').hidden=true;by('signin').replaceChildren();by('lesson').hidden=false;by('menu-toggle').hidden=false;
     return context;
   }
-  return {open,error};
+  return {open,error,parts,partFor};
 })();

@@ -5,6 +5,26 @@ create schema if not exists bw_shadowing;
 revoke all on schema bw_shadowing from public, anon, authenticated;
 grant usage on schema bw_shadowing to anon, authenticated;
 
+-- played is the furthest point heard across the entire video, including
+-- progress from the original uninterrupted listening mode. An attempt can
+-- contain many retries, even if the learner hasn't passed the first turn.
+create or replace function bw_shadowing.heforshe_allowed(
+  heard numeric, turns numeric, tries numeric
+) returns boolean language sql immutable strict set search_path = '' as $$
+  select case
+    when heard < 86     then turns = 0 and tries = 0
+    when heard < 176    then turns <= 19
+    when heard < 246    then turns <= 37
+    when heard < 312    then turns <= 50
+    when heard < 431    then turns <= 66
+    when heard < 528    then turns <= 88
+    when heard < 599    then turns <= 110
+    when heard < 684.12 then turns <= 128
+    else turns <= 146
+  end;
+$$;
+revoke all on function bw_shadowing.heforshe_allowed(numeric,numeric,numeric) from public, anon, authenticated;
+
 create table if not exists bw_shadowing.attempts (
   class_id uuid not null references public.bw_classes(id) on delete cascade,
   roster_id uuid not null references public.bw_class_roster(id) on delete cascade,
@@ -15,9 +35,38 @@ create table if not exists bw_shadowing.attempts (
   passed integer not null check (passed between 0 and 146),
   tries integer not null check (tries between passed and 1000000),
   synced_at timestamptz not null default now(),
-  check (finished or tries = 0),
+  constraint attempts_segment_limits check (bw_shadowing.heforshe_allowed(played, passed, tries)),
   primary key (class_id, roster_id, lesson, attempt)
 );
+
+-- Upgrade in place, independent of the generated name of the old CHECK.
+-- Require exactly one known, validated rule. Install its replacement before
+-- removing the old restriction, leaving student rows and all other checks intact.
+do $upgrade$
+declare
+  rule_name name;
+  rule_expr text;
+begin
+  select c.conname, replace(translate(lower(pg_get_expr(c.conbin,c.conrelid)), ' ()', ''), '::numeric', '')
+    into strict rule_name, rule_expr
+    from pg_catalog.pg_constraint c
+    where c.conrelid='bw_shadowing.attempts'::regclass and c.contype='c' and c.convalidated
+      and (c.conname='attempts_segment_limits' or
+        (select array_agg(a.attname::text order by a.attname)
+           from pg_catalog.pg_attribute a
+           where a.attrelid=c.conrelid and a.attnum=any(c.conkey)) = array['finished','tries']);
+  if rule_expr='finishedortries=0' then
+    alter table bw_shadowing.attempts add constraint attempts_segment_limits
+      check (bw_shadowing.heforshe_allowed(played, passed, tries));
+    execute format('alter table bw_shadowing.attempts drop constraint %I',rule_name);
+  elsif rule_name<>'attempts_segment_limits' or rule_expr not in (
+    'bw_shadowing.heforshe_allowedplayed,passed,tries',
+    'heforshe_allowedplayed,passed,tries'
+  ) then
+    raise exception 'Unexpected Shadowing progress constraint: %',rule_name;
+  end if;
+end;
+$upgrade$;
 create index if not exists bw_shadowing_roster_idx on bw_shadowing.attempts(roster_id);
 alter table bw_shadowing.attempts enable row level security;
 revoke all on table bw_shadowing.attempts from public, anon, authenticated;
@@ -79,7 +128,7 @@ begin
        or listened not between 0 and 684.12 or complete<>(listened=684.12)
        or done_count not between 0 and 146 or trunc(done_count)<>done_count
        or try_count not between done_count and 1000000 or trunc(try_count)<>try_count
-       or (not complete and try_count>0)
+       or not bw_shadowing.heforshe_allowed(listened,done_count,try_count)
        or seq_no>latest.attempt+1 or (seq_no>latest.attempt and not restart_requested) then
       raise exception 'Tiến độ vượt giới hạn bài học.' using errcode='22023';
     end if;

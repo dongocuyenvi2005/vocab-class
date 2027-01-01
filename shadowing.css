@@ -195,3 +195,13 @@ body:has(#menu-toggle:not([hidden])) header .brand{margin-left:56px}
 @media(max-width:460px){#identity{font-size:12px}#staff{width:100%;margin-left:0}#staff button{padding-inline:10px;font-size:13px}#report{padding:14px}#gate{padding:19px}.tools{gap:4px}header .brand img{margin-right:6px;width:32px}#report td,#report th{font-size:12px;padding:9px 4px}}
 @media(max-width:365px){header .brand{font-size:17px}header .brand img{display:none}.tools .divider{display:none}#sync{font-size:11px}}
 #signin>a.outline{margin-top:10px;align-items:center;justify-content:center;color:var(--gold);text-decoration:none}
+
+#partMeter{display:flex;align-items:center;gap:15px;font-size:14px;line-height:1.35;color:var(--cream);scroll-margin-top:5px;margin:6px 0 4px;padding:7px 0}
+#partNumber{color:var(--gold);font-weight:500}
+#marks{display:flex;gap:5px;flex:1}
+#marks i{height:5px;flex:1;background:#24475d}
+#marks i.complete{background:var(--mint)}
+#marks i.current{background:var(--gold)}
+#totalPass{color:var(--muted);font-size:13px}
+#report{width:min(94vw,775px)}
+@media(max-width:570px){#partMeter{gap:9px;font-size:13px;flex-wrap:wrap;margin:0;padding:6px 0 10px}#marks{order:3;flex-basis:100%;gap:4px}#totalPass{margin-left:auto;font-size:12px}#marks i{height:4px}}

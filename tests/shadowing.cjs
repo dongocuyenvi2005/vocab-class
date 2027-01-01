@@ -55,7 +55,7 @@ test('offline queue, retries, new attempts and teacher separation',async()=>{
    if(a.p_snapshot){log.push(a.p_snapshot);remote={...a.p_snapshot}}
    return remote;
  }};
- vm.runInNewContext(access.replace('return {open,error};','return {open,error,store};'),env);
+ vm.runInNewContext(access.replace('return {open,error,parts,partFor};','return {open,error,parts,partFor,store};'),env);
  const store=await w.BWShadow.store({},p,false,()=>{});
  store.write({played:11,finished:false},true);
  store.write({played:684.12,finished:true,passed:1,tries:3},true);
@@ -70,4 +70,141 @@ test('offline queue, retries, new attempts and teacher separation',async()=>{
  staff.write({played:56,finished:false},true);
  assert.equal(staff.read().played,56);
  assert.equal(log.length,2);assert.equal(memory.size,2);
+});
+test('short clips stay intact, long clips use pauses and match server limits',()=>{
+ const w={};
+ vm.runInNewContext(access.replace('return {open,error,parts,partFor};','return {parts,partFor,sections};'),{window:w});
+ const {parts,partFor,sections}=w.BWShadow;
+ assert.equal(sections(300,7,[[280,6,'early']],'clip').length,1);
+ assert.throws(()=>sections(605,7,[],'clip'));
+ assert.equal(parts.length,8);
+ const sql=file('shadowing.sql');
+ for(const p of parts){
+   const turns=speech.slice(p.first,p.until);
+   assert(turns.every(s=>s.a>=p.from&&s.b<=p.to));
+   assert(p.to-p.from<=120&&p.to>p.from);
+   assert(!rows.some(r=>r.a<p.to&&r.b>p.to));
+   assert.equal(partFor(p.first),p);
+   assert.equal(partFor(p.until-1),p);
+   const gate=sql.split('\n').find(line=>line.includes('when heard < '+p.to+' '));
+   assert(gate&&gate.includes(p.first?'turns <= '+p.first:'turns = 0 and tries = 0'));
+ }
+ assert.equal(parts.at(-1).until,speech.length);
+ assert.equal(parts.at(-1).to,rows.at(-1).b);
+});
+test('partial shadowing saved locally, restored after reload and synced without full playback',async()=>{
+ const memory=new Map(),events={},session={id:'u',class_id:'c',code:'safe',roster_id:'r'};
+ let remote={attempt:1,played:24,finished:false,passed:0,tries:0};
+ const w={addEventListener:(k,fn)=>events[k]=fn,BWClass:{get:()=>session,rpc:async(d,a,q)=>{
+   if(q.p_snapshot)remote={...q.p_snapshot};
+   return remote;
+ }}};
+ const env={window:w,document:{addEventListener(){},getElementById:()=>({classList:{toggle(){}}})},navigator:{onLine:false},
+   localStorage:{getItem:k=>memory.get(k),setItem:(k,v)=>memory.set(k,v)},clearTimeout,setTimeout};
+ vm.runInNewContext(access.replace('return {open,error,parts,partFor};','return {store};'),env);
+ const load=()=>w.BWShadow.store({},session,false,()=>{});
+ const first=await load();
+ first.write({played:86,passed:7,tries:11,finished:false},true);
+ const second=await load();
+ assert.equal(second.read().passed,7);
+ assert.equal(second.read().tries,11);
+ env.navigator.onLine=true;events.online();
+ await new Promise(r=>setTimeout(r,30));
+ assert.equal(remote.passed,7);
+ assert.equal(remote.finished,false);
+ memory.clear();
+ const another=await load();
+ assert.equal(another.read().passed,7);
+ assert.equal(another.read().played,86);
+ assert.equal(another.read().tries,11);
+});
+
+// Exercise the real player callbacks with a deterministic clock, video and
+// recognition output. Media decoding and actual voice matching are separate.
+function harness(initial={}){
+ let data={played:0,finished:false,passed:0,tries:0,...initial},timer,frame,heardText='';
+ const nodes=new Map(),track={stop(){this.stopped=true}};
+ const make=()=>({classList:{toggle(){}},style:{},children:[],append(...a){this.children.push(...a)},
+   replaceChildren(){this.children=[]},querySelector(){return {}},setAttribute(){},addEventListener(){},
+   getBoundingClientRect(){return {top:10}},getContext(){return {clearRect(){}}}});
+ const get=id=>{if(!nodes.has(id))nodes.set(id,make());return nodes.get(id)};
+ const w={addEventListener(){},AudioContext:class{state='running';close(){return Promise.resolve()}}};
+ const env={window:w,AudioContext:w.AudioContext,document:{createElement:make,getElementById:get,querySelectorAll:()=>[],addEventListener(){}},
+  innerWidth:1200,matchMedia:()=>({matches:true}),requestAnimationFrame:f=>frame=f,cancelAnimationFrame:()=>{frame=null},
+  setTimeout:f=>timer=f,clearTimeout:()=>{timer=null},navigator:{mediaDevices:{getUserMedia:async()=>({getTracks:()=>[track]})}},
+  BWASR:{transcribe:async()=>heardText}};
+ vm.runInNewContext(access,env);
+ const v=get('v');v.pause=()=>v.paused=true;v.play=async()=>{v.paused=false};get('rate').value='1';
+ const storage={read:()=>data,write:x=>{data={...x}},restart:()=>data={played:0,finished:false,passed:0,tries:0}};
+ env.storageStub=storage;
+ const inject=`
+  storage=storageStub;mediaReady=true;mediaURL='test';voicePromise=Promise.resolve()
+  window.test={openSpeech,back,prepare,toggle,suspend,evaluateVoice,sample,
+   state:()=>({mode:state,idx:part.index,turn:localTurn(),lesson})}
+ `;
+ vm.runInNewContext(player.replace('resize();snow()',inject),env);
+ const api=w.test;
+ api.openSpeech();
+ return {v,get,data:()=>data,track,...api,step:()=>timer(),tick:t=>{v.currentTime=t;frame()},say:async text=>{heardText=text;await api.evaluateVoice(new Float32Array(100))}};
+}
+const settle=()=>new Promise(r=>setImmediate(r));
+test('listen, shadow all 146 turns in eight groups, auto-advance and review',async()=>{
+ const h=harness();
+ h.toggle();await settle();
+ let passed=0;
+ for(const [i,[end,until]] of [[86,19],[176,37],[246,50],[312,66],[431,88],[528,110],[599,128],[684.12,146]].entries()){
+  assert.equal(h.state().mode,'listen');
+  assert.equal(h.state().idx,i);
+  h.tick(end-1);
+  assert.equal(h.data().passed,passed);
+  assert.equal(h.data().played,end-1);
+  h.tick(end);await settle();
+  assert.equal(h.data().played,end);
+  assert.equal(h.data().finished,i===7);
+  for(;passed<until;passed++){
+    assert.equal(h.state().mode,'sample');
+    assert.equal(h.get('english').textContent,speech[passed].en);
+    assert.equal(h.v.currentTime,speech[passed].a);
+    h.tick(speech[passed].b);
+    assert.equal(h.get('captions').hidden,true);
+    if(passed===0){
+     await h.say('today we are');
+     assert.equal(h.state().mode,'miss');assert.equal(h.data().passed,0);
+     await h.prepare(false);await settle();h.tick(speech[passed].b);
+    }
+    await h.say(speech[passed].en);
+    if(passed+1<until)h.step();
+    await settle();
+  }
+  if(until!==146){
+   assert.equal(h.v.currentTime,end);assert(h.track.stopped);
+  }
+ }
+ assert.equal(h.state().mode,'done');assert.equal(h.data().passed,146);
+ h.back();await settle();assert.equal(h.state().mode,'listen');assert.equal(h.v.currentTime,0);
+ h.tick(684.12);assert.equal(h.state().mode,'done');
+ h.openSpeech(true);assert.equal(h.state().idx,0);assert.equal(h.v.currentTime,0);
+});
+test('reload, resume, rewind limits, legacy listening and old partial practice',async()=>{
+ const h=harness({played:154.083,passed:19,tries:22});
+ assert.equal(h.state().idx,1);assert.equal(h.v.currentTime,154.083);
+ h.get('seek').value=89;h.get('seek').oninput();assert.equal(h.v.currentTime,154.083);
+ h.toggle();await settle();h.tick(159.37);h.suspend();h.openSpeech();
+ assert.equal(h.v.currentTime,159.37);
+ assert.equal(h.data().passed,19);
+ const practice=harness({played:176,passed:23,tries:30});
+ assert.equal(practice.state().mode,'paused');assert.equal(practice.state().turn,5);
+ await practice.prepare(false);assert.equal(practice.v.currentTime,speech[23].a);
+ practice.suspend();practice.openSpeech();assert.equal(practice.state().turn,5);
+ const old=harness({played:198.25,passed:18,tries:18});
+ await old.prepare(false);
+ for(let i=18;i<37;i++){
+   await old.say(speech[i].en);
+   if(i!==18&&i!==36)old.step();
+ }
+ assert.equal(old.state().mode,'listen');assert.equal(old.v.currentTime,198.25);
+ const full=harness({played:684.12,finished:true,passed:69,tries:100});
+ assert.equal(full.state().idx,4);assert.equal(full.state().turn,4);
+ assert.equal(full.state().mode,'paused');
+ await full.prepare(false);assert.equal(full.v.currentTime,speech[69].a);
 });

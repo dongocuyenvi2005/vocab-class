@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#041725">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self' 'wasm-unsafe-eval'; media-src 'self' blob: data:; img-src 'self' data:; worker-src 'self'; font-src 'self' data:; connect-src 'self' blob: https://szjlglfofuqpapoqapmw.supabase.co; base-uri 'none'; form-action 'none'">
 <link rel="icon" href="/bandwing-icon.webp">
-<link rel="stylesheet" href="/shadowing.css?v=6d38b80513c6">
+<link rel="stylesheet" href="/shadowing.css?v=7b4366218fc4">
 <link rel="stylesheet" href="/sidebar.css?v=392fdef51fb9">
 <script defer src="/winter/scene.js?v=74dd90adeaa8"></script>
 <script defer src="/sidebar.js?v=51ec447cd222"></script>
@@ -50,7 +50,10 @@
 <main class="wrap" hidden id="lesson">
 <div id="identity"><span id="room"></span><span id="sync" role="status"></span>
 <div id="staff" hidden><button id="copyLink" class="outline">Sao chép link lớp</button><button class="outline" id="reportBtn">Tiến độ lớp</button></div></div>
-<nav id="steps" aria-label="Tiến trình"><div id="one" class="now"><i>1</i>Nghe bài phát biểu</div><div id="two"><i>2</i>Luyện từng câu</div></nav>
+<div id="partMeter" aria-label="Tiến độ cả bài">
+<strong id="partNumber">Đoạn 1 / 8</strong><span id="marks" aria-hidden="true"></span><span id="totalPass">Đã đạt 0 / 146 câu</span>
+</div>
+<nav id="steps" aria-label="Tiến trình"><div id="one" class="now"><i>1</i><span id="listenLabel">Nghe đoạn</span></div><div id="two"><i>2</i>Luyện từng câu</div></nav>
 <div id="panel">
 <div class="left">
 <div class="screen">
@@ -73,11 +76,11 @@
 <h2 id="listenTitle">Bài phát biểu</h2>
 <p class="sub" id="intro">Nghe Emma Watson nói về chiến dịch HeForShe và theo dõi phụ đề Anh–Việt.</p>
 <div id="listenMeter">
-<div class="line"><span>Tiến độ nghe</span><strong id="percent">0%</strong></div>
+<div class="line"><span><span id="heardLabel">Đã nghe trong đoạn</span></span><strong id="percent">0%</strong></div>
 <div class="track"><span id="watched"></span></div>
 </div>
-<div class="upnext"><span data-ic="mic"></span><div><h3>Tiếp theo · Luyện từng câu</h3>
-<p class="sub" id="nextHint">Hết bài, câu đầu tiên sẽ tự phát lại. Khi phụ đề ẩn, em nói theo mẫu.</p></div></div>
+<div class="upnext"><span data-ic="mic"></span><div><h3 id="upTitle">Tiếp theo · Luyện từng câu</h3>
+<p class="sub" id="nextHint">Hết đoạn, câu đầu tiên sẽ tự phát lại. Khi phụ đề ẩn, em nói theo mẫu.</p></div></div>
 </div>
 </section>
 <section id="practice" hidden>
@@ -88,14 +91,16 @@
 </section>
 <div class="action"><div id="controls">Đang chuẩn bị video…</div><p id="hint"></p><p id="status" role="status" hidden></p></div>
 </aside></div>
-<footer><span><span data-ic="headphones"></span> Nên dùng tai nghe để mic thu rõ giọng em.</span><a href="https://www.youtube.com/watch?v=gkjW9PZBRfk&amp;t=68s" id="playerAlt" target="_blank" rel="noopener noreferrer">Video gốc</a><button id="reset">Luyện lại từ đầu</button></footer>
+<footer><span><span data-ic="headphones"></span> Nên dùng tai nghe để mic thu rõ giọng em.</span><a href="https://www.youtube.com/watch?v=gkjW9PZBRfk&amp;t=68s" id="playerAlt" target="_blank" rel="noopener noreferrer">Video gốc</a><button id="reset">Làm lại cả bài</button></footer>
 </main>
-<dialog id="help"><div class="line"><h3>Hai bước luyện nói</h3><button aria-label="Đóng" id="close" data-ic="close"></button></div>
-<ol><li><b>Nghe bài phát biểu.</b> Bấm phát và nghe Emma Watson trình bày về chiến dịch HeForShe. Nút EN / VI bật hoặc tắt nghĩa tiếng Việt.</li>
-<li><b>Luyện từng câu.</b> Hết bài, em sẽ tự chuyển sang luyện từng câu. Nếu trình duyệt hỏi, hãy cho phép dùng mic. Nghe và nhìn lời thoại. Khi chữ biến mất và màn hình hiện “Mời em nói”, nhắc lại trọn câu. Máy tự dừng khi em nói xong.</li></ol>
+<dialog id="help"><div class="line"><h3>Cách luyện theo đoạn</h3><button aria-label="Đóng" id="close" data-ic="close"></button></div>
+<p>Bài phát biểu được chia thành <b>8 đoạn</b>. Mỗi đoạn kéo dài khoảng 1–2 phút.</p>
+<ol><li><b>Nghe trọn một đoạn.</b> Em có thể tua lại phần đã nghe. Nút EN / VI bật hoặc tắt nghĩa tiếng Việt.</li>
+<li><b>Luyện từng câu.</b> Hết đoạn, máy sẽ tự phát lại từng câu trong đoạn đó. Nếu trình duyệt hỏi, hãy cho phép dùng mic. Nghe và nhìn lời thoại. Khi chữ biến mất và màn hình hiện “Mời em nói”, nhắc lại trọn câu. Máy tự dừng khi em nói xong. Qua câu cuối, em sẽ tự chuyển sang nghe đoạn tiếp theo.</li></ol>
+<p><b>Học tiếp khi rảnh.</b> Em có thể tạm dừng hoặc đóng trang. Khi quay lại đúng lớp và tên, bấm tiếp tục để nghe từ vị trí đã lưu hoặc luyện câu chưa đạt.</p>
 <p>Nếu máy chưa nhận đủ từ theo đúng thứ tự, hãy nghe lại hoặc nói lại. Từ gạch dưới là chỗ máy nghe khác mẫu. Máy có thể nghe nhầm, nhất là tên riêng. Đây là bài kiểm tra từ nghe được, không chấm điểm phát âm.</p>
 <p>Câu dài được ngắt theo ý. Dạng viết tắt như “I’m” được tính như “I am”. Với chỗ người nói tự sửa lời, em có thể nói luôn bản đã sửa. Phần luyện bỏ qua tiếng vỗ tay và những chỗ người nói mới bắt đầu rồi ngắt lời.</p>
-<p>Nhận diện ngay trên thiết bị. Mic chỉ thu ở lượt nói. Máy sẽ chuẩn bị bộ nhận diện khi gần nghe hết bài. Giọng của em không được lưu lại hay gửi qua mạng. Bandwing lưu tiến độ của học sinh theo lớp. Khi mất kết nối, tiến độ được giữ trên máy và đồng bộ khi em mở lại bài có mạng. Lượt giáo viên luyện thử chỉ lưu trên máy.</p>
+<p>Nhận diện ngay trên thiết bị. Mic chỉ thu ở lượt nói. Máy sẽ chuẩn bị bộ nhận diện khi gần nghe hết đoạn đầu. Giọng của em không được lưu lại hay gửi qua mạng. Bandwing lưu tiến độ của học sinh theo lớp. Khi mất kết nối, tiến độ được giữ trên máy và đồng bộ khi em mở lại bài có mạng. Lượt giáo viên luyện thử chỉ lưu trên máy.</p>
 </dialog>
 <dialog id="report" aria-labelledby="reportTitle">
 <div class="line"><h2 id="reportTitle">Tiến độ lớp</h2><button id="dismiss" data-ic="close" aria-label="Đóng"></button></div>
@@ -103,6 +108,6 @@
 <div id="table"></div>
 <button class="outline" id="reloadReport">Cập nhật</button>
 </dialog>
-<script defer src="/shadowing-access.js?v=1fe3a637bdb8"></script>
-<script defer src="/shadowing.js?v=791d3477c65d"></script>
+<script defer src="/shadowing-access.js?v=a53f9f00cef1"></script>
+<script defer src="/shadowing.js?v=87cefc62b949"></script>
 </body></html>
