@@ -106,6 +106,141 @@ document.title='Bài '+lessonNo+' · History | Bandwing IELTS';
 let vidExit;
 function leaveClips() { if (vidExit) vidExit(); vidExit=null; }
 
+// Photos are independent of the protected sound track. All times use the film clock.
+const catalogue={"robotics0":["Industrial robots","Unsplash","uns","https://unsplash.com/s/photos/industrial-equipment"],"wind0":["Wind power","Unsplash","uns","https://unsplash.com/id/foto/pemandangan-udara-ladang-angin-di-pegunungan-ONqPy75u5z0"],"pc4":["ENIAC · Aberdeen","U.S. Army","pd","https://commons.wikimedia.org/wiki/File:Eniac_Aberdeen.jpg"],"pc0":["ENIAC","U.S. Army","pd","https://commons.wikimedia.org/wiki/File:Classic_shot_of_the_ENIAC_%28full_resolution%29.jpg"],"desk1":["Personal computer","Yuheng Ouyang","uns","https://unsplash.com/photos/an-old-computer-sitting-on-top-of-a-desk-okgMMgpliIk"],"printer1":["3D printer","Unsplash","uns","https://unsplash.com/photos/a-close-up-of-a-machine-that-is-making-something-vAaMI6vb42M"],"worker0":["Warehouse","Unsplash","uns","https://unsplash.com/es/fotos/un-hombre-con-chaleco-reflectante-camina-por-el-pasillo-del-almacen-xUtvskxxrFc"],"chip1":["Microchip","Unsplash","uns","https://unsplash.com/photos/close-up-of-a-computer-chip-on-a-blue-circuit-board-b8YJ_OA2Ub4"],"net0":["Network cables","Unsplash","uns","https://unsplash.com/pt-br/fotografias/dispositivo-eletronico-preto-e-cinza-uq5RMAZdZG4"],"ankor4":["Angkor Wat · Cambodia","Jakub Hałun","sa","https://commons.wikimedia.org/wiki/File:20171126_Angkor_Wat_4701_DxO.jpg"],"carve3":["Angkor Wat · Relief","Pierre André Leclercq","sa","https://commons.wikimedia.org/wiki/File:Angkor_Wat.-_Battle_of_Devas_and_Asuras_%283%29.jpg"],"buddha5":["Borobudur · Indonesia","Michael Gunther","sa","https://commons.wikimedia.org/wiki/File:Borobudur_Upper_Terrace_0993.jpg"],"rice7":["Mai Châu · Vietnam","Jean-Baptiste NORE","uns","https://unsplash.com/photos/a-wooden-platform-in-a-field-with-mountains-in-the-background-NI-nrcVHXvE"],"paddy0":["Rice harvest · Vietnam","Debbie Molle","uns","https://unsplash.com/photos/person-wearing-hat-picking-paddy-plant-88KyqUHLVlc"],"ins0":["Cham Museum · Đà Nẵng","Jean-Pierre Dalbéra","by2","https://commons.wikimedia.org/wiki/File:Inscriptions_%28mus%C3%A9e_Cham%2C_Da_Nang%29_%284394713255%29.jpg"],"sculpt4":["Mỹ Sơn E1 · Pedestal","Daderot","cc0","https://commons.wikimedia.org/wiki/File:Pedestal%2C_My_Son_E1%2C_view_4%2C_7th_century%2C_Quang_Nam_-_Museum_of_Cham_Sculpture_-_Danang%2C_Vietnam_-_DSC01721.JPG"],"bronze4":["Đông Sơn · Drum detail","Gary Todd","cc0","https://commons.wikimedia.org/wiki/File:Dong_Son_Bronze_Drum_17.jpg"],"dong7":["Bronze drums · Hà Nội","Daderot","cc0","https://commons.wikimedia.org/wiki/File:Bronze_drums_-_National_Museum_of_Vietnamese_History_-_Hanoi%2C_Vietnam_-_DSC05557.JPG"],"chamt0":["Mỹ Sơn · Vietnam","Jean-Pierre Dalbéra","by2","https://commons.wikimedia.org/wiki/File:Les_Temples_Cham_de_My_Son_%284399060825%29.jpg"],"delta0":["Mekong Delta · Vietnam","The Erica Chang","by3","https://commons.wikimedia.org/wiki/File:Mekong_Delta%2C_Vietnam_-_panoramio_%283%29.jpg"],"aureus0":["Roman aureus · Comparison only","АНО «Международный нумизматический клуб»","sa","https://commons.wikimedia.org/wiki/File:INC-1833-a_%D0%90%D1%83%D1%80%D0%B5%D1%83%D1%81_%D0%90%D0%BD%D1%82%D0%BE%D0%BD%D0%B8%D0%BD_%D0%9F%D0%B8%D0%B9_%D0%BE%D0%BA._153-154_%D0%B3%D0%B3._%28%D0%B0%D0%B2%D0%B5%D1%80%D1%81%29.png"]};
+const licence={by2:['CC BY 2.0','https://creativecommons.org/licenses/by/2.0/'],by3:['CC BY 3.0','https://creativecommons.org/licenses/by/3.0/'],sa:['CC BY-SA 4.0','https://creativecommons.org/licenses/by-sa/4.0/'],cc0:['CC0','https://creativecommons.org/publicdomain/zero/1.0/'],uns:['Unsplash','https://unsplash.com/license'],pd:['Public domain','']};
+const photoURL=id=>'/history-v1/photos/'+id+'.webp';
+const board=[29,134,380,241],temple=[31,131,447,247],writing=[34,131,368,250],relief=[553,140,287,190],craft=[43,128,353,250];
+// Each shot starts at a cue or at an offset from it. Inset positions match the 960 x 480 master.
+const reel={
+8:[
+ [0,'robotics0',4.25,'What can you tell from the arm alone?'],
+ [2,'chip1',3.7,'The Digital Revolution'],
+ [5,'wind0',0,'Another source of energy',7.7],
+ 
+ [8,'pc4',5.8,'Who used to do the calculations?'],
+ [9,'pc0',0,board],
+ [10,'desk1',5.8,'A computer for one person'],
+ [11,'net0',0,'How does information travel?',5],
+ [12,'robotics0',4.6,'Watch the same movement repeat.'],
+ [15,'robotics0',0,board],
+ [16,'chip1',3.5,'What changed in the 21st century?'],
+ [17,'net0',4.9,'Connecting machines'],
+ 
+ [19,'net0',3.8,'From a sensor to a computer'],
+ [21,'chip1',3.7,'What does the model do?'],
+ [22,'printer1',4.1,'Watch the nozzle. How is the object built?'],
+ 
+ [26,'worker0',3.45,'What else do we need to measure?'],
+ [27,'robotics0',0,board],
+ [28,'worker0',4.85,'How might the job change?'],
+ [30,'net0',4.7,'Ideas can travel through the same networks.'],
+ [31,'worker0',0,'What changed for workers?',6.6]
+],
+10:[
+ [0,'ankor4',0,temple],[1,'carve3',3.1,'Look closely at the figures.'],
+ [5,'rice7',3.1,'What does a village depend on?'],
+ [6,'paddy0',2.9,'At harvest time'],
+ [8,'ins0',2.6,'What do the marks record?'],
+ [10,'ankor4',0,board],[11,'buddha5',0,temple],
+ [12,'paddy0',4.4,'What if the harvest fails?'],
+ [13,'rice7',4.2,'Why protect the crop?'],[14,'paddy0',0,board],
+ [16,'buddha5',0,board],
+ [20,'ins0',0,writing],[23,'ins0',0,writing],
+ [28,'ankor4',7.2,'Look at the whole building.'],[28,'carve3',0,relief,7.2],
+ [29,'ankor4',4.9,'Architecture'],[29,'carve3',0,relief,4.9],
+ [30,'carve3',4.1,'Look at the carved surface.'],
+ [31,'dong7',3.8,'Bronze casting in Vietnam'],
+ [32,'bronze4',0,[43,127,331,219]],
+ [33,'buddha5',5.45,'What did builders adapt?'],
+ [34,'ankor4',0,board],[35,'carve3',0,temple]
+],
+11:[
+ [0,'dong7',5.79,'What can an object tell us?'],[0,'sculpt4',8.44,'A closer look at the carving',5.79],
+ [2,'rice7',0,board],[3,'paddy0',5.3,'Why grow rice here?'],[5,'rice7',3.35,'How does the water reach each field?'],
+ 
+ [10,'bronze4',0,craft],[11,'dong7',4.9,'How were the drums made?'],
+ [13,'bronze4',3.6,'A musical instrument'],
+ [15,'dong7',4.15,'One object, several questions'],
+ [16,'chamt0',4.6,'Along the central coast'],[17,'chamt0',0,board],
+ [18,'paddy0',3.99,'Rice on the river plains'],
+ [20,'ins0',0,'Writing on stone',6.75],
+ [21,'sculpt4',0,[40,127,386,188]],[21,'chamt0',0,[568,132,355,246],5.2],
+ [22,'sculpt4',0,[40,127,386,188]],[23,'chamt0',0,[33,134,425,245]],
+ [24,'delta0',0,board],[25,'paddy0',0,'Rice in the fields',5.2],
+ [26,'delta0',4.26,'A waterway today'],
+ [28,'aureus0',3.55,'For comparison only · This is a different coin.'],
+ [31,'chamt0',2.35,'Champa · Central Vietnam'],[31,'delta0',4.4,'Funan · The lower Mekong',2.35]
+]
+};
+const shots=reel[lessonNo];
+const credits=[...new Set(shots.map(r=>r[1]))];
+function listCredits(){
+ return '<h3>Ảnh trong video</h3><p>Ảnh được thu nhỏ, cắt khung và chú thích khi trình chiếu. Ảnh phong cảnh và sản xuất hiện đại giúp hình dung bối cảnh. Sơ đồ và tranh tái hiện chỉ dùng để minh họa.</p>'+
+ credits.map(id=>{const [name,by,lic,url]=catalogue[id], [label,href]=licence[lic];
+ return '<p><a target="_blank" rel="noopener noreferrer" href="'+esc(url)+'">'+esc(name)+'</a> · '+esc(by)+' · '+(href?'<a target="_blank" rel="noopener noreferrer" href="'+href+'">'+label+'</a>':label)+'</p>'}).join('');
+}
+// Pause boundaries measured on the spoken track, relative to the original chapter cues.
+const breaks={
+8:{0:3.89,5:2.83,6:5.71,7:8,8:5.83,10:5.8,11:[1.81,4.69],13:7.41,16:5.82,17:5.05,19:5.08,21:5.32,23:4.73,24:6.87,25:5.23,28:7.33,29:6.46,30:5.35},
+10:{12:4.37,14:3.87,15:3.99,16:5.55,17:7.07,18:6.88,20:3.15,21:5.15,23:5.49,25:5.69,26:4.24,27:6.01,28:[3.24,7.27],29:4.91,35:2.49},
+11:{0:3.86,4:6.29,6:4.35,7:5.3,9:3.56,10:3.84,11:4.9,12:3.84,14:4.5,16:5.32,18:3.99,19:5.66,20:7.01,21:3.75,22:6.17,23:6.29,25:5.12,26:4.26,27:6.5,28:3.62,29:5.26,30:5.46,31:4.17}
+}[lessonNo];
+const captionRows=cues.map(({en,vi,start},i)=>{
+ const whole=[{en,vi,start}];
+ if(!breaks[i])return whole;
+ const marks=[0].concat(breaks[i]),split=s=>s.split(/(?<=[.?!])\s+/);
+ const a=split(en),b=split(vi);
+ if(lessonNo===11&&i===30)for(const t of [a,b])t.splice(0,2,t.slice(0,2).join(' '));
+ if(a.length!==marks.length||b.length!==marks.length)return whole;
+ return marks.map((offset,j)=>({start:start+offset,en:a[j],vi:b[j]}));
+});
+function mountPhotoStage(screen){
+ const stage=document.createElement('div');stage.className='bw-film';stage.setAttribute('aria-hidden','true');screen.append(stage);
+ const cache=new Map(),rows=cues.map(()=>[]);
+ function preload(id){
+   if(!cache.has(id)){
+     const img=new Image();img.decoding='async';img.src=photoURL(id);cache.set(id,img)
+   }
+   return cache.get(id);
+ }
+ for(const [i,id,end,place,from=0,tag] of shots){
+   const wrap=document.createElement('div'),label=document.createElement('div');
+   const full=typeof place==='string';
+   wrap.className='bw-shot '+(full?'bw-wide':'bw-inset')+(id==='aureus0'?' bw-coin':'');
+   if(!full){let [x,y,w,h]=place;Object.assign(wrap.style,{left:x/9.6+'%',top:y/4.8+'%',width:w/9.6+'%',height:h/4.8+'%'})}
+   label.textContent=tag||catalogue[id][0];label.className='bw-label';
+   if(full){const title=document.createElement('strong');title.textContent=place;wrap.append(title)}
+   if(full||tag||id==='chamt0'&&i===21)wrap.append(label);
+   if(!full&&(place===temple||id==='bronze4'&&i!==14)){
+     const focus=document.createElement('i');focus.className='bw-focus'+(id==='bronze4'?' bw-drum':'');
+     wrap.append(focus);
+   }
+   rows[i].push({wrap,id,from:+from,end:end||Infinity});
+ }
+ let prev=-1,latest=0;
+ return function update(i,offset){
+   latest=offset;
+   if(i!==prev){
+     prev=i;stage.replaceChildren();
+     for(const {id,wrap} of rows[i]){
+       const image=preload(id);
+       if(!wrap.querySelector('img')){
+         const copy=image.cloneNode();
+         copy.onload=()=>{if(screen.isConnected&&i===prev)update(i,latest)};
+         wrap.prepend(copy);
+       }
+       wrap.hidden=true;stage.append(wrap);
+     }
+     for(const shot of rows[i+1]||[])preload(shot.id);
+   }
+   for(const {id,wrap,from,end} of rows[i]){
+     const img=wrap.firstElementChild,hide=offset<from||offset>=end||!img.complete||!img.naturalWidth;
+     if(wrap.hidden!==hide)wrap.hidden=hide;
+   }
+ };
+}
+
 function renderClips() {
   leaveClips();
   const d=s.video||(s.video={});
@@ -115,6 +250,7 @@ function renderClips() {
   for (const [k,v] of Object.entries(fresh())) if(d[k]===undefined)d[k]=v;
   d.attempts ||= [];
   d.speed ||= 1.1;
+  if(!d.bilingualV1){d.sub='both';d.bilingualV1=true;}
   d.sub ||= 'both';
   d.frontier=Math.max(d.time,d.frontier);
   const stamps=lesson.chapters;
@@ -152,6 +288,14 @@ function renderClips() {
   const root=stage.querySelector('.vid-layout'), el=name=>root.querySelector('.vid-'+name);
   const player=el('player'), v=root.querySelector('video'), dialog=el('dialog'), cover=el('cover'), seek=el('range');
 
+  const showPhotos=mountPhotoStage(el('screen'));
+  const layers=el('screen').querySelector('.bw-film');
+  function fitFilm(){
+    const w=v.clientWidth,h=v.clientHeight;
+    if(w&&h){layers.style.width=Math.min(w,h*2)+'px';layers.style.height=Math.min(h,w/2)+'px';}
+  }
+  const resize=new ResizeObserver(fitFilm);resize.observe(v);fitFilm();
+  let captionNow=null;
   const steps=Array.from(el('steps').querySelectorAll('button'));
   let savedAt=0, cue=-1, mark=-1, alive=true, frame=0, storedOverflow=null, nativeActive=false;
   const limit=()=>quiz[d.at===null?d.passed:d.at]?.to??total;
@@ -174,10 +318,13 @@ function renderClips() {
     seek.value=d.time;
     el('time').textContent=clock(d.time)+' / '+clock(total);
     const index=cues.findIndex(c=>c.end>d.time+.0001), i=index<0?cues.length-1:index;
-    if(cue!==i){
-      cue=i;
-      el('captions').querySelector('b').textContent=cues[i].en;
-      el('captions').querySelector('span').textContent=cues[i].vi;
+    cue=i;
+    showPhotos(i,d.time-cues[i].start);
+    const current=captionRows[i].reduce((last,c)=>c.start<=d.time?c:last,captionRows[i][0]);
+    if(captionNow!==current){
+      captionNow=current;
+      el('captions').querySelector('b').textContent=current.en;
+      el('captions').querySelector('span').textContent=current.vi;
     }
     const n=stamps.filter(ch=>d.time+.02>=ch.from).length;
     if(n!==mark){mark=n;status();}
@@ -346,7 +493,7 @@ function renderClips() {
   document.addEventListener('keydown',keys);
   document.addEventListener('fullscreenchange',full);
   vidExit=()=>{
-    persist(true);alive=false;controller.abort();
+    persist(true);alive=false;resize.disconnect();controller.abort();
     if(clipUrl)URL.revokeObjectURL(clipUrl);cancelAnimationFrame(frame);
     document.removeEventListener('visibilitychange',onHide);
     document.removeEventListener('keydown',keys);document.removeEventListener('fullscreenchange',full);
@@ -596,7 +743,7 @@ function source(){
  <a href="${SGK}" target="_blank" rel="noopener">Mở Bài ${lessonNo} trên SGKVN</a> · <a href="https://sach-online.com/wp-content/uploads/SGK-Lich-su-10.pdf" target="_blank" rel="noopener">Xem sách PDF</a>
  <p>Bài luyện video do Bandwing biên soạn theo SGK và tham khảo dạng câu hỏi của các trường. Mỗi bài có 7 câu chọn đáp án và 1 tư liệu kèm 4 nhận định đúng/sai.</p>
  <p><a href="https://filethpt.hcm.edu.vn/data/doc/2023/thptnguyenvanlinh/2023_12/10/su10-mt-dacta-nd-ontap-hk-i-2023-2024_1012202317.pdf#page=3" rel="noopener" target="_blank">Đặc tả THPT Nguyễn Văn Linh</a> · <a href="https://filethpt.hcm.edu.vn/data/doc/2025/thptbinhchieu/2025_6/10/hk2-su-10_10620258.pdf" target="_blank" rel="noopener">Đề THPT Bình Chiểu</a> · <a href="https://thpt-ngogiatu-daklak.edu.vn/wp-content/uploads/2026/04/SU-10-Ma-tran-dac-ta-de-Ktra-cuoi-HK2-2025-2026.pdf" target="_blank" rel="noopener">Ma trận THPT số 1 Ngô Gia Tự</a></p>
- <p class="muted">Video dùng kịch bản dựa trên SGK, giọng đọc tiếng Anh tổng hợp, sơ đồ động và tranh minh họa bằng AI. Hình vẽ hiện vật và các tuyến giao thương chỉ mang tính minh họa.</p>`);
+ <p class="muted">Video dùng kịch bản dựa trên SGK, giọng đọc tiếng Anh tổng hợp, ảnh thực tế, sơ đồ động và tranh minh họa bằng AI.</p>${listCredits()}`);
 }
 function menu(){
  if(page==='video')stage.querySelector('video')?.pause();
@@ -612,7 +759,7 @@ function home(){
  <div class="row between routeBottom"><span class="progress">${progress}</span><span class="btn primary">${cta}</span></div></div>
  </button>`
  stage.innerHTML=`<div class="routes">${route('reading',meta.art[0],'BookOpen','Reading',(lesson.enhanced?'Đọc trích đoạn SGK và tìm cách diễn đạt tương đương trong câu hỏi IELTS.':'Đọc bản dịch các đoạn trích từ SGK và làm bài theo dạng IELTS Reading.'),'6 đoạn · 9 câu',r.graded?ic('CircleCheck')+' Đúng '+score()+'/9 câu':complete()?complete()+'/9 câu đã làm':'True / False / Not Given · Điền từ',r.graded?'Xem bài chữa':complete()||r.seconds?'Đọc tiếp':'Làm bài')}
- ${route('video',meta.art[1],'Play','Học qua video','Xem sơ đồ động, nghe thuyết minh tiếng Anh và theo dõi phụ đề song ngữ. Video tự dừng ở 8 điểm để kiểm tra kiến thức.',clock(cues.at(-1).end)+' · 7 câu + 4 ý',v.done?ic('CircleCheck')+' Đúng lần đầu '+v.score+'/'+lesson.quiz.length:v.frontier||v.popup?(v.passed||0)+'/'+lesson.quiz.length+' đã qua':meta.subtitle,v.done?'Xem lại':v.frontier||v.popup?'Xem tiếp':'Xem video')}</div>
+ ${route('video',meta.art[1],'Play','Học qua video','Quan sát ảnh thực tế và sơ đồ động, nghe thuyết minh tiếng Anh với phụ đề Anh – Việt. Video tự dừng ở 8 điểm để kiểm tra kiến thức.',clock(cues.at(-1).end)+' · 7 câu + 4 ý',v.done?ic('CircleCheck')+' Đúng lần đầu '+v.score+'/'+lesson.quiz.length:v.frontier||v.popup?(v.passed||0)+'/'+lesson.quiz.length+' đã qua':meta.subtitle,v.done?'Xem lại':v.frontier||v.popup?'Xem tiếp':'Xem video')}</div>
  <div class="row between note"><span>Kết nối tri thức với cuộc sống · Trang ${meta.pages}</span><button class="noteLink" data-act="source">${ic('BookMarked')} Đối chiếu SGK</button></div>`
 }
 function syncScroll(){if(page!=='reading')return;['#passage','#questions'].forEach((q,i)=>{const e=$(q);if(e?.clientHeight)r.scroll[i]=e.scrollTop})}

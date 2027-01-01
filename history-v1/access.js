@@ -57,7 +57,7 @@ try{
   // Encrypted lesson files use one permission check. Keep video lazy and re-check before playback.
   const [original,changes,film]=await Promise.all([read(String(number)),enhanced?read(number+'-plus'):null,read(number+'-film-r3')]);
   const lesson={...original,...changes,...film,enhanced};
-  const {start}=await import('./study.js?v=6ccaf6077873');
+  const {start}=await import('./study.js?v=64d91b35ab23');
   if(!disposed){
     document.body.append(document.getElementById('lesson-shell').content.cloneNode(true));
     start(number,lesson,account,async signal=>{

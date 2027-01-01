@@ -347,3 +347,37 @@ body[data-view=home] #intro .mascot{margin:0;position:absolute;top:0;right:0;hei
 .vid-aside h3,.vid-count{white-space:nowrap}
 .vid-dialog .vid-why small{display:block;margin-top:5px}
 .vid-dialog .row{flex-wrap:wrap}
+
+.vid-screen{isolation:isolate;overflow:hidden}
+.vid-player .vid-big{z-index:2}
+.bw-film{position:absolute;inset:0;pointer-events:none;margin:auto;container-type:size}
+.bw-shot{position:absolute;overflow:hidden;background:#081f36;color:white}
+.bw-shot img{width:100%;height:100%;object-fit:cover;display:block}
+.bw-inset{border-radius:1.4cqw}
+.bw-inset img{object-position:center}
+.bw-coin img{object-fit:contain}
+.bw-coin .bw-label{font-size:2.08cqw;left:0;right:0;bottom:0;text-align:center}
+.bw-coin img{height:84%}
+.bw-wide{inset:0}
+.bw-wide img{object-position:50% 48%}
+.bw-wide strong{display:block;position:absolute;bottom:0;left:0;right:0;background:#061d34ee;color:#fff9eb;font-weight:800;font-size:3.25cqw;line-height:1.25;padding:1.6cqw 3.3cqw;text-align:left}
+.bw-label{position:absolute;left:3.3cqw;bottom:9.2cqw;padding:.7cqw 1.3cqw;color:#fff8e6;background:#061d34ec;font-weight:750;font-size:2.45cqw;line-height:1.25;border-left:.5cqw solid #ffcf61}
+.bw-inset .bw-label{bottom:1.1cqw;left:1.3cqw}
+.vid-captions b,.vid-captions span{text-wrap:balance;max-width:100%;overflow-wrap:anywhere}
+@media (prefers-reduced-motion:no-preference){
+ .bw-shot:not([hidden]){animation:shotIn .23s ease-out both}
+ @keyframes shotIn{from{opacity:0}to{opacity:1}}
+}
+.bw-inset .bw-focus{position:absolute;width:31%;aspect-ratio:1;border:.43cqw solid #ffda67;box-shadow:0 0 0 .2cqw #131d2c85,0 0 0 50cqw #041c3624;border-radius:50%;left:50%;top:46%;transform:translate(-50%,-50%)}
+.bw-inset .bw-focus.bw-drum{top:24%;width:26%}
+.bw-wide img[src*="desk1"]{object-position:50% 34%}
+.bw-wide img[src*="ankor4"]{object-position:50% 30%}
+.bw-wide img[src*="worker0"]{object-position:50% 65%}
+.bw-shot.bw-inset.bw-coin .bw-label{bottom:0;left:0;font-size:2.35cqw;padding:.5cqw 0}
+@media(prefers-reduced-motion:no-preference){
+ .bw-inset .bw-focus{animation:spotDetail .6s ease-out both}
+ @keyframes spotDetail{from{transform:translate(-50%,-50%) scale(1.5);opacity:0}to{transform:translate(-50%,-50%) scale(1);opacity:1}}
+}
+.bw-coin.bw-wide img{object-fit:contain;background:#081f36}
+.bw-coin.bw-wide .bw-label{display:none}
+.bw-wide img[src*="robotics0"]{object-position:50% 45%}
