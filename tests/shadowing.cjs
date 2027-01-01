@@ -350,3 +350,32 @@ test('live subtitles follow revisions, omissions and repairs without granting cr
  h.streams[1].emit('called');assert.equal(green().length,8)
  h.suspend();assert(h.streams[1].closed);assert.equal(h.data().passed,0)
 })
+test('teacher tracking loads one class on demand, filters without refetching and clears on close',async()=>{
+ const make=()=>({children:[],dataset:{},append(...x){this.children.push(...x)},replaceChildren(){this.children=[]},
+  setAttribute(k,v){this[k]=v},createTHead(){return this},createTBody(){return this},
+  insertRow(){const r=make();this.append(r);return r},insertCell(){return this.insertRow()},
+  showModal(){this.open=true},close(){this.onclose()},value:''});
+ const nodes={},get=id=>nodes[id]??=make(),calls=[];
+ const rows=[{name:'Đỗ Anh',played:86,tries:0,passed:0,best:0,attempt:1},
+  {name:'Student B',played:90.52,tries:21,passed:19,best:19,attempt:1,synced_at:'2027-01-01T01:30:00Z'},
+  {name:'Student C',played:5.92,passed:0,best:146,attempt:2,tries:1}];
+ const w={BWClass:{rpc:async(db,api,args)=>{calls.push([api,args.p_class]);return rows}}};
+ vm.runInNewContext(access.replace('return {open,error,parts,partFor};','return {bindStaff};'),{window:w,document:{getElementById:get,createElement:make}});
+ w.BWShadow.bindStaff({}, {id:'one',name:'IELTS'},()=>{});
+ assert.equal(calls.length,0);
+ get('reportBtn').onclick();await settle();
+ assert.deepEqual(calls,[['bw_shadowing_report','one']]);
+ const table=()=>get('table').children[0].children;
+ assert.equal(table().length,4);assert.equal(table()[2].children[1].textContent,'Đoạn 2 · Câu 1');
+ assert.match(table()[2].children[6].textContent,/08:30/);
+ for(let i=1;i<=3;i++){
+  get('filters').children[i].onclick();assert.equal(table().length,2);
+  assert.equal(table()[1].children[0].textContent,rows[i-1].name);
+ }
+ get('filters').children[0].onclick();get('findStudent').value='do anh';get('findStudent').oninput();
+ assert.equal(table().length,2);assert.equal(table()[1].children[0].textContent,'Đỗ Anh');
+ assert.equal(calls.length,1);await get('reloadReport').onclick();assert.equal(calls.length,2);
+ get('dismiss').onclick();assert.equal(get('table').children.length,0);
+ for(const f of ['speaking.html','shadowing.html'])assert.match(file(f),/id="staff" hidden/);
+ assert.match(access,/if\(teacher\)bindStaff/);
+});

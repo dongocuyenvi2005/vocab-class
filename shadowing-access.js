@@ -158,44 +158,81 @@ window.BWShadow=(()=>{
       }
     };
   }
+  function reportStatus(x){
+    if(x.best>=total||x.passed>=total)return 'done';
+    return x.tries||x.passed||x.attempt>1?'active':'new';
+  }
+  function reportPosition(x){
+    if(x.passed>=total)return 'Hoàn thành';
+    if(reportStatus(x)==='new')return 'Chưa luyện nói';
+    const part=partFor(x.passed);
+    return (x.best>=total?'Ôn lại · ':'')+'Đoạn '+(part.index+1)+' · Câu '+(x.passed-part.first+1);
+  }
   function bindStaff(db,room,suspend){
-    by('staff').hidden=false;
-    const copy=by('copyLink'),report=by('report'),retry=by('reloadReport'),list=by('table');
+    const report=by('report'),retry=by('reloadReport'),list=by('table'),search=by('findStudent');
+    const filters=by('filters'),summary=by('summary'),copy=by('copyLink');
+    const groups=[['all','Tất cả'],['new','Chưa luyện'],['active','Đang luyện'],['done','Đã xong']];
+    const date=new Intl.DateTimeFormat('vi-VN',{timeZone:'Asia/Ho_Chi_Minh',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+    const key=t=>t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replaceAll('đ','d').trim();
+    let rows=[],status='all',version=0;
+    function render(){
+      list.replaceChildren();
+      const query=key(search.value);
+      const result=rows.filter(x=>(status==='all'||reportStatus(x)===status)&&key(x.name).includes(query));
+      summary.textContent=!rows.length?'Lớp chưa có học sinh đang hoạt động.':!result.length?'Không tìm thấy học sinh phù hợp.':'Hiển thị '+result.length+' / '+rows.length+' học sinh';
+      if(!result.length)return;
+      const labels=['Học sinh','Vị trí hiện tại','Câu đạt','Lần nói','Lượt học','Tốt nhất','Đồng bộ (giờ VN)'];
+      const table=document.createElement('table'),header=table.createTHead().insertRow();
+      for(const label of labels){
+        const th=document.createElement('th');th.scope='col';th.textContent=label;header.append(th);
+      }
+      const body=table.createTBody();
+      for(const x of result){
+        const tr=body.insertRow(),pct=Math.floor(x.passed/total*100);
+        const values=[x.name,reportPosition(x),x.passed+'/'+total+' · '+pct+'%',x.tries,x.played||x.attempt>1||x.tries?x.attempt:'—',x.best+'/'+total,x.synced_at?date.format(new Date(x.synced_at)):'—'];
+        values.forEach((value,i)=>{
+          const cell=tr.insertCell();cell.dataset.label=labels[i];cell.textContent=value;
+          if(i===2){
+            const bar=document.createElement('progress');bar.max=total;bar.value=x.passed;
+            bar.setAttribute('aria-label','Câu đạt');cell.append(bar);
+          }
+        });
+      }
+      list.append(table);
+    }
+    async function read(){
+      const id=++version;
+      rows=[];retry.disabled=search.disabled=true;list.replaceChildren();filters.replaceChildren();summary.textContent='Đang tải tiến độ…';
+      try{
+        const data=await B.rpc(db,'bw_shadowing_report',{p_class:room.id});
+        if(id!==version)return;
+        rows=data;
+        for(const [value,label] of groups){
+          const btn=document.createElement('button');
+          btn.textContent=label+' ('+(value==='all'?rows.length:rows.filter(x=>reportStatus(x)===value).length)+')';
+          btn.setAttribute('aria-pressed',String(value===status));
+          btn.onclick=()=>{
+            status=value;
+            for(const item of filters.children)item.setAttribute('aria-pressed',String(item===btn));
+            render();
+          };
+          filters.append(btn);
+        }
+        search.disabled=false;render();
+      }catch{if(id===version)summary.textContent='Chưa đọc được tiến độ lớp. Vui lòng thử lại.'}
+      finally{if(id===version)retry.disabled=false}
+    }
+    by('reportTitle').textContent='HeForShe · '+room.name;
+    search.oninput=render;
+    retry.onclick=read;
+    by('dismiss').onclick=()=>report.close();
+    report.onclose=()=>{version++;rows=[];list.replaceChildren();filters.replaceChildren();search.value='';status='all'};
+    by('reportBtn').onclick=()=>{suspend();report.showModal();void read()};
     copy.onclick=async()=>{
       const url=new URL('/'+BWShort.classToken(room.id)+'/shadowing/heforshe',location.origin);
       if(await B.copyLink(url)){copy.textContent='Đã sao chép';setTimeout(()=>copy.textContent='Sao chép link lớp',1800)}
     };
-    by('reportTitle').textContent='Tiến độ · '+room.name;
-    by('dismiss').onclick=()=>report.close();
-    async function read(){
-      retry.disabled=true;list.replaceChildren();by('summary').textContent='Đang tải tiến độ…';
-      try{
-        const rows=await B.rpc(db,'bw_shadowing_report',{p_class:room.id});
-        const completed=rows.filter(x=>x.best===total).length;
-        by('summary').textContent=rows.length?completed+' / '+rows.length+' học sinh đã hoàn thành ít nhất một lượt.':'Lớp chưa có học sinh đang hoạt động.';
-        if(!rows.length)return;
-        const table=document.createElement('table');
-        const header=table.createTHead().insertRow();
-        for(const label of ['Học sinh','Đang học','Tiến độ','Lượt','Câu đã đạt','Tốt nhất']){
-          const th=document.createElement('th');th.scope='col';th.textContent=label;header.append(th);
-        }
-        const body=table.createTBody();
-        for(const x of rows){
-          const tr=body.insertRow();
-          const heard=Math.floor(x.passed/total*100)+'%';
-          const part=partFor(x.passed);
-          const where=x.passed===total?'Hoàn thành':!x.played?'Chưa học':
-            'Đoạn '+(part.index+1)+' · '+'Câu '+(x.passed-part.first+1);
-          for(const value of [x.name,where,heard,(x.played||x.attempt>1)?x.attempt:'—',x.played?x.passed+' / '+total:'—',x.best?x.best+' / '+total:'—']){
-            tr.insertCell().textContent=value;
-          }
-        }
-        list.append(table);
-      }catch{by('summary').textContent='Chưa đọc được tiến độ lớp. Vui lòng thử lại.'}
-      finally{retry.disabled=false}
-    }
-    retry.onclick=read;
-    by('reportBtn').onclick=()=>{suspend();report.showModal();if(!retry.disabled)void read()};
+    by('staff').hidden=false;
   }
   async function open(suspend,area='shadowing'){
     const player=area==='shadowing', title=area==='speaking'?'Speaking':'Shadowing';
@@ -255,7 +292,7 @@ window.BWShadow=(()=>{
     // The skill picker has no need for lesson data. Only the player loads media.
     const context=area==='speaking'?null:await store(db,p,teacher,suspend);
     document.querySelector('[data-side="speaking"]').href=urls.speaking;
-    if(teacher&&player)bindStaff(db,room,suspend);
+    if(teacher)bindStaff(db,room,suspend);
     if(player){
       by('catalogBack').href=urls.shadowingCatalog;
       by('catalogBack').addEventListener('click',suspend);

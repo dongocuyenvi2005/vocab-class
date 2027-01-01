@@ -16,6 +16,7 @@
 <script defer src="/short-links.js?v=8b54aeb2545b"></script>
 <script defer src="/classroom.js?v=e71a127b69fa"></script>
 <script defer src="/teacher-nav.js?v=c23ecd2c194e"></script>
+<link rel="stylesheet" href="/shadowing-report.css?v=d2e340e08917">
 </head>
 <body data-page="shadowing">
 <button type="button" id="menu-toggle" hidden aria-label="Mở menu" title="Mở menu" aria-haspopup="dialog" aria-controls="site-menu" aria-expanded="false"></button>
@@ -47,7 +48,7 @@
 </section>
 <main class="wrap" hidden id="lesson">
 <div id="identity"><a id="catalogBack" href="/speaking/shadowing">← Danh sách video</a><span id="room"></span><span id="sync" role="status"></span>
-<div id="staff" hidden><button id="copyLink" class="outline">Sao chép link lớp</button><button class="outline" id="reportBtn">Tiến độ lớp</button></div></div>
+<div id="staff" hidden><button class="outline" id="reportBtn">Theo dõi Shadowing</button><button id="copyLink" class="outline">Sao chép link lớp</button></div></div>
 <div id="partMeter" aria-label="Tiến độ cả bài">
 <strong id="partNumber">Đoạn 1 / 8</strong><span id="marks" aria-hidden="true"></span><span id="totalPass">Đã đạt 0 / 146 câu</span>
 </div>
@@ -94,11 +95,13 @@
 <p>Nhận diện ngay trên thiết bị. Mic chỉ thu ở lượt nói. Máy sẽ chuẩn bị bộ nhận diện khi em bắt đầu luyện. Giọng của em không được lưu lại hay gửi qua mạng. Bandwing lưu tiến độ của học sinh theo lớp. Khi mất kết nối, tiến độ được giữ trên máy và đồng bộ khi em mở lại bài có mạng. Lượt giáo viên luyện thử chỉ lưu trên máy.</p>
 </dialog>
 <dialog id="report" aria-labelledby="reportTitle">
-<div class="line"><h2 id="reportTitle">Tiến độ lớp</h2><button id="dismiss" data-ic="close" aria-label="Đóng"></button></div>
+<header><h2 id="reportTitle">Theo dõi Shadowing</h2><button id="dismiss">Đóng</button></header>
+<div id="filters" role="group" aria-label="Tình trạng luyện nói"></div>
+<div class="tools-row"><input type="search" id="findStudent" placeholder="Tìm tên học sinh" aria-label="Tìm tên học sinh"><button id="reloadReport">Cập nhật</button></div>
 <p id="summary" role="status"></p>
 <div id="table"></div>
-<button class="outline" id="reloadReport">Cập nhật</button>
+<p>Đã xong gồm cả học sinh đã hoàn thành và đang ôn lại. Số lần nói chỉ tính các lần máy nhận được lời nói trong lượt học hiện tại.</p>
 </dialog>
-<script defer src="/shadowing-access.js?v=88057513a51d"></script>
+<script defer src="/shadowing-access.js?v=ee4e0c5178fd"></script>
 <script defer src="/shadowing.js?v=31b0e6e23987"></script>
 </body></html>

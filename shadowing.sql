@@ -174,7 +174,7 @@ begin
   end if;
   return (
     select coalesce(jsonb_agg(jsonb_build_object(
-      'name',r.name,'played',coalesce(last_run.played,0),
+      'name',r.name,'synced_at',last_run.synced_at,'played',coalesce(last_run.played,0),
       'finished',coalesce(last_run.finished,false),'passed',coalesce(last_run.passed,0),
       'tries',coalesce(last_run.tries,0),'attempt',coalesce(last_run.attempt,1),
       'best',coalesce(last_run.best,0)) order by lower(r.name),r.id),'[]'::jsonb)

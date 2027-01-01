@@ -21,8 +21,9 @@
 <script defer src="/short-links.js?v=8b54aeb2545b"></script>
 <script defer src="/classroom.js?v=e71a127b69fa"></script>
 <script defer src="/teacher-nav.js?v=c23ecd2c194e"></script>
-<script defer src="/shadowing-access.js?v=88057513a51d"></script>
+<script defer src="/shadowing-access.js?v=ee4e0c5178fd"></script>
 <script defer src="/speaking.js?v=9c4d901c415e"></script>
+<link rel="stylesheet" href="/shadowing-report.css?v=d2e340e08917">
 </head>
 <body data-page="speaking">
 <button type="button" id="menu-toggle" hidden aria-label="Mở menu" title="Mở menu" aria-haspopup="dialog" aria-controls="site-menu" aria-expanded="false"></button>
@@ -54,6 +55,7 @@
       <h1 lang="en">Speaking</h1>
       <div class="vc-head-right"><small id="room"></small><small id="sync" role="status"></small></div>
     </div>
+<div id="staff" hidden><button class="outline" id="reportBtn">Theo dõi Shadowing</button><button id="copyLink" class="outline">Sao chép link lớp</button></div>
     <section id="modes" class="vc-catalog vc-hub" aria-label="Luyện nói" hidden>
       <div class="vc-hub-grid">
         <a class="vc-mode" id="shadowingMode" href="/speaking/shadowing">
@@ -99,5 +101,13 @@
     </details>
   </article>
 </template>
+<dialog id="report" aria-labelledby="reportTitle">
+<header><h2 id="reportTitle">Theo dõi Shadowing</h2><button id="dismiss">Đóng</button></header>
+<div id="filters" role="group" aria-label="Tình trạng luyện nói"></div>
+<div class="tools-row"><input type="search" id="findStudent" placeholder="Tìm tên học sinh" aria-label="Tìm tên học sinh"><button id="reloadReport">Cập nhật</button></div>
+<p id="summary" role="status"></p>
+<div id="table"></div>
+<p>Đã xong gồm cả học sinh đã hoàn thành và đang ôn lại. Số lần nói chỉ tính các lần máy nhận được lời nói trong lượt học hiện tại.</p>
+</dialog>
 </body>
 </html>
