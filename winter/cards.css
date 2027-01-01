@@ -112,14 +112,14 @@
   box-shadow:1px 1px var(--ice-edge);
  }
 
- /* The two study menus. Only the artwork is decorative, so names, counts,
+ /* The illustrated study menus. Only the artwork is decorative, so names, counts,
     saved progress, keyboard focus and the entire button stay interactive. */
  #lis-exams{--menu-face:#d5ecfd;--ice-shadow:#afe2ff;--art-x:3.68%}
  #lis-drills{--menu-face:#d3f6e9;--ice-shadow:#b7f2dc;--art-x:95.72%}
  #vv-cards{--menu-face:#fee8c8;--ice-shadow:#ffd498;--art-y:0%}
- #vv-video{--menu-face:#deddfe;--ice-shadow:#adbffd;--art-y:100%}
+ :is(#vv-video,#shadowingMode){--menu-face:#deddfe;--ice-shadow:#adbffd;--art-y:100%}
 
- body[data-page] main :is(#app,#practice-app) :is(#lis-exams,#lis-drills,#vv-cards,#vv-video){
+ body[data-page] main :is(#app,#practice-app) :is(#lis-exams,#lis-drills,#vv-cards,#vv-video,#shadowingMode){
   --ice-lift:6px 7px 0 var(--ice-shadow);
   display:grid;position:relative;isolation:isolate;container-type:inline-size;
   width:100%;min-height:164px;aspect-ratio:2;overflow:hidden;
@@ -130,7 +130,7 @@
   transition:transform .15s ease,box-shadow .15s ease;
  }
  #app .vc-hub-grid .vc-mode-copy{display:contents}
- :is(#listening-menu,#app .vc-hub-grid) button > :is(.lis-choice-art,.vc-glyph){
+ :is(#listening-menu,#app .vc-hub-grid) :is(button,a) > :is(.lis-choice-art,.vc-glyph){
   position:absolute;inset:0;width:100%;height:100%;aspect-ratio:auto;
   margin:0;pointer-events:none;z-index:-1;background-repeat:no-repeat;
   -webkit-mask-image:var(--menu-mask);mask-image:var(--menu-mask);
@@ -147,53 +147,61 @@
  #app :is(#vv-cards,#vv-video) .vc-glyph{
   background-image:url(vocab-menu.webp?v=0d0d9e8f8444);
   background-size:100% 201%;background-position:center var(--art-y);
+ }
+ body[data-page] main #app #shadowingMode{min-height:144px}
+ #app #shadowingMode .vc-glyph{
+  background-image:url(shadowing-menu.webp?v=c33961849b80);
+  background-size:cover;background-position:90% center;
+ }
+ #app :is(#vv-cards,#vv-video,#shadowingMode) .vc-glyph{
   --menu-mask:linear-gradient(to right,transparent 38%,black 50%),
    radial-gradient(ellipse 48% 50% at 62% 108%,black 62%,transparent),
    radial-gradient(ellipse 50% 43% at 60% -10%,black 60%,transparent);
  }
- :is(#listening-menu,#app .vc-hub-grid) button strong{
+ :is(#listening-menu,#app .vc-hub-grid) :is(button,a) strong{
   grid-area:2/2;align-self:center;white-space:nowrap;
   color:var(--ice-edge);font-size:7.55cqi;line-height:1.15;letter-spacing:-.035em;
  }
- #app #vv-cards strong{font-size:6.8cqi}
+ #app :is(#vv-cards,#shadowingMode) strong{font-size:6.8cqi}
  #app #vv-video strong{font-size:5.9cqi}
- :is(#listening-menu,#app .vc-hub-grid) button small{
+ :is(#listening-menu,#app .vc-hub-grid) :is(button,a) small{
   grid-area:3/2;width:100%;max-width:12.6em;margin:0;line-height:1.27;
   color:#15294d;font-size:max(12px,2.84cqi);font-weight:600;text-wrap:balance;
  }
- body[data-page] main :is(#listening-menu,#app .vc-hub-grid) button :is(.lis-choice-arrow,.vc-mode-arrow){
+ body[data-page] main :is(#listening-menu,#app .vc-hub-grid) :is(button,a) :is(.lis-choice-arrow,.vc-mode-arrow){
   position:static;grid-area:4/2;display:flex;align-items:center;justify-content:center;
   width:max(31px,7.6cqi);height:max(31px,7.6cqi);
   color:var(--ice-edge);background:#ffe795;
   border:max(2px,.35cqi) solid currentColor;box-shadow:.55cqi .55cqi 0 currentColor;
   font-size:0;
  }
- :is(#listening-menu,#app .vc-hub-grid) button :is(.lis-choice-arrow,.vc-mode-arrow)::before{
+ :is(#listening-menu,#app .vc-hub-grid) :is(button,a) :is(.lis-choice-arrow,.vc-mode-arrow)::before{
   content:"";width:58%;height:28%;background:currentColor;
   clip-path:polygon(0 43%,82% 43%,66% 9%,73% 0,100% 50%,73% 100%,66% 91%,82% 57%,0 57%);
  }
- body[data-page] main :is(#app,#practice-app) :is(#lis-exams,#lis-drills,#vv-cards,#vv-video):hover:not(:disabled){
+ body[data-page] main :is(#app,#practice-app) :is(#lis-exams,#lis-drills,#vv-cards,#vv-video,#shadowingMode):hover:not(:disabled){
   background:var(--menu-face);transform:translateY(-2px);box-shadow:6px 9px 0 var(--ice-shadow);
  }
- body[data-page] main :is(#app,#practice-app) :is(#lis-exams,#lis-drills,#vv-cards,#vv-video):active:not(:disabled){
+ body[data-page] main :is(#app,#practice-app) :is(#lis-exams,#lis-drills,#vv-cards,#vv-video,#shadowingMode):active:not(:disabled){
   transform:translate(2px,2px);box-shadow:2px 2px 0 var(--ice-shadow);
  }
  @media(max-width:780px){
-  body[data-page] main :is(#app,#practice-app) :is(#lis-exams,#lis-drills,#vv-cards,#vv-video){
+  body[data-page] main :is(#app,#practice-app) :is(#lis-exams,#lis-drills,#vv-cards,#vv-video,#shadowingMode){
    --ice-lift:4px 5px 0 var(--ice-shadow);border-width:2px;
   }
  }
  @container(max-width:355px){
-  :is(#listening-menu,#app .vc-hub-grid) button strong{transform:translateY(-33%)}
-  :is(#listening-menu,#app .vc-hub-grid) button small{transform:translateY(-10px);font-size:11.5px}
+  #shadowingMode small{padding-top:5px}
+  :is(#listening-menu,#app .vc-hub-grid) :is(button,a) strong{transform:translateY(-33%)}
+  :is(#listening-menu,#app .vc-hub-grid) :is(button,a) small{transform:translateY(-10px);font-size:11.5px}
  }
  @container(max-width:325px){
-  :is(#listening-menu,#app .vc-hub-grid) button strong{transform:translateY(-62%)}
-  :is(#listening-menu,#app .vc-hub-grid) button small{transform:translateY(-16px)}
-  :is(#listening-menu,#app .vc-hub-grid) button :is(.lis-choice-arrow,.vc-mode-arrow){transform:translateY(4px)}
+  :is(#listening-menu,#app .vc-hub-grid) :is(button,a) strong{transform:translateY(-62%)}
+  :is(#listening-menu,#app .vc-hub-grid) :is(button,a) small{transform:translateY(-16px)}
+  :is(#listening-menu,#app .vc-hub-grid) :is(button,a) :is(.lis-choice-arrow,.vc-mode-arrow){transform:translateY(4px)}
  }
  @media(prefers-reduced-motion:reduce){
-  body[data-page] main :is(#app,#practice-app) :is(#lis-exams,#lis-drills,#vv-cards,#vv-video):not(:disabled){
+  body[data-page] main :is(#app,#practice-app) :is(#lis-exams,#lis-drills,#vv-cards,#vv-video,#shadowingMode):not(:disabled){
    transform:none;transition:none;
   }
  }
