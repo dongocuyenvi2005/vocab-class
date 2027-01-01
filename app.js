@@ -534,7 +534,7 @@ function renderHome(view='hub',preserveTarget=false){
   }else{
     html(vocabHead()+`<section class="vc-catalog vc-hub" aria-label="Chọn cách học từ">${offlineStatusMarkup()}<div class="vc-hub-grid">
       <button type="button" id="vv-cards" class="vc-mode vc-mode-cards">${vocabGlyph()}<span class="vc-mode-copy"><strong>Flashcard</strong><small>${published.length} bộ từ vựng${saved?'<br>Có lượt học đã lưu':''}</small></span><span class="vc-mode-arrow" aria-hidden="true">→</span></button>
-      ${canVideo?`<button type="button" id="vv-video" class="vc-mode vc-mode-video">${vocabGlyph(true)}<span class="vc-mode-copy"><strong>WingFlix</strong><small>Học từ vựng qua video · Phụ đề song ngữ</small></span><span class="vc-mode-arrow" aria-hidden="true">→</span></button>`:''}
+      ${canVideo?`<button type="button" id="vv-video" class="vc-mode vc-mode-video">${vocabGlyph(true)}<span class="vc-mode-copy"><strong>WingFlix</strong></span><span class="vc-mode-arrow" aria-hidden="true">→</span></button>`:''}
     </div></section>${stats}`);
     bind('vv-cards',()=>renderHome('cards'));bind('vv-video',()=>run(openVocabVideo));
   }
