@@ -20,7 +20,7 @@
 <script defer src="wingflix.js?v=ce847bae6f7a"></script></template>
 <script defer src="flashcard-speech.js?v=dc6a42cb8f8b"></script>
 <script defer src="flashcard-offline.js?v=828b216e6b26"></script>
-<script defer src="app.js?v=e890822452e1"></script>
+<script defer src="app.js?v=357088088b29"></script>
 <style>
 *{box-sizing:border-box} :root{--ink:#111;--muted:#686868;--line:#141414;--soft:#f4f4f4}
 body{margin:0;background:#fff;color:var(--ink);font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
@@ -250,33 +250,57 @@ button.primary,.nav button.active,.w-nav-link.active{font-weight:700}
 #app .rv-bar small,#app .rv-bar .offline-card-status{color:#c2d9ec;font-size:13px;font-weight:400;background:none;border:0;box-shadow:none;margin:0;padding:0}
 #app .rv-bar .offline-card-status{color:#98ead6}
 #app .rv-bar #vc-back,#app .rv-deck .vc-item-actions button{background:#112e47;color:#e0efff;border:1px solid #779dbb;box-shadow:none;padding:8px 14px;font-size:14px;border-radius:0}
-#app .rv-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(12px,1.4vw,22px)}
-#app .rv-grid button.rv-tile,body[data-page] main #app .rv-shelf .rv-grid > article.rv-deck{position:relative;isolation:isolate;overflow:hidden;display:flex;flex-direction:column;align-items:stretch;justify-content:center;gap:10px;min-width:0;width:100%;height:auto;padding:clamp(17px,1.6vw,26px);text-align:left;color:#edf7ff;background:rgba(9,31,53,.96);border:1px solid #638aa8;border-radius:0;box-shadow:3px 3px 0 #9cc8df55;transition:transform .18s,border-color .18s,background-color .18s}
-#app .rv-tile .rv-land{color:var(--tint);position:absolute;right:0;bottom:35%;width:42%;height:63%;z-index:-1;pointer-events:none}
-#app .rv-line strong{font-size:clamp(24px,2.3vw,36px);font-weight:650;line-height:1.16;letter-spacing:.025em;color:#fff1ce}
-#app .rv-go{font:400 22px/1 sans-serif;color:#ffdf96;align-self:flex-start}
-#app .rv-meta{font-size:clamp(13px,1vw,15px);font-weight:400;color:#cddeed;line-height:1.45;text-shadow:0 1px 3px #021428}
-#app .rv-track{margin-top:5px;display:block;height:5px;background:#34516c}
-#app .rv-track span{display:block;height:100%;background:var(--tint)}
-#app .rv-grid .rv-tile:is(:hover,:focus-visible){border-color:var(--tint);background:#133451;transform:translateY(-3px)}
-#app .rv-grid .rv-tile:focus-visible{outline:2px solid #ffe2a0;outline-offset:3px}
-/* Keep the passage surface and its text together above the shared ice theme. */
-body[data-page] main #app .rv-shelf .rv-grid > article.rv-deck{
-  justify-content:flex-start;gap:16px;background:#0b2139;color:#f3f8ff;border:1px solid #7198b7;
-  box-shadow:3px 3px 0 #729abc66;--night-paper:3px 3px 0 #729abc66;
+#flash-picker .bw-shelf-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 0 15px}
+#flash-picker .bw-shelf-head h2{font:400 clamp(20px,2.1vw,30px)/1.25 Bungee,Lexend,sans-serif;color:var(--ink);margin:0}
+#flash-picker .bw-shelf-modes{display:flex;gap:4px;padding:4px;border:2px solid var(--ink);border-radius:12px;background:white}
+#flash-picker .bw-shelf-modes button{font:600 14px Lexend,sans-serif;padding:7px 12px;border-radius:8px;background:white;color:var(--ink);border:1.5px solid transparent;box-shadow:none}
+#flash-picker .bw-shelf-modes button[aria-pressed=true]{background:var(--yellow);border-color:var(--ink)}
+#flash-picker :is(#vol-panel,#cam-panel):has(.bw-shelf) .cam-tools{background:none;border:0;box-shadow:none;padding:0;display:grid;gap:14px;margin-bottom:12px}
+#flash-picker .bw-shelf-books{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(73px,1fr));gap:clamp(8px,1.2vw,16px);width:100%;padding:2px 2px 6px!important;overflow:visible!important}
+#flash-picker .bw-shelf-books button{
+ position:relative;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+ height:clamp(82px,8vw,128px);width:100%;padding:10px 5px 13px 10px!important;background:#e3f1f5;border:2px solid #203e50;
+ border-radius:7px 13px 13px 7px;box-shadow:0 3px #203e50,inset 6px 0 #bddbe2,inset 7.5px 0 #99b7c3;
+ color:#153e56;transform:none!important
 }
-body[data-page] main #app .rv-shelf .rv-grid > article.rv-deck:is(:hover,:focus-within){background:#102e49;border-color:#aedbfa}
-body[data-page] main #app .rv-shelf .rv-grid > article.rv-deck.is-completed{background:#0c303b;border-color:#7cd8c5}
-#app .rv-shelf .rv-deck .rv-passage{color:#9ce9e1;font-weight:650;font-size:16px}
-#app .rv-shelf .rv-deck .vc-complete-badge{background:#c5f6e7;color:#103b34;border:0}
-#app .rv-shelf .rv-deck .vc-item-actions button:focus-visible{outline:3px solid #f7fbff;outline-offset:3px}
-#app .rv-shelf .rv-deck .vc-item-actions button:disabled{opacity:1;background:#223c54;color:#cfdeeb;border-color:#688199}
-#app .rv-shelf .rv-deck .vc-item-name{color:#f3f8ff;line-height:1.4;font-size:19px;text-transform:none}
-#app .rv-deck .vc-item-top,#app .rv-deck small{color:#98e6da;font-size:14px}
-#app .rv-deck .vc-item-actions button.primary,#app .rv-bar #vc-back:hover,#app .rv-deck .vc-item-actions button:hover{background:#ffe3a1;color:#092038;border-color:#ffe3a1}
-@media(max-width:950px){#app .rv-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:640px){#app .rv-grid{grid-template-columns:minmax(0,1fr)}#app .rv-bar>div{display:grid}#app .rv-grid button.rv-tile{gap:6px;padding:15px 18px}#app .rv-tile .rv-land{width:40%}}
-@media(prefers-reduced-motion:reduce){#app .rv-grid .rv-tile:is(:hover,:focus-visible){transform:none;transition:none}}
+#flash-picker .bw-shelf-books button .bw-book-label{font-size:clamp(11px,1.1vw,15px);font-weight:600;letter-spacing:.1em}
+#flash-picker .bw-shelf-books button .bw-book-number{font:400 0/1 Bungee,sans-serif}
+#flash-picker .bw-book-number::after{content:attr(data-display);font-size:clamp(24px,2.5vw,38px)}
+#flash-picker .bw-shelf-books button::after{content:"";position:absolute;left:8px;right:4px;bottom:4px;height:5px;border-radius:2px;background:#fff3d4;box-shadow:0 -1px #99b7c3}
+#flash-picker .bw-shelf-books button[aria-pressed=true]{background:#105b66;color:#fff3d6;border-color:var(--ink);box-shadow:0 3px #203e50,inset 6px 0 #093948,inset 7.5px 0 #59aaa6}
+#flash-picker .bw-shelf-books button[aria-pressed=true]::before{content:"";position:absolute;top:-1px;right:12%;width:17%;height:22%;background:var(--yellow);clip-path:polygon(0 0,100% 0,100% 100%,50% 73%,0 100%)}
+#flash-picker .bw-shelf-books button[aria-pressed=true]::after{background:#ffda89}
+#flash-picker :is(#vol-panel,#cam-panel):has(.bw-shelf) .bw-filters{margin:8px 0 12px}
+#flash-picker .bw-shelf-stages{border-top:1.5px solid #bdc9c6;padding-top:14px}
+#flash-picker .bw-shelf-stages h3{font:400 clamp(19px,1.8vw,27px)/1.3 Bungee,Lexend,sans-serif;color:var(--ink);margin:0 0 14px}
+#flash-picker :is(.bw-shelf-tests,.bw-shelf-parts){display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:10px;margin-bottom:15px}
+#flash-picker .bw-shelf-parts{grid-template-columns:repeat(auto-fit,minmax(135px,1fr))}
+#flash-picker :is(.bw-shelf-tests,.bw-shelf-parts) button{min-height:46px;display:flex;align-items:center;justify-content:center;gap:7px;font:650 15px Lexend,sans-serif;border:1.7px solid #203e50;border-radius:11px;background:#fffdf8;color:#203e50;box-shadow:0 3px #203e50;white-space:normal;transform:none}
+#flash-picker .bw-shelf-tests button[aria-pressed=true]{background:#105b66;color:white;border-color:var(--ink)}
+#flash-picker .bw-shelf-parts button[aria-pressed=true]{background:var(--yellow);color:var(--ink)}
+#flash-picker .bw-shelf-parts .bw-n{width:25px;height:29px;font:700 15px Lexend,sans-serif;display:grid;place-items:center;flex:none;border:1.5px solid #153449;box-shadow:1px 2px #153449;border-radius:5px}
+#flash-picker .bw-shelf-parts .bw-n1{background:#b54c36;color:white}
+#flash-picker .bw-shelf-parts .bw-n2{background:#315e86;color:white}
+#flash-picker .bw-shelf-parts .bw-n3{background:#146958;color:white}
+#flash-picker .bw-shelf-parts .bw-n4{background:#6a5386;color:white}
+#flash-picker{--ink:#0a1738;--yellow:#ffe297;min-width:0;color:var(--ink)}
+#flash-picker .fp-tabs{display:inline-flex;flex-wrap:wrap;max-width:100%;border:3px solid var(--ink);background:#fff6e5;box-shadow:4px 4px var(--ink);padding:4px;gap:4px;border-radius:14px;margin-bottom:18px}
+#flash-picker .fp-tabs button{border-radius:9px;box-shadow:none;transform:none;border:2px solid transparent;background:transparent;color:var(--ink);padding:9px 17px;line-height:1.35;font-weight:700;font-size:clamp(14px,1.15vw,18px)}
+#flash-picker .fp-tabs button[aria-pressed=true]{background:var(--yellow);border-color:var(--ink)}
+#flash-picker .fp-paper{background:#ddeffa;border:2px solid var(--ink);padding:clamp(14px,2vw,26px);box-shadow:6px 7px #91c7e2;color:var(--ink);min-width:0;margin-right:7px}
+#flash-picker #fp-search{display:block;width:100%;margin:14px 0;padding:11px 14px;border:1.5px solid #66829a;border-radius:10px;background:white;color:#11273f;font-size:16px}
+#flash-picker #fp-search::placeholder{color:#496077}
+#flash-picker .bw-shelf-stages h3 small,#flash-picker .fp-row small,#flash-picker .fp-total{font:600 14px/1.4 Lexend,sans-serif;color:#14595c;display:inline-block;margin:0 0 4px}
+#flash-picker .fp-row{display:flex;gap:14px;align-items:center;justify-content:space-between;background:#fffdf8;border:2px solid #203e50;border-radius:14px;box-shadow:0 3px #203e50;padding:16px;overflow-wrap:anywhere}
+#flash-picker .fp-row+.fp-row{margin-top:12px}
+#flash-picker .fp-row h4{font:700 clamp(16px,1.35vw,20px)/1.4 Lexend,sans-serif;margin:0;color:#0a213d}
+#flash-picker .fp-actions{display:flex;flex:none;gap:10px}
+#flash-picker .fp-actions button{background:#10344c;color:#fff;padding:10px 14px;border:2px solid var(--ink);border-radius:0;box-shadow:2px 2px var(--ink);font-size:14px}
+#flash-picker .fp-actions button:first-child{background:var(--yellow);color:var(--ink)}
+#flash-picker button:focus-visible{outline:3px solid #007572;outline-offset:3px}
+#flash-picker button:hover:not(:disabled){filter:brightness(.93)}
+@media(max-width:820px){#flash-picker .fp-row{align-items:stretch;flex-direction:column}#flash-picker .fp-actions{flex-wrap:wrap}#flash-picker .fp-actions button{flex:1 1 120px;padding:10px 6px}#flash-picker .fp-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}#flash-picker .fp-tabs button{padding:8px 3px}}
+@media(max-width:600px){#flash-picker .bw-shelf-books{grid-template-columns:repeat(auto-fit,minmax(56px,1fr));gap:8px}#flash-picker .bw-shelf-books button{height:78px}#flash-picker :is(.bw-shelf-tests,.bw-shelf-parts){grid-template-columns:repeat(auto-fit,minmax(86px,1fr));gap:8px}#flash-picker .bw-shelf-parts button{font-size:13px;padding:8px 5px}}
 </style>
 </head>
 <body data-page="study">
