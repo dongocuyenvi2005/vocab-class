@@ -4,7 +4,7 @@ const $=id=>document.getElementById(id), app=$('w-app');
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clean=v=>String(v??'').trim().replace(/\s+/g,' ');
 const cfg=window.VOCAB_CONFIG||{};
-const classParams=BWShort.params();let teacherClass=classParams.get('class')||classParams.get('studentClass')||'',teacherClassName='';let restoreAssignment=classParams.get('assignment')||'',restoreSlug=classParams.get('lessonSlug')||'';
+const classParams=BWShort.params();let teacherClass=classParams.get('class')||classParams.get('studentClass')||'',teacherClassName='';let restoreAssignment=classParams.get('assignment')||'',restoreSlug=classParams.get('lessonSlug')||'',restoreReview=classParams.get('review')||'';
 const get=(k)=>{try{return JSON.parse(localStorage.getItem(k)||'null');}catch{return null;}};
 const put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true;}catch{return false;}};
 const remove=k=>{try{localStorage.removeItem(k);}catch{}};
@@ -88,8 +88,8 @@ async function studentDashboard(claimed=null){
  if(!classProfile.active&&!p.submissions?.length){loginStudent();return;}
  if(restoreAssignment||restoreSlug){
    const rows=p.assignments||[],a=rows.find(x=>restoreAssignment?x.id===restoreAssignment:BWShort.matchesLesson(x,restoreSlug,rows)),id=a?.id,v=myVersions(id)[0];
-   if(a){restoreAssignment='';restoreSlug='';try{if((!v&&a.published)||(v?.returned_at&&v.rewrite_required))await openWrite(id);else if(v)await openReview(id);else throw Error('Đề chưa mở.');return}catch(e){renderStudent();note(errorText(e),true);return}}
-   restoreAssignment='';restoreSlug='';renderStudent();note('Không tìm thấy bài được giao hoặc bài đã đóng.',true);return;
+   if(a){const review=restoreReview;restoreAssignment='';restoreSlug='';restoreReview='';try{if(review)await openReview(id,review);else if((!v&&a.published)||(v?.returned_at&&v.rewrite_required))await openWrite(id);else if(v)await openReview(id);else throw Error('Đề chưa mở.');return}catch(e){renderStudent();note(errorText(e),true);return}}
+   restoreAssignment='';restoreSlug='';restoreReview='';renderStudent();note('Không tìm thấy bài được giao hoặc bài đã đóng.',true);return;
  }
  renderStudent();
 }
@@ -458,16 +458,22 @@ async function openWrite(id){
   finally{btn.disabled=false;}
  });
 }
-async function openReview(id){
+async function openReview(id,reviewId=''){
  const a=await rpc('bw_writing_prompt',{p_code:identity.code,p_assignment:id});const versions=myVersions(id);
  if(!versions.length)throw Error('Chưa có bài đã nộp.');
- lessonURL({...a,id},classProfile?.class_id,studentHome?.assignments||[]);
+ const selected=reviewId?versions.find(v=>v.id===reviewId):versions[0];
+ if(!selected||(reviewId&&!selected.returned_at))throw Error('Không tìm thấy bài đã trả này.');
  const render=v=>{
+  const url=assignmentLink({...a,id},classProfile?.class_id,studentHome?.assignments||[]);
+  // Preserve the exact reviewed attempt on reload, even when rewriting is open.
+  if(v.returned_at)url.searchParams.set('review',v.id);
+  window.history.replaceState(null,'',url);
   show(header(a.title,'Bài đã nộp · '+taskLabel(a),button('back-student','← Danh sách')+(versions[0].returned_at&&versions[0].rewrite_required?button('rewrite-now','Viết lại và nộp',true):''))+
   '<div class="w-layout"><section class="w-panel"><h2>Đề bài</h2>'+promptHTML(a)+deadlineNote(a)+deadlineStatus(a,versions)+'<h3>Các lần nộp</h3><div class="w-history">'+versions.map(x=>'<button type="button" data-version="'+x.version+'"'+(x.version===v.version?' class="primary"':'')+'>Lần '+x.version+' · '+esc(date(x.submitted_at))+' · '+esc(stateOf(x)[0])+'</button>').join('')+'</div></section><section class="w-panel"><div class="w-actions"><h2 style="margin:0">Bài lần '+v.version+'</h2>'+tag(v)+'</div><p class="w-note">'+words(v.essay)+' từ · '+esc(date(v.submitted_at))+'</p>'+feedbackHTML(v,a)+(v.rewrite_required?'<p class="w-note">Bài này cần được viết lại. Chỉ hoàn thành khi giáo viên xác nhận bản viết lại.</p>':'')+'</section></div>');
   lockPrompt();bind('back-student',()=>run(studentDashboard));bind('rewrite-now',()=>run(()=>openWrite(id)));
   app.querySelectorAll('[data-version]').forEach(b=>b.onclick=()=>render(versions.find(x=>x.version===Number(b.dataset.version))));
- };render(versions[0]);
+  if(v.returned_at)void window.BWNotifications?.markRead(v);
+ };render(selected);
 }
 function teacherLogin(){
  if(teacher){if(confirm('Đăng xuất tài khoản giáo viên?'))run(async()=>{must(await db.auth.signOut());teacher=false;updateTeacherNav();await studentDashboard();});return;}
@@ -1037,11 +1043,11 @@ async function teacherGrade(id,a){
   };
  }).catch(()=>{review.textContent='Không tải được nháp AI hoặc vùng sửa không khớp. Vẫn có thể chấm tay.';});
  rpc('bw_voice_ready',{}).then(ok=>{if(original.isConnected&&ok){cloud=true;setVoice(voice);}}).catch(()=>{});
- form('grade-form',async()=>{if(session)return;if(selection&&(voice!==(editing?.voice||'')||replacement.value!==(editing?.replacement||'')||comment.value!==(editing?.comment||''))&&!apply())return;flushWrite();saveGrade();if(['ta','cc','lr','gra'].some(k=>draft[k]===''))throw Error('Nhập đủ 4 tiêu chí.');if((draft.aiVersion||draft.aiUpgradeApplied)&&!$('ai-approved').checked)throw Error('Hãy kiểm tra và xác nhận bản chấm AI trước khi trả bài.');if(!confirm('Trả bài và điểm cho học sinh? '+(draft.rewrite?'Học sinh sẽ phải viết lại.':'Bài sẽ được đánh dấu hoàn thành.')))return;const b=$('return-button');b.disabled=true;try{await rpc('bw_writing_return_with_upgrade',{p_submission:id,p_ta:Number(draft.ta),p_cc:Number(draft.cc),p_lr:Number(draft.lr),p_gra:Number(draft.gra),p_feedback:draft.feedback,p_band_upgrade:draft.bandUpgrade,p_annotations:pack(draft.annotations),p_rewrite:draft.rewrite});cancelWrite();discardUnused();remove(gradeKey(id));await teacherAssignment(a.id);note('Đã trả bài cho học sinh.');}finally{b.disabled=false;}});
+ form('grade-form',async()=>{if(session)return;if(selection&&(voice!==(editing?.voice||'')||replacement.value!==(editing?.replacement||'')||comment.value!==(editing?.comment||''))&&!apply())return;flushWrite();saveGrade();if(['ta','cc','lr','gra'].some(k=>draft[k]===''))throw Error('Nhập đủ 4 tiêu chí.');if((draft.aiVersion||draft.aiUpgradeApplied)&&!$('ai-approved').checked)throw Error('Hãy kiểm tra và xác nhận bản chấm AI trước khi trả bài.');if(!confirm('Trả bài và điểm cho học sinh? '+(draft.rewrite?'Học sinh sẽ phải viết lại.':'Bài sẽ được đánh dấu hoàn thành.')))return;const b=$('return-button');b.disabled=true;try{await rpc('bw_writing_return_with_upgrade',{p_submission:id,p_ta:Number(draft.ta),p_cc:Number(draft.cc),p_lr:Number(draft.lr),p_gra:Number(draft.gra),p_feedback:draft.feedback,p_band_upgrade:draft.bandUpgrade,p_annotations:pack(draft.annotations),p_rewrite:draft.rewrite});cancelWrite();discardUnused();remove(gradeKey(id));await teacherAssignment(a.id);note('Đã trả bài và gửi thông báo cho học sinh.');}finally{b.disabled=false;}});
 }
 $('go-vocab').onclick=()=>{location.href='/hoc';};
 $('go-classes').onclick=()=>{location.href='/classes';};
-$('go-writing').onclick=()=>{restoreAssignment='';restoreSlug='';run(teacher?teacherDashboard:studentDashboard)};
+$('go-writing').onclick=()=>{restoreAssignment='';restoreSlug='';restoreReview='';run(teacher?teacherDashboard:studentDashboard)};
 $('go-teacher').onclick=()=>run(teacherDashboard);
 $('teacher-login').onclick=teacherLogin;
 (async()=>{

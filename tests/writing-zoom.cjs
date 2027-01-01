@@ -33,6 +33,7 @@ async function openStudent(browser,mobile){
   if(path==='/config.js')return route.fulfill({contentType:'text/javascript',body:"window.VOCAB_CONFIG={url:location.origin,key:'test'}"});
   if(path.startsWith('/rest/v1/rpc/')){
    const name=path.split('/').pop();
+   if(name==='bw_student_notifications')return route.fulfill({json:{items:[],unread:0,total:0,snapshot_at:'2027-01-01T00:00:00Z'}});
    if(name==='bw_class_profile')return route.fulfill({json:{id:'demo',class_id:'30244fd8-bba1-49f5-9893-d9a4ce79e7a7',active:true,name:'Demo'}});
    if(name==='bw_writing_home')return route.fulfill({json:{assignments:tasks,submissions}});
    if(name==='bw_writing_prompt'){

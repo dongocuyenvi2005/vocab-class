@@ -31,7 +31,7 @@ test('background rests under login, menus and typing, and wakes on return',async
    if(path==='/config.js')return r.fulfill({contentType:'text/javascript',body:'window.VOCAB_CONFIG={url:location.origin,key:"fixture"}'});
    if(path.startsWith('/rest/v1/rpc/')){
     const fn=path.split('/').pop();
-    const data={bw_class_list:[{id:'class',name:'IE11'}],bw_class_claim:student,bw_class_profile:student,
+    const data={bw_class_list:[{id:'class',name:'IE11'}],bw_class_claim:student,bw_class_profile:student,bw_student_notifications:{items:[],unread:0,total:0,snapshot_at:"2027-01-01T00:00:00Z"},
      bw_practice_home:[{id:'one',title:'Vol 01 · Test 1 · Part 1 · Example',question_count:10}],bw_cam_dictation:[],
      bw_lis_start:{part:1,topic:'Example',vocab:[{english:'term',meaning:'word'}],seen:[0],
       quiz:[{type:'en_vi',word:'term',options:['A','B','C','D']}]}};

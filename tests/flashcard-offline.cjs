@@ -19,6 +19,7 @@ test('automatic offline Flashcard preparation, cold reload, reconnect and class 
    const name=p.split('/').pop();let body='';for await(const chunk of req)body+=chunk;const a=JSON.parse(body||'{}');
    calls.push({name,...a});
    const send=(data,status=200)=>{res.writeHead(status,{'content-type':'application/json'});res.end(JSON.stringify(data))};
+   if(name==='bw_student_notifications')return send({items:[],unread:0,total:0,snapshot_at:'2027-01-01T00:00:00Z'});
    if(name==='bw_class_profile')return denied?send({code:'P0001',message:'Inactive'},400):send({...learner,decks:assigned});
    if(name==='bw_class_words')return failWords?send({message:'Failed to fetch'},503):send(words(a.p_deck));
    if(name==='bw_flashcard_sync'){
@@ -59,7 +60,7 @@ test('automatic offline Flashcard preparation, cold reload, reconnect and class 
   assert(!calls.some(c=>c.name==='bw_class_study'));
   const assets=await page.evaluate(async()=>{const keys=await caches.keys();return (await (await caches.open(keys.find(k=>k.startsWith('bw-flashcard-shell')))).keys()).map(r=>new URL(r.url).pathname)});
   assert(assets.includes('/hoc')&&assets.includes('/app.js')&&assets.includes('/flashcard-offline.js'));
-  assert(['/bandwing-icon.webp','/mascots/vocabulary.webp','/mascots/video.webp'].every(path=>assets.includes(path)));
+  assert(['/notifications.js','/notifications.css','/bandwing-icon.webp','/mascots/vocabulary.webp','/mascots/video.webp'].every(path=>assets.includes(path)));
   assert(!assets.some(a=>a.startsWith('/rest/')||a==='/practice'||a==='/vocab-video.js'));
   const reloadWords=async()=>{
     const start=calls.length;

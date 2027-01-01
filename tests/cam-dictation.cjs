@@ -33,6 +33,7 @@ async function run(browser,width,teacher=false){
  },{profile,teacher});
  const payload=()=>({audio:source,lines:lines.map((c,i)=>i<done?c:c.slice(0,2)),done,attempt,edition:'unit',translations:translations.slice(0,done),spelling:spellings[done]});
  function response(name,a){
+  if(name==='bw_student_notifications')return {items:[],unread:0,total:0,snapshot_at:'2027-01-01T00:00:00Z'};
   if(name==='bw_class_profile')return profile;
   if(name==='bw_class_list')return [{id:classId,name:profile.class_name}];
   if(name==='bw_practice_home')return rows;
@@ -88,8 +89,8 @@ async function run(browser,width,teacher=false){
   const tiles=await p.locator('#listening-menu button').evaluateAll(buttons=>buttons.map(b=>{
    const s=getComputedStyle(b);return [s.backgroundColor,s.backgroundImage,s.borderTopLeftRadius,s.boxShadow];
   }));
-  assert.deepEqual(tiles.map(t=>t.slice(0,3)),[['rgb(221, 239, 250)','none','0px'],['rgb(205, 233, 223)','none','0px']]);
-  assert(tiles[0][3].includes('rgb(145, 199, 226)')&&tiles[1][3].includes('rgb(131, 183, 168)'));
+  assert.deepEqual(tiles.map(t=>t.slice(0,3)),[['rgb(213, 236, 253)','none','0px'],['rgb(211, 246, 233)','none','0px']]);
+  assert(tiles[0][3].includes('rgb(175, 226, 255)')&&tiles[1][3].includes('rgb(183, 242, 220)'));
   assert(!await p.isVisible('.cam-tabs')&&!await p.isVisible('#vol-panel')&&!await p.isVisible('#cam-panel'));
   await p.click('#lis-exams');await wait('#vol-panel');
   assert.equal(await p.textContent('.w-head h1'),'Làm đề');

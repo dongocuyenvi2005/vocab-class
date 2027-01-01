@@ -11,7 +11,7 @@ const versioned=u=>u.searchParams.has('v')||/^\/vendor\/supabase-[\d.]+\.js$/.te
 const navigation=url=>url.pathname==='/'||/^\/(?:hoc(?:\.html)?\/?|[^/]+\/flashcard\/[^/]+\/?)$/.test(url.pathname);
 const photo=url=>url.origin===self.location.origin&&/^\/flashcard-photos\/[a-z0-9-]+\.webp$/.test(url.pathname);
 const staticFile=url=>url.origin===self.location.origin&&(
- /^\/(?:sidebar|classroom|teacher-nav|short-links|flashcard-photos|flashcard-speech|flashcard-offline|app|retro|teacher|vocab-video|config)\.(?:js|css)$/.test(url.pathname)||
+ /^\/(?:notifications|sidebar|classroom|teacher-nav|short-links|flashcard-photos|flashcard-speech|flashcard-offline|app|retro|teacher|vocab-video|config)\.(?:js|css)$/.test(url.pathname)||
  /^\/(?:lexend|bungee)\.woff2$/.test(url.pathname)||
  /^\/bandwing-icon\.webp$/.test(url.pathname)||
  /^\/retro-snow\.svg$/.test(url.pathname)||

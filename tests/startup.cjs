@@ -13,6 +13,7 @@ const words=Array.from({length:15},(_,i)=>({word:'term'+i,english:'term'+i,meani
 const task={id:'task',task:2,published:true,title:'Essay',prompt:'Sample prompt'};
 function response(name,args){
  switch(name){
+  case 'bw_student_notifications':return {items:[],unread:0,total:0,snapshot_at:'2027-01-01T00:00:00Z'};
   case 'bw_class_list':return [{id:classId,name:'IE11'}];
   case 'bw_class_claim':case 'bw_class_profile':return learner;
   case 'bw_class_study':return {session:'session',words,questions:args.p_quiz?response('ev_quiz',{}):null};
@@ -114,7 +115,7 @@ async function study(browser,mobile){
   assert.equal(await p.getAttribute('#site-menu .brand','href'),'/');
   const oldMenu='#site-menu [data-side="overview"],#site-menu [data-side="results"],#side-scores,#nav-results';
   assert.equal(await p.locator(oldMenu).count(),0);
-  assert.equal(await p.locator('#site-menu .nav > :first-child').innerText().then(x=>x.toLowerCase()),'luyện kỹ năng');
+  assert.equal(await p.locator('#site-menu .nav > .side-section:first-of-type').innerText().then(x=>x.toLowerCase()),'luyện kỹ năng');
   assert.equal(await p.locator('#site-menu .brand img').evaluate(img=>img.complete&&img.naturalWidth===128),true);
   assert(!calls.includes('bw_practice_home'));
   await p.keyboard.press('Escape');

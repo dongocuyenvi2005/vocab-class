@@ -1,0 +1,43 @@
+/* Lamp-gold notifications in the existing dark winter interface. */
+#bw-notification-home[hidden],#bw-notification-menu[hidden],.bwn-count[hidden]{display:none!important}
+#bw-notification-home{position:relative;color:#ffdb8c;flex:none}
+#bw-notification-home svg,#bw-notification-menu svg{width:22px;height:22px;flex:none}
+.bwn-count{display:inline-flex;align-items:center;justify-content:center;min-width:21px;height:21px;padding:0 4px;box-sizing:border-box;border:1px solid #06172a;border-radius:12px;background:#ffcf77;color:#081b2f;font:700 11px/1 Lexend,Arial,sans-serif;white-space:nowrap;text-shadow:none}
+#bw-notification-home .bwn-count,#menu-toggle .bwn-count{position:absolute;inset:-5px -7px auto auto;z-index:1}
+#site-menu #bw-notification-menu{gap:13px;margin:0 0 5px;color:#ffda88}
+#site-menu #bw-notification-menu .bwn-count{margin-left:auto}
+#site-menu #bw-notification-menu+.side-section{margin-top:0;padding-top:12px}
+#bw-notification-dialog{box-sizing:border-box;position:fixed;inset:0;margin:auto;width:min(440px,calc(100vw - 30px));max-width:none;max-height:min(77vh,660px);max-height:min(77dvh,660px);padding:0;border:2px solid #ffcf77;border-radius:12px;background:#081c30;color:#e6eff8;box-shadow:0 16px 55px #0009;font:400 15px/1.45 Lexend,system-ui,sans-serif;text-align:left;overflow:hidden;overscroll-behavior:contain}
+#bw-notification-dialog:not([open]){display:none}
+#bw-notification-dialog[open]{display:flex;flex-direction:column}
+#bw-notification-dialog::backdrop{background:#000e1ba8;backdrop-filter:blur(3px)}
+#bw-notification-dialog .bwn-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:19px 17px 12px}
+#bw-notification-dialog h2{margin:0;color:#ffda8c;font:700 22px/1.2 Lexend,system-ui,sans-serif}
+#bw-notification-dialog #bwn-summary{margin:5px 0 0;color:#b0c7db;font-size:13px}
+#bw-notification-dialog button{font:500 13px/1.2 Lexend,system-ui,sans-serif;color:#ffdc93;background:#153048;border:1px solid #456075;border-radius:6px;min-height:36px;padding:6px 10px;box-shadow:none;transform:none}
+#bw-notification-dialog button:not(:disabled):hover{background:#243e50;border-color:#ffdc93;color:#ffe6b1;box-shadow:none;transform:none}
+#bw-notification-dialog button:disabled{opacity:.45}
+#bw-notification-dialog #bwn-close{flex:none;width:35px;height:35px;padding:0;font:400 25px/1 system-ui,sans-serif}
+#bw-notification-dialog .bwn-controls{display:flex;justify-content:space-between;gap:8px;padding:0 17px 13px;border-bottom:1px solid #344d62}
+#bw-notification-dialog #bwn-status:not(:empty){padding:12px 17px;color:#ffda8c;font-size:13px}
+#bw-notification-dialog #bwn-items{overflow:auto;min-height:0;overscroll-behavior:contain}
+#bw-notification-dialog .bwn-item{display:flex;align-items:flex-start;gap:12px;padding:14px 17px;background:#0d2338;color:#e6eff8;border-bottom:1px solid #29445c;text-decoration:none;min-width:0}
+#bw-notification-dialog .bwn-item:hover{background:#1b364b}
+#bw-notification-dialog .bwn-unread{background:#172e43;box-shadow:inset 3px 0 #ffcf77}
+#bw-notification-dialog .bwn-item-icon{display:grid;place-items:center;width:34px;height:34px;border:1px solid #65737d;background:#10263b;color:#ffcf77;border-radius:7px;flex:none}
+#bw-notification-dialog .bwn-item-icon svg{width:20px;height:20px}
+#bw-notification-dialog .bwn-item-content{display:grid;gap:4px;flex:1;min-width:0;overflow-wrap:anywhere}
+#bw-notification-dialog .bwn-item-content strong{color:#ffdc94;font-size:14px}
+#bw-notification-dialog .bwn-item-content span{font-size:14px}
+#bw-notification-dialog .bwn-item-content small,#bw-notification-dialog time{font-size:12px;color:#b3c8da}
+#bw-notification-dialog .bwn-dot{width:8px;height:8px;flex:none;border-radius:50%;background:#ffcf77;margin-top:5px}
+#bw-notification-dialog .bwn-empty{margin:0;padding:24px 18px;color:#bfd1e0;font-size:14px}
+#bw-notification-dialog :is(button,a):focus-visible{outline:2px solid #ffdc93;outline-offset:-3px}
+@media(max-width:540px){
+ body.bw-notification-student #bar .tools{gap:5px;min-width:0}
+ body.bw-notification-student #bar #account{max-width:100px;padding-inline:8px;min-width:0}
+ body.bw-notification-student #bar #account>span{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+ body.bw-notification-student #bar #account .group{display:none}
+ body.bw-notification-student #bar .round{width:34px;height:34px}
+ body.bw-notification-student #bar #menu{width:26px}
+}

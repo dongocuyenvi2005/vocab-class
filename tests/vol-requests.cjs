@@ -31,6 +31,7 @@ test('VOL full tests reuse the selected study deck and refresh progress safely',
    if(path.startsWith('/rest/v1/rpc/')){
     const method=path.split('/').pop(),id=r.request().postDataJSON().p_assignment;
     const send=json=>r.fulfill({json});
+    if(method==='bw_student_notifications')return send({items:[],unread:0,total:0,snapshot_at:'2027-01-01T00:00:00Z'});
     if(method==='bw_class_profile')return send(profile);
     if(method==='bw_practice_home')return send([...units].reverse());
     if(method==='bw_lis_start'){

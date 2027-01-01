@@ -138,3 +138,8 @@
   Permissions-Policy: microphone=(), camera=()
   Referrer-Policy: same-origin
   X-Frame-Options: SAMEORIGIN
+
+/notifications.js
+  Cache-Control: public, max-age=3600
+/notifications.css
+  Cache-Control: public, max-age=3600
