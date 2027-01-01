@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Speaking | Bandwing IELTS</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#041725">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self' 'wasm-unsafe-eval'; media-src 'self' blob: data:; img-src 'self' data:; worker-src 'self'; font-src 'self' data:; connect-src 'self' blob: https://szjlglfofuqpapoqapmw.supabase.co; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="/bandwing-icon.webp">
+<link rel="stylesheet" href="/retro.css?v=ff33ba3ccd37">
+<link rel="stylesheet" href="/vocab-video.css?v=1be89669a821">
+<link rel="stylesheet" href="/winter/inner.css?v=82e37971bf3e">
+<link rel="stylesheet" href="/winter/cards.css?v=e87ad59a65ec">
+<link rel="stylesheet" href="/speaking.css?v=0d2ed8bd4b5e">
+<link rel="stylesheet" href="/sidebar.css?v=392fdef51fb9">
+<script defer src="/winter/scene.js?v=74dd90adeaa8"></script>
+<script defer src="/winter/inner.js?v=f24e53857fd0"></script>
+<script defer src="/sidebar.js?v=51ec447cd222"></script>
+<script defer src="/vendor/supabase-2.121.0.js"></script>
+<script defer src="/config.js?v=596bfa93b7b2"></script>
+<script defer src="/short-links.js?v=8b54aeb2545b"></script>
+<script defer src="/classroom.js?v=7d9d86fc7f59"></script>
+<script defer src="/teacher-nav.js?v=fa613f664623"></script>
+<script defer src="/shadowing-access.js?v=c5186871c475"></script>
+<script defer src="/speaking.js?v=2f9b69fd5fff"></script>
+</head>
+<body data-page="speaking">
+<button type="button" id="menu-toggle" hidden aria-label="Mở menu" title="Mở menu" aria-haspopup="dialog" aria-controls="site-menu" aria-expanded="false"></button>
+<dialog class="sidebar" id="site-menu" aria-label="Menu Bandwing">
+<div class="side-brand"><button type="button" class="menu-close" aria-label="Đóng menu" title="Đóng menu"></button><a class="brand bandwing-brand" href="/" aria-label="Về trang chủ Bandwing IELTS"><img src="/bandwing-icon.webp" width="40" height="40" alt=""><span>Bandwing <b>IELTS</b></span></a></div>
+<nav class="nav" aria-label="Điều hướng">
+<a data-side="overview" href="/">Tổng quan</a>
+<button type="button" data-side="results" id="side-results" hidden>Kết quả</button>
+<div class="side-section">Luyện kỹ năng</div>
+<a data-side="listening" href="/practice?skill=listening">Listening</a>
+<a data-side="reading" href="/practice?skill=reading">Reading</a>
+<a data-side="writing" href="/writing">Writing</a>
+<a data-side="speaking" aria-current="page" href="/speaking">Speaking</a>
+<div class="side-section">Bổ trợ</div>
+<a data-side="vocab" href="/hoc">Từ vựng</a>
+<a data-side="foundation" id="nav-foundation" hidden href="/foundation">Foundation</a>
+</nav>
+<div class="sidebottom"><button data-side="logout" id="switch-person" type="button">Đổi học sinh / Đăng xuất</button></div>
+</dialog>
+
+<main>
+<div id="app">
+  <section id="gate" aria-label="Vào Speaking">
+    <div id="signin"><h2>Đang xác nhận lớp…</h2></div>
+    <p id="problem" role="alert"></p>
+    <button id="refresh" hidden>Thử lại</button>
+    <noscript>Hãy bật JavaScript để mở bài học.</noscript>
+  </section>
+  <div id="lesson" hidden>
+    <div class="head vc-head">
+      <h1 lang="en">Speaking</h1>
+      <div class="vc-head-right"><small id="room"></small><small id="sync" role="status"></small></div>
+    </div>
+    <section id="modes" class="vc-catalog vc-hub" aria-label="Luyện nói" hidden>
+      <div class="vc-hub-grid">
+        <a class="vc-mode vc-mode-video" id="shadowingMode" href="/speaking/shadowing">
+          <span class="vc-mode-copy">
+            <strong lang="en">Shadowing</strong>
+            <small>Nghe video và nói theo từng câu</small>
+          </span>
+          <span class="vc-mode-arrow" aria-hidden="true">→</span>
+        </a>
+      </div>
+    </section>
+    <section id="catalog" class="vc-catalog" aria-labelledby="catalogTitle" hidden>
+      <div class="vc-list-head">
+        <div><h2 id="catalogTitle" lang="en">Shadowing</h2><small id="counts"></small></div>
+        <a id="vc-back" href="/speaking">← Speaking</a>
+      </div>
+      <div class="vc-item-grid" id="videos"></div>
+    </section>
+  </div>
+</div>
+</main>
+<template id="videoCard">
+  <article class="vc-item vc-video-item">
+    <a class="video-open">
+      <span class="still">
+        <img width="256" height="144" alt="" loading="lazy">
+        <span class="vc-number"></span><span class="duration"></span>
+      </span>
+      <div class="video-copy">
+        <h3 class="vc-item-name" lang="en"></h3>
+        <div class="vc-meta"></div>
+        <div class="progress">
+          <span class="position"></span><span class="passed"></span>
+          <progress aria-label="Số câu đã đạt"></progress>
+        </div>
+        <span class="vc-video-cta"><span class="action"></span><span aria-hidden="true">→</span></span>
+      </div>
+    </a>
+    <details>
+      <summary></summary>
+      <ol></ol>
+    </details>
+  </article>
+</template>
+</body>
+</html>

@@ -175,6 +175,8 @@ body:has(#menu-toggle:not([hidden])) header .brand{margin-left:56px}
 #problem{color:#ffb69b}
 #identity,#staff{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
 #identity{min-height:25px;margin:0 0 10px}
+#catalogBack{display:inline-flex;align-items:center;min-height:40px;padding:5px 10px;border:1px solid var(--line);color:var(--gold);background:var(--panel);text-decoration:none}
+#catalogBack:hover,#catalogBack:focus-visible{border-color:var(--gold);text-decoration:underline}
 #room{overflow-wrap:anywhere}
 #sync{margin-left:auto;color:var(--mint);font-size:12px}
 #sync.warn{color:var(--coral)}

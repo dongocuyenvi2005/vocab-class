@@ -72,8 +72,8 @@ window.BWShadow=(()=>{
     const sync=snapshot=>B.rpc(db,'bw_shadowing_progress',{p_code:p.code,p_class:p.class_id,p_snapshot:snapshot});
     const currentUser=()=>teacher||B.get()?.code===p.code;
     function stopSession(){
-      active=false;clearTimeout(clock);suspend();by('report').close();by('site-menu').close();
-      by('menu-toggle').hidden=by('guide').hidden=by('snowbtn').hidden=true;
+      active=false;clearTimeout(clock);suspend();by('report')?.close();by('site-menu')?.close();
+      for(const id of ['menu-toggle','guide','snowbtn'])if(by(id))by(id).hidden=true;
       by('lesson').inert=true;
       error('Phiên hoặc tiến độ đã thay đổi. Tải lại để tiếp tục đúng lớp và đúng lượt.');
     }
@@ -198,12 +198,13 @@ window.BWShadow=(()=>{
     retry.onclick=read;
     by('reportBtn').onclick=()=>{suspend();report.showModal();if(!retry.disabled)void read()};
   }
-  async function open(suspend){
+  async function open(suspend,area='shadowing'){
+    const player=area==='shadowing', title=area==='speaking'?'Speaking':'Shadowing';
     const cfg=window.VOCAB_CONFIG;
     const db=window.supabase.createClient(cfg.url,cfg.key,{auth:{storageKey:authKey,persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
     const params=BWShort.params(),staff=params.get('mode')==='teacher'||params.has('class'),target=B.linkClass();
-    if(location.pathname.includes('/shadowing/')&&location.pathname!=='/shadowing/'&&!BWShort.classID(location.pathname.split('/')[1])){
-      error('Link lớp chưa đúng. Mở Shadowing từ trang chủ Bandwing.');return;
+    if(player&&location.pathname.includes('/shadowing/')&&location.pathname!=='/shadowing/'&&!BWShort.classID(location.pathname.split('/')[1])){
+      error('Link lớp chưa đúng. Hãy mở Speaking từ trang chủ Bandwing.');return;
     }
     const fail=()=>{suspend();location.reload()};
     window.addEventListener('storage',e=>{
@@ -218,10 +219,10 @@ window.BWShadow=(()=>{
       if(!target&&!params.has('class')){
         const classes=must(await db.from('bw_classes').select('id,name,active').order('name'));
         const host=by('signin'),label=document.createElement('h2');
-        label.textContent='Chọn lớp · Shadowing';host.replaceChildren(label);
+        label.textContent='Chọn lớp · '+title;host.replaceChildren(label);
         for(const c of classes){
           const a=document.createElement('a');a.className='outline';a.textContent=c.name+(c.active?'':' · Đã ẩn');
-          a.href=BWTeacher.links(c.id).shadowing;host.append(a);
+          a.href=BWTeacher.links(c.id)[area];host.append(a);
         }
         return;
       }
@@ -229,7 +230,7 @@ window.BWShadow=(()=>{
       if(!room)return;
       p={class_id:room.id,id:session.user.id,class_name:room.name};
       teacher=true;
-      BWTeacher.mount(db,room,'shadowing');
+      BWTeacher.mount(db,room,'speaking');
     }else{
       if(staff){location.replace('/?role=teacher');return}
       const cached=B.get();
@@ -240,18 +241,29 @@ window.BWShadow=(()=>{
       if(!p?.active||!B.matchesLinkClass(p)){
         if(p&&!p.active)B.clear();
         p=await new Promise((resolve,reject)=>B.login(db,by('signin'),resolve,notify,
-          target&&target!==cached?.class_id?{}:B.get(),{submitLabel:'Vào bài Shadowing'}).catch(reject));
+          target&&target!==cached?.class_id?{}:B.get(),{submitLabel:player?'Vào bài Shadowing':'Vào '+title}).catch(reject));
       }
       if(!p?.id||!p.active||!p.roster_id||!p.class_id||!B.matchesLinkClass(p)||B.get()?.code!==p.code){
         error('Hãy đăng nhập đúng lớp và cho phép trình duyệt lưu phiên.');return;
       }
       by('switch-person').onclick=()=>{suspend();B.clear();location.replace('/')};
     }
-    const context=await store(db,p,teacher,suspend);
-    if(teacher)bindStaff(db,room,suspend);
+    const withinClass=path=>target?B.studentLink(path,p.class_id).href:path;
+    const urls=teacher?BWTeacher.links(p.class_id):{
+      speaking:withinClass('/speaking'),shadowingCatalog:withinClass('/speaking/shadowing'),
+      shadowing:'/'+BWShort.classToken(p.class_id)+'/shadowing/heforshe'
+    };
+    // The skill picker has no need for lesson data. Only the player loads media.
+    const context=area==='speaking'?null:await store(db,p,teacher,suspend);
+    document.querySelector('[data-side="speaking"]').href=urls.speaking;
+    if(teacher&&player)bindStaff(db,room,suspend);
+    if(player){
+      by('catalogBack').href=urls.shadowingCatalog;
+      by('catalogBack').addEventListener('click',suspend);
+    }
     by('room').textContent=teacher?p.class_name:p.name+' · '+p.class_name;
     by('gate').hidden=true;by('signin').replaceChildren();by('lesson').hidden=false;by('menu-toggle').hidden=false;
-    return context;
+    return player?context:{urls,teacher,progress:context?.read()};
   }
   return {open,error,parts,partFor};
 })();

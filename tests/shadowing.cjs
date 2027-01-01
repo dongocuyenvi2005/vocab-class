@@ -40,8 +40,8 @@ test('all class aliases and future class IDs open the right lesson',()=>{
    assert(short.classID(room));
    assert.equal(short.params().get('studentClass'),short.classID(room));
  }
- for(const page of ['hoc','practice','foundation','writing'])assert.match(file(page+'.html'),/data-side="speaking".*shadowing/);
- assert.equal(file('index.html').split('href="/shadowing"').length-1,2);
+ for(const page of ['hoc','practice','foundation','writing','shadowing','speaking'])assert.match(file(page+'.html'),/data-side="speaking".*\/speaking.*>Speaking</);
+ assert.equal(file('index.html').split('href="/speaking"').length-1,2);
  assert.match(file('_redirects'),/\/:class\/shadowing\/heforshe \/shadowing 200/);
 });
 test('offline queue, retries, new attempts and teacher separation',async()=>{
@@ -207,4 +207,41 @@ test('reload, resume, rewind limits, legacy listening and old partial practice',
  assert.equal(full.state().idx,4);assert.equal(full.state().turn,4);
  assert.equal(full.state().mode,'paused');
  await full.prepare(false);assert.equal(full.v.currentTime,speech[69].a);
+});
+
+test('Speaking opens a catalog before a video and never loads the player on either menu',()=>{
+ const hub=file('speaking.html');
+ assert.match(hub,/id="shadowingMode" href="\/speaking\/shadowing"/);
+ assert.doesNotMatch(hub,/shadowing\.js|heforshe-part-|<video\b/);
+ assert.match(file('_redirects'),/^\/speaking\/shadowing \/speaking 200$/m);
+ assert.match(file('shadowing.html'),/id="catalogBack" href="\/speaking\/shadowing"/);
+ assert.match(file('classes.js'),/skill\('speaking','Speaking'/);
+ assert.match(file('home/access.js'),/'\/speaking':'Speaking'/);
+ const ctx={window:{addEventListener(){}},BWClass:{esc:x=>x},URLSearchParams,location:{search:''},URL,btoa,atob};
+ for(const js of ['short-links.js','teacher-nav.js'])vm.runInNewContext(file(js),ctx);
+ for(const name of ['ie9','ie10','ie11','ie13','teacher']){
+  const id=ctx.window.BWShort.classID(name),links=ctx.window.BWTeacher.links(id);
+  for(const [key,url] of Object.entries({speaking:'/speaking',shadowingCatalog:'/speaking/shadowing',shadowing:'/shadowing'})){
+    assert.equal(links[key],url+'?mode=teacher&class='+id);
+  }
+ }
+});
+test('Video card uses the next unfinished turn, including old full-listening records',()=>{
+ const window={};vm.runInNewContext(access,{window});
+ const js=file('speaking.js');
+ const state=vm.runInNewContext(js.slice(js.indexOf('const time='),js.indexOf('function card('))+';videoState');
+ const {parts,partFor}=window.BWShadow;
+ const check=(passed,played)=>state({passed,played,tries:passed},parts,partFor);
+ assert.equal(check(0,0).action,'Học ngay');
+ assert.equal(check(0,5).position,'Đoạn 1 · Nghe từ 0:05');
+ assert.equal(check(19,86).position,'Đoạn 2 · Nghe từ 0:00');
+ assert.equal(check(23,176).position,'Đoạn 2 · Câu 5/18');
+ assert.equal(check(0,684.12).completed,false);
+ assert.equal(check(0,684.12).position,'Đoạn 1 · Câu 1/19');
+ for(const part of parts){
+  assert.equal(check(part.first,part.to).part.index,part.index);
+  assert.equal(check(part.until-1,part.to).action,'Tiếp tục');
+ }
+ assert.equal(check(146,684.12).action,'Xem lại');
+ assert.equal(check(146,684.12).completed,true);
 });
