@@ -4,7 +4,7 @@
   const dialog=$('access'), authKey='vocab-class-auth-v1';
   if(!dialog)return;
   const must=r=>{if(r.error)throw r.error;return r.data};
-  let db, user=null, staff=false, version=0;
+  let db, user=null, staff=false;
   function client(){
     const cfg=window.VOCAB_CONFIG;
     return window.supabase.createClient(cfg.url,cfg.key,{auth:{
@@ -37,26 +37,24 @@
     }
   });
 
-  const campus=$('campus'), title=$('welcome'), account=$('account'), choice=$('class-choice');
+  const campus=$('campus'), title=$('welcome'), account=$('account');
   const staffForm=$('staff-form'), student=$('student-form'), message=$('access-error');
   const preferStaff=new URLSearchParams(location.search).get('role')==='teacher';
   if(preferStaff)history.replaceState(null,'','/'+location.hash);
   const say=text=>{message.textContent=text||''};
   function show(panel,label){
-    version++;
     say('');
     title.textContent=label;
-    for(const name of ['checking','sign-in','account-info','class-choice','retry'])$(name).hidden=name!==panel;
+    for(const name of ['checking','sign-in','account-info','retry'])$(name).hidden=name!==panel;
     $('dismiss').hidden=!user;
     if(!dialog.open)dialog.showModal();
     title.focus({preventScroll:true});
   }
   dialog.addEventListener('cancel',e=>{if(!user)e.preventDefault()});
   $('dismiss').onclick=()=>dialog.close();
-  dialog.addEventListener('close',()=>{version++;if(!user&&!dialog.open)dialog.showModal()});
+  dialog.addEventListener('close',()=>{if(!user&&!dialog.open)dialog.showModal()});
   function enter(p){
     user=p;
-    $('staff-beyond')?.remove();
     if(p.teacher){
       const beyond=/^#beyond(?:-(history|(?:reading|watch-and-catch)(?:\/history)?))?$/.exec(location.hash);
       if(beyond){
@@ -64,10 +62,9 @@
       }
       const jump=/^#history-(8|10|11)(?:-(video|reading))?$/.exec(location.hash);
       if(jump){location.replace('/history?bai='+jump[1]+(jump[2]?'#'+jump[2]:''));return}
-      const link=document.createElement('a');
-      link.id='staff-beyond';link.href='/beyond';
-      link.textContent='Beyond IELTS';
-      $('nav').insertBefore(link,$('nav').querySelector('[data-dialog="help"]'));
+      // Keep the home skill grid locked until the teacher picks a class.
+      location.replace('/classes');
+      return;
     }
     staffForm.reset();
     student.replaceChildren();
@@ -106,7 +103,6 @@
     }
   }
   function signIn(teacher){
-    $('staff-beyond')?.remove();
     user=null;
     campus.inert=true;
     show('sign-in','Đăng nhập Bandwing');
@@ -145,37 +141,10 @@
       account.removeAttribute('title');account.removeAttribute('aria-label');
       account.classList.remove('online');
       $('checking').textContent='';
-      choice.replaceChildren();
       signIn(!!teacher);
     }catch{say('Chưa đăng xuất được. Vui lòng thử lại.')}
     finally{$('leave').disabled=false}
   };
-  // Teacher dashboards require a class in the URL. Keep the selected skill
-  // while choosing it instead of sending every link to the classes dashboard.
-  document.addEventListener('click',async e=>{
-    const a=e.target.closest('a');
-    if(!user?.teacher||!a||a.origin!==location.origin||!['/practice','/writing','/speaking','/hoc','/foundation'].includes(a.pathname)||a.closest('#class-choice'))return;
-    e.preventDefault();
-    if($('sheet').open)$('sheet').close();
-    const url=new URL(a.href);
-    const label=url.searchParams.get('skill')||{'/writing':'Writing','/speaking':'Speaking','/hoc':'Học từ','/foundation':'Foundation'}[a.pathname];
-    show('class-choice','Chọn lớp · '+label[0].toUpperCase()+label.slice(1));
-    const token=version;
-    choice.textContent='Đang tải lớp…';
-    try{
-      const rows=must(await db.from('bw_classes').select('id,name,active').order('name'));
-      if(version!==token)return;
-      choice.replaceChildren();
-      for(const c of rows){
-        if(a.pathname==='/foundation'&&!B.foundationAllowed(c))continue;
-        const link=document.createElement('a');
-        url.searchParams.set('class',c.id);url.searchParams.set('mode','teacher');
-        link.href=url.href;link.className='entry';link.textContent=c.name+(c.active?'':' · Đã ẩn');
-        choice.append(link);
-      }
-      if(!choice.childElementCount)choice.textContent='Chưa có lớp phù hợp.';
-    }catch{if(version===token)choice.textContent='Chưa tải được lớp. Hãy đóng và chọn lại kỹ năng.'}
-  });
   async function start(){
     show('checking','Bandwing IELTS');
     try{
