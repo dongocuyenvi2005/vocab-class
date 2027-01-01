@@ -1059,5 +1059,29 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
       try{rec.acceptWaveformFloat(pcm,rate)}catch(e){end(e)}
     });
   }
-  globalThis.BWASR={ready,transcribe};
+  // One streaming decoder per take. A pause can commit a segment before
+  // the microphone stops. Only the tail of the transcript is provisional.
+  function listen(rate,phrases,update){
+    if(!model?.ready)return;
+    const rec=new model.KaldiRecognizer(rate,JSON.stringify(phrases));
+    let closed=false,prefix='';
+    function stop(){
+      if(closed)return;
+      closed=true;
+      try{rec.remove()}catch{}
+    }
+    rec.on('error',stop);
+    rec.on('result',m=>{
+      if(closed)return;
+      prefix=(prefix+' '+(m.result.text||'')).trim();
+      update(prefix);
+    });
+    rec.on('partialresult',m=>{
+      if(!closed)update((prefix+' '+(m.result.partial||'')).trim());
+    });
+    return {stop,push(pcm){
+      if(!closed)try{rec.acceptWaveformFloat(pcm,rate)}catch{stop()}
+    }};
+  }
+  globalThis.BWASR={ready,transcribe,listen};
 })();

@@ -217,7 +217,51 @@ function setPractice(t,d){
  $('title').textContent=t;$('description').textContent=d;$('reply').replaceChildren()
 }
 function prompt(icon,t){const p=document.createElement('p');p.className='prompt';p.innerHTML=ic(icon)+'<span>'+t+'</span>';$('reply').append(p)}
+let liveMic=null,repairIndex=-1
+// Align in reading order, preferring the first occurrence of a repeated word.
+// A skipped word must not move the highlights for the rest of the line.
+function liveMatches(ref,heard){
+ const n=ref.length,m=heard.length,ok=new Set()
+ const same=(i,j)=>ref[i]===heard[j]||closeWord(ref[i],heard[j])
+ const dp=Array.from({length:n+1},()=>new Uint16Array(m+1))
+ for(let i=n-1;i>=0;i--)for(let j=m-1;j>=0;j--)
+  dp[i][j]=same(i,j)?1+dp[i+1][j+1]:Math.max(dp[i+1][j],dp[i][j+1])
+ for(let i=0,j=0;i<n&&j<m;){
+  if(same(i,j)){ok.add(i++);j++}
+  else if(dp[i][j+1]>=dp[i+1][j])j++
+  else i++
+ }
+ return ok
+}
+function liveCaption(r,focus){
+ const line=$('english'),ref=words(r.en),parts=[]
+ const index=ref[repairIndex]===focus?repairIndex:ref.indexOf(focus)
+ let start=0,last=null
+ line.replaceChildren()
+ for(const piece of r.en.split(/(\s+)/)){
+  if(!piece.trim()){line.append(piece);continue}
+  const span=document.createElement('span')
+  span.textContent=piece
+  const end=start+words(piece).length
+  parts.push({span,start,end});line.append(span);start=end
+ }
+ function paint(text){
+  if(last===text)return
+  last=text
+  const heard=words(text.replace(/\bmuscle lee\b/gi,'muscly'))
+  const ok=focus?new Set(ref.keys()):liveMatches(ref,heard)
+  if(focus&&!heard.some(w=>w===focus||closeWord(focus,w)))ok.delete(index)
+  for(const {span,start,end} of parts){
+   let matched=end>start
+   for(let i=start;i<end;i++)if(!ok.has(i))matched=false
+   span.classList.toggle('heard',matched)
+  }
+ }
+ paint('')
+ return paint
+}
 function cancelCapture(){
+ liveMic?.stop();liveMic=null
  recordId++
  if(work){work.onaudioprocess=null;work.disconnect();work=null}
  if(source){source.disconnect();source=null}
@@ -241,7 +285,7 @@ function voiceLoader(){
   if(!window.BWASR)await new Promise((yes,no)=>{
    const script=document.createElement('script')
    script.onload=yes;script.onerror=()=>{script.remove();no(new Error('engine'))}
-   script.src=dir+'engine.js?v=efd1317b25e5';document.head.appendChild(script)
+   script.src=dir+'engine.js?v=f7a2b1d5fcd1';document.head.appendChild(script)
   })
   const chunks=new Array(files.length)
   let next=0,got=0
@@ -482,7 +526,7 @@ function capture(focus=''){
  if(focus)setPractice('Nói lại “'+focus+'”','Em chỉ cần đọc từ này. Các từ còn lại đã khớp.')
  else setPractice('Đến lượt em','Đọc trọn câu tiếng Anh. Máy sẽ tự dừng khi em ngừng nói.')
  overlay('mic','Mời em nói',focus?'Chỉ đọc “'+focus+'”':'Đang nghe…');$('levels').firstChild.style.width='0%'
- prompt('wave','Cứ nói tự nhiên. Em có thể dừng thu sớm nếu đã nói xong.')
+ prompt('wave','Từ máy nghe được sẽ chuyển xanh. Từ còn trắng là từ máy chưa nhận ra.')
  actions(['finish','Em đã nói xong','stop',()=>finish()],['repeat','Nghe lại mẫu','replay',sample,'outline'],['pause','Tạm dừng','pause',()=>pauseLesson(),'secondary'])
  hint('mic','Máy chỉ kiểm tra từ nhận diện được, không chấm điểm phát âm.')
  controls()
@@ -491,6 +535,13 @@ function capture(focus=''){
  if(rect.top<0||rect.bottom>window.innerHeight)panel.scrollIntoView({block:'nearest'})
  const rate=context.sampleRate,r=row(),blocks=[]
  let total=0,heard=0,loud=0,done=false
+ const paint=liveCaption(r,focus)
+ // Preview is optional and never advances the lesson or changes the final check.
+ try{
+  liveMic=BWASR.listen?.(rate,nearbyPhrases(c.list,prog.passed,true),text=>{
+   if(!done&&take===recordId&&state==='rec')paint(text)
+  })
+ }catch{liveMic=null}
  const max=Math.max(11,(r.b-r.a)*2.6+3),gap=focus?1:(r.a>348.5&&r.a<351)?2.85:1.55
  const finish=()=>{
   if(done||recordId!==take)return
@@ -513,6 +564,7 @@ function capture(focus=''){
    for(let k=0;k<x.length;k++)energy+=x[k]*x[k]
    const rms=Math.sqrt(energy/x.length)
    blocks.push(x.slice());total+=x.length
+   liveMic?.push(blocks.at(-1))
    const secs=total/rate
    $('levels').firstChild.style.width=Math.min(100,rms*620)+'%'
    $('pulse').style.setProperty('--size',Math.min(17,5+rms*82)+'px')
@@ -548,6 +600,8 @@ function misses(result,focus){
  // offers a repair. The capability lives in this retry button, never in storage.
  const word=focus||(result.changes===1&&missing.length===1&&result.n>=3?missing[0]:'')
  if(word){
+  if(!focus)repairIndex=[...result.wrong][0]
+  liveCaption(row(),word)
   overlay('replay','Thử lại “'+word+'”','Các từ khác đã khớp')
   setPractice('Còn một từ','Em có thể đọc riêng từ “'+word+'” hoặc nói lại cả câu.')
  }else{
@@ -586,6 +640,7 @@ async function evaluateVoice(samples,focus=''){
   if(!txt.trim()&&!res.match)return noSpeech(focus)
   prog.tries++
   if(!res.match){save(true);misses(res,focus);return}
+  liveCaption(r,'')(r.en)
   prog.passed++;save(true);state='pass'
   if(!row())return done()
   if(prog.passed===part.until)return nextPart()

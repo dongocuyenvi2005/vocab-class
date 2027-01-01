@@ -123,9 +123,9 @@ test('partial shadowing saved locally, restored after reload and synced without 
 // recognition output. Media decoding and actual voice matching are separate.
 function harness(initial={}){
  let data={played:0,finished:false,passed:0,tries:0,...initial},timer,frame,heardText='',work;
- const passes=[];
+ const passes=[],streams=[];
  const nodes=new Map(),track={stop(){this.stopped=true}};
- const make=()=>({classList:{toggle(){}},style:{},children:[],append(...a){this.children.push(...a)},
+ const make=()=>({classList:{toggle(key,on){this[key]=on}},style:{},children:[],append(...a){this.children.push(...a)},
    replaceChildren(){this.children=[]},querySelector(){return {}},setAttribute(){},addEventListener(){},
    getBoundingClientRect(){return {top:10}},getContext(){return {clearRect(){}}}});
  const get=id=>{if(!nodes.has(id))nodes.set(id,make());return nodes.get(id)};
@@ -139,7 +139,7 @@ function harness(initial={}){
  const env={window:w,AudioContext:w.AudioContext,document:{createElement:make,getElementById:get,querySelectorAll:()=>[],addEventListener(){}},
   innerWidth:1200,matchMedia:()=>({matches:true}),requestAnimationFrame:f=>frame=f,cancelAnimationFrame:()=>{frame=null},
   setTimeout:f=>timer=f,clearTimeout:()=>{timer=null},navigator:{mediaDevices:{getUserMedia:async()=>({getTracks:()=>[track]})}},
-  BWASR:{transcribe:async(audio,rate,phrases)=>{passes.push({audio,rate,phrases});return typeof heardText==='function'?heardText(phrases):heardText}}};
+  BWASR:{listen(rate,vocab,emit){const mic={emit,push(){},stop(){this.closed=true}};streams.push(mic);return mic},transcribe:async(audio,rate,phrases)=>{passes.push({audio,rate,phrases});return typeof heardText==='function'?heardText(phrases):heardText}}};
  vm.runInNewContext(access,env);
  const v=get('v');v.pause=()=>v.paused=true;v.play=async()=>{v.paused=false};get('rate').value='1';
  const storage={read:()=>data,write:x=>{data={...x}},restart:()=>data={played:0,finished:false,passed:0,tries:0}};
@@ -152,7 +152,7 @@ function harness(initial={}){
  vm.runInNewContext(player.replace('resize();snow()',inject),env);
  const api=w.test;
  api.openSpeech();
- return {v,get,data:()=>data,track,passes,...api,
+ return {v,get,data:()=>data,track,passes,streams,...api,
    action:id=>get('controls').children.find(b=>b.id===id),
    record:async(text,loud=true)=>{
     heardText=text;
@@ -337,3 +337,22 @@ test('a suspected omitted word is checked without giving the recognizer a predic
  await h.action('retry').onclick();await h.record(speech[0].en);
  assert.equal(h.data().passed,1);assert.equal(h.data().tries,2);
 });
+
+test('live subtitles follow revisions, omissions and repairs without granting credit',async()=>{
+ const h=harness({played:86});await h.prepare(true)
+ const mic=h.streams[0],green=()=>h.get('english').children.filter(s=>s.classList?.heard).map(s=>s.textContent)
+ mic.emit('today we are');assert.deepEqual(green(),['Today,','we','are'])
+ mic.emit('today');assert.deepEqual(green(),['Today,'])
+ mic.emit('today we are launching a campaign he for')
+ assert.deepEqual(green(),['Today,','we','are','launching','a','campaign'])
+ mic.emit('today we are launching a campaign he for she')
+ assert.deepEqual(green(),['Today,','we','are','launching','a','campaign','HeForShe.'])
+ assert.equal(h.get('vietnamese').textContent,speech[0].vi)
+ mic.emit(speech[0].en);assert.equal(green().length,8);assert.equal(h.data().passed,0)
+ await h.record(speech[0].en.replace('called',''))
+ assert(mic.closed);await h.action('repair').onclick()
+ mic.emit(speech[0].en);assert.equal(green().length,7)
+ h.streams[1].emit('campaign');assert.equal(green().length,7)
+ h.streams[1].emit('called');assert.equal(green().length,8)
+ h.suspend();assert(h.streams[1].closed);assert.equal(h.data().passed,0)
+})

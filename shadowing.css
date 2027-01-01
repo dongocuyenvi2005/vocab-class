@@ -209,3 +209,5 @@ body:has(#menu-toggle:not([hidden])) header .brand{margin-left:56px}
 #totalPass{color:var(--muted);font-size:13px}
 #report{width:min(94vw,775px)}
 @media(max-width:570px){#partMeter{gap:9px;font-size:13px;flex-wrap:wrap;margin:0;padding:6px 0 10px}#marks{order:3;flex-basis:100%;gap:4px}#totalPass{margin-left:auto;font-size:12px}#marks i{height:4px}}
+
+#english .heard{color:var(--mint);text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:.17em}
