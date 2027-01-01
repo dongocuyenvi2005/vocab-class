@@ -87,7 +87,9 @@ select{appearance:auto;color:white;background:#0c293f;border:1px solid #476276;p
 #rate{font-size:13px}
 #cc{flex:none;padding:0 1px;min-width:44px;color:var(--mint);font-size:13px}
 #cc[aria-pressed=false]{color:var(--muted)}
-#captions{display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center;gap:6px;padding:15px 19px 18px;flex:auto;min-height:109px}
+#cc:disabled[aria-pressed=true]{opacity:1}
+#captions{display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center;gap:6px;padding:15px 19px 18px;flex:1 0 auto;min-height:109px;scroll-margin-top:min(22vh,165px);scroll-margin-bottom:12px}
+#captions p{max-width:100%;overflow-wrap:anywhere;text-wrap:pretty}
 #english{color:#fffbf1;font-size:clamp(18px,1.5vw,23px);line-height:1.46}
 #vietnamese{font-size:15px;color:#accad9}
 .right{padding:23px 24px 20px}

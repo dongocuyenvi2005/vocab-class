@@ -98,8 +98,36 @@ const dict={"i'm":"i am","we're":"we are","you're":"you are","they're":"they are
 function words(text){
  return text.toLowerCase().replaceAll('’',"'").replace(/15\.5\b/g,'fifteen point five').replace(/%/g,' percent').replace(/\bshe's been\b/g,'she has been').replace(/\bits kind\b|\bit's kind\b/g,'its kind').replace(/[^a-z0-9']+/g,' ').trim().split(/\s+/).filter(Boolean).flatMap(w=>{w=w.replace(/^'+|'+$/g,'');return (Object.hasOwn(dict,w)?dict[w]:w).split(' ')}).filter(Boolean)
 }
+// The local model transcribes homophones as different spellings. Only use
+// these pairs when the whole utterance still has the expected order and length.
+const sounds=new Map()
+for(const group of ['to too two','for four','their there','right write','no know','one won','our hour','seen scene','by buy','hear here','role roll','male mail','effect affect','whether weather','be bee','peace piece','passed past']){
+ const set=new Set(group.split(' '))
+ for(const word of set)sounds.set(word,set)
+}
+function closeWord(want,got){
+ if(sounds.get(want)?.has(got))return true
+ if(want==='called')return ['call','cold','cooled'].includes(got)
+ // A weak final /t/ or /d/ may disappear in connected speech.
+ return want.length>=5&&want.endsWith('ed')&&(got===want.slice(0,-1)||got===want.slice(0,-2)||got===want.slice(0,-3)&&want.at(-3)===want.at(-4))
+}
+function nearbyPhrases(lines,index,isolated=false){
+ const start=Math.max(0,Math.min(index-3,lines.length-7))
+ const nearby=lines.slice(start,start+7).flatMap(r=>[r.en,r.alt].filter(Boolean))
+ if(isolated){
+  // No expected word order for a missing token or a single-word retry.
+  const vocab=nearby.flatMap(words)
+  if(vocab.includes('muscly'))vocab.push('muscle lee')
+  return [...new Set([...vocab,'call','time','change','one','no','yes','not','work','go','[unk]'])]
+ }
+ const phrases=nearby.flatMap(text=>[
+  words(text).join(' '),text.toLowerCase().replaceAll('’',"'").replace(/[^a-z0-9']+/g,' ').trim()
+ ])
+ // The bundled model has no 'muscly' entry. Its two sounds are in the vocabulary.
+ return [...new Set([...phrases.map(s=>s.replace(/\bmuscly\b/g,'muscle lee')),'[unk]'])]
+}
 function compareText(r,heard){
- const h=words(heard)
+ const h=words(heard.replace(/\bmuscle lee\b/gi,'muscly')).filter(w=>!['um','uh','erm'].includes(w))
  let best
  for(const s of [r.en,r.alt].filter(Boolean)){
   const ref=words(s),n=ref.length,m=h.length
@@ -113,8 +141,12 @@ function compareText(r,heard){
    else if(i&&dp[i][j]===dp[i-1][j]+1){wrong.add(--i);diff.unshift(['▢',false])}
    else diff.unshift([h[--j],false])
   }
-  const result={match:n>0&&dp[n][m]===0,changes:dp[n][m],diff,wrong,n,ref}
-  if(!best||result.changes<best.changes)best=result
+  const changes=dp[n][m]
+  const pos=wrong.values().next().value
+  const similar=n===m&&changes===1&&wrong.size===1&&closeWord(ref[pos],h[pos])
+  const repeated=m===n+1&&changes===1&&h.some((w,k)=>k>0&&w===h[k-1]&&ref.every((v,j)=>v===h[j+(j>=k?1:0)]))
+  const result={match:n>0&&(!changes||similar||repeated),changes,diff,wrong,n,ref}
+  if(!best||result.changes<best.changes||result.match&&!best.match)best=result
  }
  return best
 }
@@ -127,9 +159,23 @@ function actions(...arr){
 function hint(icon,t){$('hint').innerHTML=ic(icon)+'<span>'+t+'</span>'}
 function message(t=''){$('status').hidden=!t;$('status').textContent=t}
 function row(){return c.list[prog.passed]}
+// Listening has its own EN/VI preference. During practice the learner
+// needs both lines, even on a direct retry without playing the sample.
+function captionMode(){
+ const bilingual=lesson||viet,cc=$('cc')
+ cc.disabled=lesson;cc.textContent=bilingual?'EN / VI':'EN'
+ cc.setAttribute('aria-pressed',String(bilingual))
+ cc.title=lesson?'Luôn hiện song ngữ khi luyện từng câu':'Bật hoặc tắt bản dịch tiếng Việt khi nghe đoạn'
+ $('vietnamese').hidden=!bilingual||!$('vietnamese').textContent
+}
 function caption(en='',vi=''){
- $('english').textContent=en;$('vietnamese').textContent=vi;$('vietnamese').hidden=!viet||!vi
+ $('english').textContent=en;$('vietnamese').textContent=vi
  $('captions').hidden=lesson&&!en
+ captionMode()
+}
+function practiceCaption(){
+ const r=row()
+ caption(r.en,r.vi)
 }
 function overlay(icon,title='',description=''){
  $('stage').hidden=!icon;$('pulse').innerHTML=icon?ic(icon):'';$('stageTitle').textContent=title;$('stageText').textContent=description
@@ -143,7 +189,7 @@ function controls(){
  $('cover').hidden=playing||!canPlay||!$('stage').hidden
  $('playhint').textContent=full?(heard()?'Nghe lại':prog.played>part.from+.1?'Tiếp tục':'Bấm để nghe'):'Nghe lại câu'
  $('cover').setAttribute('aria-label',label)
- $('seek').disabled=!full;$('cc').disabled=$('rate').disabled=!canPlay
+ $('seek').disabled=!full;$('rate').disabled=!canPlay
  $('onair').hidden=!$('stage').hidden;$('onair').innerHTML=ic(full?'headphones':'sound')+' '+(full?partName():'Câu '+localTurn())
  $('one').className=full?'now':'done';$('one').querySelector('i').innerHTML=full?'1':ic('tick')
  $('two').className=full?'':state==='done'?'done':'now'
@@ -195,7 +241,7 @@ function voiceLoader(){
   if(!window.BWASR)await new Promise((yes,no)=>{
    const script=document.createElement('script')
    script.onload=yes;script.onerror=()=>{script.remove();no(new Error('engine'))}
-   script.src=dir+'engine.js';document.head.appendChild(script)
+   script.src=dir+'engine.js?v=efd1317b25e5';document.head.appendChild(script)
   })
   const chunks=new Array(files.length)
   let next=0,got=0
@@ -230,7 +276,7 @@ function overview(){
  $('upTitle').textContent=whole?'Đã hoàn thành':reviewing?'Luyện tiếp câu '+next:'Tiếp theo · Luyện từng câu'
  $('nextHint').textContent=whole?'Em có thể nghe lại toàn bộ bài phát biểu.':reviewing?
   'Em có thể nghe lại đoạn này. Các câu đã đạt vẫn được giữ.':
-  'Nghe hết đoạn này, máy sẽ tự phát lại từng câu. Khi phụ đề ẩn, em nói theo mẫu.'
+  'Hết đoạn, máy sẽ phát lại từng câu. Khi thấy “Mời em nói”, em đọc theo dòng tiếng Anh. Bản dịch vẫn hiện bên dưới.'
  if(reviewing&&!playing){
   actions(whole?['results','Xem kết quả','done',done]:['resumeTalk','Luyện tiếp câu '+next,'mic',()=>prepare(false)],
     ['listen','Nghe lại '+(whole?'cả bài':'đoạn này'),'headphones',toggle,'outline'])
@@ -271,7 +317,7 @@ function openSpeech(reset=false,review=false){
  vid.src=mediaURL;vid.load()
 }
 function resumePractice(){
- lesson=true;state='paused';caption();bar(row().a)
+ lesson=true;state='paused';practiceCaption();bar(row().a)
  overlay('mic','Luyện tiếp câu '+localTurn(),'Mic chưa bật')
  setPractice(part.title,'Em đã nghe xong đoạn này. Hãy nghe lại câu mẫu rồi nói theo.')
  actions(['resume','Luyện tiếp câu '+localTurn(),'mic',()=>prepare(false)],['exit','Nghe lại đoạn này','headphones',back,'outline'])
@@ -324,7 +370,7 @@ function runVideo(isSample){
   hasEnded=true
   if(isSample){
    vid.pause();cancelAnimationFrame(frame);vid.onended=null;bar(end)
-   state='wait';caption();overlay('mic','Chuẩn bị nói','Đợi tín hiệu mở mic')
+   state='wait';overlay('mic','Chuẩn bị nói','Đợi tín hiệu mở mic')
    controls();timer=setTimeout(()=>{if(seq===id)capture()},275)
   }else endOverview()
  }
@@ -373,7 +419,7 @@ function toggle(advance=false){
  overview();runVideo(false)
 }
 function pauseLesson(msg){
- stop();state='paused';lesson=true;caption();bar(row().a);overlay('pause','Đã tạm dừng','Mic đã tắt')
+ stop();state='paused';lesson=true;practiceCaption();bar(row().a);overlay('pause','Đã tạm dừng','Mic đã tắt')
  setPractice('Tiếp tục luyện',msg||'Khi sẵn sàng, em nghe lại câu này rồi nói theo.')
  actions(['resume','Nghe lại và luyện tiếp','replay',()=>prepare(false)],['exit','Về bước 1','',back,'secondary'])
  controls();hint('mic','Câu đã đạt vẫn được giữ.')
@@ -384,11 +430,11 @@ function denied(text){
  $('title').textContent='Chưa thể thu âm'
  overlay('mic','Mic chưa sẵn sàng','Câu này chưa được tính.')
 }
-async function prepare(voiceOnly,fromPlayback=false){
+async function prepare(voiceOnly,fromPlayback=false,focus=''){
  if(!heard()||!row()||prog.passed>=part.until||state==='ask')return
- stop(!fromPlayback);const id=seq;lesson=true;state='ask';caption();bar(row().a)
+ stop(!fromPlayback);const id=seq;lesson=true;state='ask';practiceCaption();bar(row().a)
  overlay('wave','Đang mở bộ nhận diện','Chuẩn bị dữ liệu · Chưa thu âm')
- setPractice('Chuẩn bị luyện nói','Giọng của em được nhận diện trên thiết bị. Mic chỉ thu sau khi phụ đề ẩn.')
+ setPractice('Chuẩn bị luyện nói','Giọng của em được nhận diện trên thiết bị. Đợi tín hiệu “Mời em nói” rồi bắt đầu.')
  actions(['exit','Về bước 1','',back,'outline']);hint('mic','Chỉ thu lời của em ở lượt nói.');controls();focusPanel()
  if(!navigator.mediaDevices?.getUserMedia||!window.AudioContext)return denied('Mở liên kết bằng Chrome trên máy tính và cho phép dùng mic.')
  try{
@@ -412,7 +458,7 @@ async function prepare(voiceOnly,fromPlayback=false){
   if(id!==seq)return
   if(document.hidden)return pauseLesson()
   if(context.state!=='running')return pauseLesson('Trình duyệt đã tạm dừng âm thanh. Bấm luyện tiếp để nghe câu mẫu.')
-  if(voiceOnly)capture();else sample()
+  if(voiceOnly)capture(focus);else sample()
  }catch(e){
   if(id!==seq)return
   const noMic=e.name==='NotAllowedError'||e.name==='SecurityError'
@@ -423,34 +469,39 @@ function sample(){
  stop(false);state='sample';lastCaption=null;overlay('')
  const r=row();caption(r.en,r.vi);bar(r.a)
  setPractice('Nghe câu mẫu','Đọc theo phụ đề trong lúc nghe. Đợi giọng mẫu dừng rồi mới nói.')
- prompt('eye','Khi đến lượt em, cả hai dòng phụ đề sẽ ẩn.')
+ prompt('eye','Phụ đề Anh–Việt vẫn hiện khi em nói.')
  prompt('mic','Mic tự mở. Nói lại từ đầu đến cuối câu, theo đúng thứ tự.')
  actions(['pause','Tạm dừng','pause',()=>pauseLesson(),'outline'])
  hint('headphones','Máy sẽ tự phát câu kế tiếp khi nhận đủ từ.')
  controls();if(innerWidth<=780&&$('steps').getBoundingClientRect().top< -20)focusPanel();vid.currentTime=r.a;runVideo(true)
 }
-function capture(){
+function capture(focus=''){
  if(!stream||!context||context.state!=='running')return denied('Chưa nhận được âm thanh. Em thử kết nối lại mic nhé.')
  cancelCapture();state='rec';const take=recordId
- caption();setPractice('Đến lượt em','Nói lại trọn câu. Máy sẽ tự dừng khi em ngừng nói.')
- overlay('mic','Mời em nói','Đang nghe…');$('levels').firstChild.style.width='0%'
+ practiceCaption()
+ if(focus)setPractice('Nói lại “'+focus+'”','Em chỉ cần đọc từ này. Các từ còn lại đã khớp.')
+ else setPractice('Đến lượt em','Đọc trọn câu tiếng Anh. Máy sẽ tự dừng khi em ngừng nói.')
+ overlay('mic','Mời em nói',focus?'Chỉ đọc “'+focus+'”':'Đang nghe…');$('levels').firstChild.style.width='0%'
  prompt('wave','Cứ nói tự nhiên. Em có thể dừng thu sớm nếu đã nói xong.')
  actions(['finish','Em đã nói xong','stop',()=>finish()],['repeat','Nghe lại mẫu','replay',sample,'outline'],['pause','Tạm dừng','pause',()=>pauseLesson(),'secondary'])
  hint('mic','Máy chỉ kiểm tra từ nhận diện được, không chấm điểm phát âm.')
  controls()
+ // On a small screen the retry button can sit below both subtitles.
+ const panel=$('captions'),rect=panel.getBoundingClientRect()
+ if(rect.top<0||rect.bottom>window.innerHeight)panel.scrollIntoView({block:'nearest'})
  const rate=context.sampleRate,r=row(),blocks=[]
  let total=0,heard=0,loud=0,done=false
- const max=Math.max(11,(r.b-r.a)*2.6+3),gap=(r.a>348.5&&r.a<351)?2.85:1.55
+ const max=Math.max(11,(r.b-r.a)*2.6+3),gap=focus?1:(r.a>348.5&&r.a<351)?2.85:1.55
  const finish=()=>{
   if(done||recordId!==take)return
   done=true;clearTimeout(timer);cancelCapture()
-  if(heard<.15){noSpeech();return}
+  if(heard<(focus ? .08 : .15)){noSpeech(focus);return}
   let data=new Float32Array(total),at=0
   for(const a of blocks){data.set(a,at);at+=a.length}
   if(rate!==16000)data=retime(data,rate/16000)
   const samples=new Float32Array(data.length+4000)
   samples.set(data,2400)
-  evaluateVoice(samples)
+  evaluateVoice(samples,focus)
  }
  try{
   source=context.createMediaStreamSource(stream)
@@ -465,8 +516,11 @@ function capture(){
    const secs=total/rate
    $('levels').firstChild.style.width=Math.min(100,rms*620)+'%'
    $('pulse').style.setProperty('--size',Math.min(17,5+rms*82)+'px')
-   if(rms>.007){loud=secs;heard+=x.length/rate;$('stageText').textContent='Đang thu giọng của em'}
-   if((heard>=.20&&secs-loud>gap)||secs>max||(!heard&&secs>8.5))finish()
+   if(rms>.007){
+    loud=secs;heard+=x.length/rate
+    if(!focus)$('stageText').textContent='Đang thu giọng của em'
+   }
+   if((heard>=(focus ? .08 : .20)&&secs-loud>gap)||secs>max||(!heard&&secs>8.5))finish()
   }
   stream.getTracks().forEach(t=>t.enabled=true)
   source.connect(work);work.connect(context.destination)
@@ -474,54 +528,69 @@ function capture(){
  }catch{denied('Mic chưa thu được âm thanh. Em kiểm tra lại quyền truy cập nhé.')}
 }
 function retime(x,s){return Float32Array.from({length:Math.floor(x.length/s)},(_,i)=>x[Math.floor(i*s)])}
-function attempt(){
- actions(['retry','Nói lại','mic',()=>prepare(true)],['repeat','Nghe lại rồi nói','replay',()=>prepare(false),'outline'],['exit','Về bước 1','',back,'secondary'])
- hint('mic','Nhận diện có thể nghe nhầm. Em có thể giảm tốc độ mẫu và thử lại.')
+function attempt(focus=''){
+ const options=[]
+ if(focus)options.push(['repair','Nói lại “'+focus+'”','mic',()=>prepare(true,false,focus)])
+ options.push(['retry',focus?'Nói lại cả câu':'Nói lại','mic',()=>prepare(true),focus?'outline':'primary'],
+  ['repeat','Nghe lại rồi nói','replay',()=>prepare(false),'outline'],['exit','Về bước 1','',back,'secondary'])
+ actions(...options)
+ hint('mic','Máy có thể nghe nhầm. Em có thể giảm tốc độ mẫu và thử lại.')
  controls()
 }
-function noSpeech(){
- release();state='miss';caption();overlay('mic','Chưa nghe rõ','Mic đã tắt')
- setPractice('Thử lại câu này','Máy chưa nhận được lời nói rõ ràng. Hãy kiểm tra mic và nói gần hơn một chút.');attempt()
+function noSpeech(focus=''){
+ release();state='miss';practiceCaption();overlay('mic','Chưa nghe rõ','Mic đã tắt')
+ setPractice('Thử lại','Máy chưa nhận được lời nói rõ ràng. Hãy kiểm tra mic và nói gần hơn một chút.');attempt(focus)
 }
-function misses(r,txt,result){
- release();state='miss';overlay('replay','Thử lại câu này','Chưa chuyển sang câu tiếp theo')
- caption(r.en,r.vi)
- setPractice('Máy nghe khác mẫu','Chỗ gạch dưới là từ máy nghe khác hoặc nghe thừa. Ô trống là từ máy chưa nghe được.')
+function misses(result,focus){
+ release();state='miss';practiceCaption()
+ const missing=[...result.wrong].sort((a,b)=>a-b).map(i=>result.ref[i])
+ // Only a single substitution or omission in an otherwise complete turn
+ // offers a repair. The capability lives in this retry button, never in storage.
+ const word=focus||(result.changes===1&&missing.length===1&&result.n>=3?missing[0]:'')
+ if(word){
+  overlay('replay','Thử lại “'+word+'”','Các từ khác đã khớp')
+  setPractice('Còn một từ','Em có thể đọc riêng từ “'+word+'” hoặc nói lại cả câu.')
+ }else{
+  overlay('replay','Thử lại câu này','Chưa chuyển sang câu tiếp theo')
+  setPractice('Máy nghe khác mẫu','Chỗ gạch dưới là từ máy nghe khác hoặc nghe thừa. Ô trống là từ máy chưa nghe được.')
+ }
  const p=document.createElement('p');p.className='answer';p.lang='en'
  $('reply').innerHTML='<h4>Máy nghe được</h4>'
  for(const [str,ok] of result.diff){
-  const t=document.createElement('span');t.textContent=str;t.className=ok?'ok':'bad';p.append(t,' ')
+  const t=document.createElement('span');t.textContent=str==='unk'?'▢':str;t.className=ok?'ok':'bad';p.append(t,' ')
  }
  $('reply').append(p)
- const missing=[...result.wrong].sort((a,b)=>a-b).map(i=>result.ref[i])
- if(missing.length&&missing.length<=4){const b=document.createElement('p');b.textContent='Nghe kỹ lại “'+missing.join(' · ')+'”.';b.style.marginTop='12px';$('reply').append(b)}
- attempt()
+ if(!word&&missing.length&&missing.length<=4){const b=document.createElement('p');b.textContent='Nghe kỹ lại “'+missing.join(' · ')+'”.';b.style.marginTop='12px';$('reply').append(b)}
+ attempt(word)
 }
-async function evaluateVoice(samples){
- const id=seq,r=row()
- state='checking';setPractice('Đang đối chiếu','Máy kiểm tra từng từ và thứ tự trong câu.')
- overlay('wave','Đang nhận diện','Phụ đề vẫn ẩn');caption()
+async function evaluateVoice(samples,focus=''){
+ const id=seq,r=row(),target=focus?{en:focus}:r
+ state='checking';setPractice('Đang đối chiếu',focus?'Máy đang nghe lại từ “'+focus+'”.':'Máy kiểm tra các từ và thứ tự trong câu.')
+ overlay('wave','Đang nhận diện','Mic đã tắt')
  actions(['pause','Tạm dừng','pause',()=>pauseLesson(),'outline']);controls()
  hint('wave','Âm thanh chỉ được xử lý trên máy của em.')
  try{
-  let txt=await BWASR.transcribe(samples)
+  const txt=await BWASR.transcribe(samples)
   if(id!==seq)return
-  let res=compareText(r,txt)
-  if(!res.match&&res.changes<=Math.max(2,Math.ceil(res.n*.34))){
-   $('stageText').textContent='Đang kiểm tra lại bản thu'
-   const other=await BWASR.transcribe(retime(samples,1.08))
+  let res=compareText(target,txt)
+  // Keep open recognition first. Re-decode this same take at normal speed with
+  // nearby lines and an unknown token, without stitching partial results together.
+  if(!res.match&&(focus||txt.trim()&&res.changes<=Math.max(2,Math.ceil(res.n*.5)))){
+   $('stageText').textContent='Đang nghe lại theo ngữ cảnh'
+   const omitted=res.changes===1&&res.diff.some(([token])=>token==='▢')
+   const other=await BWASR.transcribe(samples,16000,nearbyPhrases(c.list,prog.passed,!!focus||omitted))
    if(id!==seq)return
-   const alt=compareText(r,other)
-   if(alt.changes<res.changes){res=alt;txt=other}
+   const alt=compareText(target,other)
+   if(alt.match||(alt.changes<res.changes&&other.trim()&&!other.includes('[unk]')))res=alt
   }
-  if(!txt.trim())return noSpeech()
+  if(!txt.trim()&&!res.match)return noSpeech(focus)
   prog.tries++
-  if(!res.match){save(true);misses(r,txt,res);return}
+  if(!res.match){save(true);misses(res,focus);return}
   prog.passed++;save(true);state='pass'
   if(!row())return done()
   if(prog.passed===part.until)return nextPart()
-  overlay('done','Đã khớp đủ từ','Chuẩn bị nghe câu tiếp theo')
-  setPractice('Đúng rồi!','Câu vừa rồi đã khớp đủ từ và đúng thứ tự.')
+  overlay('done','Đã đạt','Chuẩn bị nghe câu tiếp theo')
+  setPractice('Đã xong câu này',focus?'Máy đã nhận được từ “'+focus+'”.':'Máy đã nhận được câu của em.')
   actions(['pause','Tạm dừng','pause',()=>pauseLesson(),'outline'])
   updateParts();$('progress').style.width=(100*(prog.passed-part.first)/part.size)+'%';$('npass').textContent=(prog.passed-part.first)+' câu đã đạt'
   timer=setTimeout(()=>{if(seq===id)sample()},1150)
@@ -532,13 +601,13 @@ function done(){
  overlay('done','Hoàn thành!','Đã khớp '+prog.passed+' / '+c.list.length+' câu')
  controls()
  setPractice('Em đã hoàn thành bài luyện',c.title+' · '+prog.tries+' lượt nói được nhận diện.')
- prompt('tick','Máy đã nhận đủ các từ theo thứ tự ở từng câu.')
+ prompt('tick','Em đã luyện xong tất cả các câu trong bài phát biểu.')
  prompt('headphones','Thử nghe lại cả bài một lần và chú ý cách người nói ngắt nhịp.')
  actions(['again','Luyện lại từ đầu','repeat',()=>{if(storage.canRestart()){openSpeech(true);focusPanel()}}],['exit','Nghe lại bài phát biểu','headphones',back,'outline'])
  hint('wave','Kết quả chỉ phản ánh từ máy nhận diện được.')
 }
 $('play').onclick=$('cover').onclick=toggle
-$('cc').onclick=()=>{viet=!viet;$('cc').textContent=viet?'EN / VI':'EN';$('cc').setAttribute('aria-pressed',String(viet));$('vietnamese').hidden=!viet||!$('vietnamese').textContent}
+$('cc').onclick=()=>{if(!lesson){viet=!viet;captionMode()}}
 $('rate').onchange=()=>vid.playbackRate=+$('rate').value
 $('seek').oninput=()=>{
  if(lesson)return

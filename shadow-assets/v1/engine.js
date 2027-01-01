@@ -2,7 +2,7 @@
 vosk-browser 0.0.8, Ciaran O’Reilly, https://github.com/ccoreilly/vosk-browser
 Vosk API / Kaldi. Model vosk-model-small-en-us-0.15 copyright 2020 Alpha Cephei Inc.
 Source https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip
-Changes: the loader reads only a bundled Blob in memory, without IndexedDB caching or serializing audio to debug logs.
+Changes: the loader reads only a bundled Blob in memory, without IndexedDB caching or serializing audio to debug logs. An optional local vocabulary can be supplied for a second recognition pass.
 
                                  Apache License
                            Version 2.0, January 2004
@@ -1034,12 +1034,12 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
     }).finally(()=>{pending=null});
     return pending;
   }
-  async function transcribe(pcm,rate=16000){
+  async function transcribe(pcm,rate=16000,phrases){
     if (!(pcm instanceof Float32Array) || !Number.isFinite(rate) || rate<16000 || rate>96000) throw new Error('Cần âm thanh PCM Float32Array 16–96 kHz.');
     if (!pcm.length) return '';
     await ready();
     return new Promise((resolve,reject)=>{
-      const rec=new model.KaldiRecognizer(rate);
+      const rec=new model.KaldiRecognizer(rate,phrases?.length?JSON.stringify(phrases):undefined);
       let ended=false, final=false;
       const timeout=setTimeout(()=>end('Nhận diện mất quá lâu.'),45000);
       const stopOnFailure=(e)=>end(e.message||'Lỗi bộ nhận diện.');

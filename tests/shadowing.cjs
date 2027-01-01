@@ -122,17 +122,24 @@ test('partial shadowing saved locally, restored after reload and synced without 
 // Exercise the real player callbacks with a deterministic clock, video and
 // recognition output. Media decoding and actual voice matching are separate.
 function harness(initial={}){
- let data={played:0,finished:false,passed:0,tries:0,...initial},timer,frame,heardText='';
+ let data={played:0,finished:false,passed:0,tries:0,...initial},timer,frame,heardText='',work;
+ const passes=[];
  const nodes=new Map(),track={stop(){this.stopped=true}};
  const make=()=>({classList:{toggle(){}},style:{},children:[],append(...a){this.children.push(...a)},
    replaceChildren(){this.children=[]},querySelector(){return {}},setAttribute(){},addEventListener(){},
    getBoundingClientRect(){return {top:10}},getContext(){return {clearRect(){}}}});
  const get=id=>{if(!nodes.has(id))nodes.set(id,make());return nodes.get(id)};
- const w={addEventListener(){},AudioContext:class{state='running';close(){return Promise.resolve()}}};
+ const w={addEventListener(){},innerHeight:800,AudioContext:class{
+  state='running';sampleRate=16000;close(){return Promise.resolve()}
+  createMediaStreamSource(){return {connect(){},disconnect(){}}}
+  createScriptProcessor(){return work={connect(){},disconnect(){}}}
+ }};
+ get('levels').firstChild={style:{}};
+ get('pulse').style.setProperty=()=>{};
  const env={window:w,AudioContext:w.AudioContext,document:{createElement:make,getElementById:get,querySelectorAll:()=>[],addEventListener(){}},
   innerWidth:1200,matchMedia:()=>({matches:true}),requestAnimationFrame:f=>frame=f,cancelAnimationFrame:()=>{frame=null},
   setTimeout:f=>timer=f,clearTimeout:()=>{timer=null},navigator:{mediaDevices:{getUserMedia:async()=>({getTracks:()=>[track]})}},
-  BWASR:{transcribe:async()=>heardText}};
+  BWASR:{transcribe:async(audio,rate,phrases)=>{passes.push({audio,rate,phrases});return typeof heardText==='function'?heardText(phrases):heardText}}};
  vm.runInNewContext(access,env);
  const v=get('v');v.pause=()=>v.paused=true;v.play=async()=>{v.paused=false};get('rate').value='1';
  const storage={read:()=>data,write:x=>{data={...x}},restart:()=>data={played:0,finished:false,passed:0,tries:0}};
@@ -145,7 +152,13 @@ function harness(initial={}){
  vm.runInNewContext(player.replace('resize();snow()',inject),env);
  const api=w.test;
  api.openSpeech();
- return {v,get,data:()=>data,track,...api,step:()=>timer(),tick:t=>{v.currentTime=t;frame()},say:async text=>{heardText=text;await api.evaluateVoice(new Float32Array(100))}};
+ return {v,get,data:()=>data,track,passes,...api,
+   action:id=>get('controls').children.find(b=>b.id===id),
+   record:async(text,loud=true)=>{
+    heardText=text;
+    if(loud)for(let i=0;i<3;i++)work.onaudioprocess({inputBuffer:{getChannelData:()=>new Float32Array(2048).fill(.1)}});
+    get('controls').children.find(b=>b.id==='finish').onclick();await settle();
+   },step:()=>timer(),tick:t=>{v.currentTime=t;frame()},say:async text=>{heardText=text;await api.evaluateVoice(new Float32Array(100))}};
 }
 const settle=()=>new Promise(r=>setImmediate(r));
 test('listen, shadow all 146 turns in eight groups, auto-advance and review',async()=>{
@@ -166,13 +179,20 @@ test('listen, shadow all 146 turns in eight groups, auto-advance and review',asy
     assert.equal(h.get('english').textContent,speech[passed].en);
     assert.equal(h.v.currentTime,speech[passed].a);
     h.tick(speech[passed].b);
-    assert.equal(h.get('captions').hidden,true);
+    assert.equal(h.state().mode,'wait');
+    h.step();
+    assert.equal(h.state().mode,'rec');
+    assert.equal(h.get('captions').hidden,false);
+    assert.equal(h.get('english').textContent,speech[passed].en);
+    assert.equal(h.get('vietnamese').textContent,speech[passed].vi);
+    assert.equal(h.get('vietnamese').hidden,false);
+    assert.equal(h.get('cc').disabled,true);
     if(passed===0){
-     await h.say('today we are');
+     await h.record('today we are');
      assert.equal(h.state().mode,'miss');assert.equal(h.data().passed,0);
-     await h.prepare(false);await settle();h.tick(speech[passed].b);
+     await h.prepare(false);await settle();h.tick(speech[passed].b);h.step();
     }
-    await h.say(speech[passed].en);
+    await h.record(speech[passed].en);
     if(passed+1<until)h.step();
     await settle();
   }
@@ -244,4 +264,76 @@ test('Video card uses the next unfinished turn, including old full-listening rec
  }
  assert.equal(check(146,684.12).action,'Xem lại');
  assert.equal(check(146,684.12).completed,true);
+});
+
+test('small recognition differences, hesitations and repeated words are tolerated without skipping content',()=>{
+ const diff=vm.runInNewContext(player.slice(player.indexOf('const dict='),player.indexOf('function actions('))+';compareText');
+ const r=speech[0];
+ for(const alternative of ['call','cold','cooled','called called','um called','called uh']){
+  assert(diff(r,r.en.replace('called',alternative)).match,alternative);
+ }
+ for(const value of ['','called','campaign called HeForShe','today we are launching a campaign he for she',
+  r.en.replace('called','created'),r.en.replace('called','today'),r.en.replace('called','[unk]'),
+  r.en.replace('campaign called','called campaign'),r.en.replace('a campaign','a different campaign')]){
+  assert(!diff(r,value).match,value);
+ }
+ assert(diff({en:'I walked to school'},'I walk to school').match);
+ assert(!diff({en:'They are not ready'},'they are ready').match);
+ assert(diff({en:'The right word'},'the write word').match);
+ assert(diff(speech[25],"because they didn't want to appear muscle lee").match);
+});
+test('even with English-only listening, the microphone always has both captions. Recheck reuses one recording',async()=>{
+ const h=harness();
+ h.get('cc').onclick();assert.equal(h.get('vietnamese').hidden,true);
+ h.toggle();await settle();h.tick(86);await settle();
+ h.tick(speech[0].b);h.step();assert.equal(h.state().mode,'rec');
+ assert.equal(h.get('vietnamese').hidden,false);assert.equal(h.get('cc').textContent,'EN / VI');
+ assert.equal(h.track.enabled,true);
+ await h.record(phrases=>phrases?speech[0].en:speech[0].en.replace('called','cool'));
+ assert.equal(h.track.enabled,false);assert.equal(h.data().passed,1);assert.equal(h.data().tries,1);
+ assert.equal(h.passes.length,2);assert.equal(h.passes[0].audio,h.passes[1].audio);
+ assert(h.passes[1].phrases.includes('[unk]'));assert(h.passes[1].phrases.includes('we want to end gender inequality'));
+ h.step();await settle();assert.equal(h.get('english').textContent,speech[1].en);
+ h.suspend();h.back();await settle();
+ assert.equal(h.get('cc').textContent,'EN');assert.equal(h.get('vietnamese').hidden,true);
+});
+test('a missing word stays pending until spoken, with silence, a wrong repair, then a correct one',async()=>{
+ const h=harness({played:86});await h.prepare(true);
+ await h.record(speech[0].en.replace('called',''));
+ assert.equal(h.data().passed,0);assert.equal(h.state().mode,'miss');assert.match(h.action('repair').innerHTML,/called/);
+ assert(h.passes[1].phrases.includes('called'));assert(!h.passes[1].phrases.includes('today we are launching a campaign called he for she'));
+ assert(h.action('retry'));assert(h.action('repeat'));
+ for(const word of ['', 'campaign']){
+  await h.action('repair').onclick();
+  assert.equal(h.state().mode,'rec');assert.equal(h.get('vietnamese').hidden,false);
+  assert.equal(h.get('english').textContent,speech[0].en);
+  await h.record(word,!!word);assert.equal(h.data().passed,0);assert(h.action('repair'));
+ }
+ await h.action('repair').onclick();
+ await h.record(phrases=>phrases?'called':'cool');
+ assert(h.passes.at(-1).phrases.includes('[unk]'));
+ assert(h.passes.at(-1).phrases.includes('campaign'));
+ assert.equal(h.data().passed,1);assert.equal(h.data().tries,3);
+ h.step();await settle();assert.equal(h.state().turn,2);
+ await h.prepare(true);await h.record('called');assert.equal(h.data().passed,1);
+ assert(!h.action('repair'));
+});
+test('interrupted recheck cannot advance or keep a pending word after leaving a sentence',async()=>{
+ const h=harness({played:86});await h.prepare(true);
+ let resolve;
+ await h.record(phrases=>phrases?new Promise(ok=>resolve=ok):speech[0].en.replace('called',''));
+ assert.equal(h.state().mode,'checking');assert(!h.get('vietnamese').hidden);
+ h.suspend();resolve(speech[0].en);await settle();assert.equal(h.data().passed,0);
+ await h.prepare(true);await h.record(speech[0].en.replace('called',''));assert(h.action('repair'));
+ h.openSpeech();assert(!h.action('repair'));
+ await h.prepare(true);await h.record('called');assert.equal(h.data().passed,0);
+});
+
+test('a suspected omitted word is checked without giving the recognizer a predicted word order',async()=>{
+ const h=harness({played:86});await h.prepare(true);
+ const omitted='today we are launching a campaign called for she';
+ await h.record(phrases=>phrases?.some(item=>item.includes('he for she'))?speech[0].en:omitted);
+ assert.equal(h.data().passed,0);assert.match(h.action('repair').innerHTML,/“he”/);
+ await h.action('retry').onclick();await h.record(speech[0].en);
+ assert.equal(h.data().passed,1);assert.equal(h.data().tries,2);
 });
