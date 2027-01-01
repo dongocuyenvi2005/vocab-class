@@ -410,18 +410,22 @@ async function detectAdmin(){
   }
 }
 async function loadDecks(freshPassProfile=null){
-  let q=db.from('ev_decks').select('id,name,published,created_at').order('created_at',{ascending:true}).order('id');
+  const queryDecks=()=>db.from('ev_decks').select('id,name,published,created_at').order('created_at',{ascending:true}).order('id');
   if(state.screen==='study'){await loadClassProfile(freshPassProfile);state.decks=classProfile?.decks||[];return;}
   if(!state.admin||!teacherClass)throw Error('Chọn lớp trước khi xem bộ từ.');
   const assigned=requireOK(await db.from('bw_class_vocab').select('deck_id').eq('class_id',teacherClass));
   assignedReportDecks=assigned.map(x=>x.deck_id);
   if(state.reportDeck&&!assignedReportDecks.includes(state.reportDeck))state.reportDeck='';
-  const [decks,shared]=await Promise.all([
-    assigned.length?q.in('id',assignedReportDecks).then(requireOK):[],
-    state.screen==='manage'?BWTeacher.shared(db,'vocab',assignedReportDecks,teacherClass):null
-  ]);
-  state.decks=decks;
-  if(shared)sharedDecks=shared;
+  // Keep PostgREST URLs small even when a class has hundreds of passages.
+  const batches=[];
+  for(let i=0;i<assignedReportDecks.length;i+=60)batches.push(assignedReportDecks.slice(i,i+60));
+  const managing=state.screen==='manage';
+  const data=await Promise.all(batches.map(ids=>Promise.all([
+    queryDecks().in('id',ids).then(requireOK),
+    managing?BWTeacher.shared(db,'vocab',ids,teacherClass):[]
+  ])));
+  state.decks=data.flatMap(([rows])=>rows).sort((a,b)=>a.created_at.localeCompare(b.created_at)||a.id.localeCompare(b.id));
+  if(managing)sharedDecks=new Set(data.flatMap(([,ids])=>[...ids]));
 }
 async function loadWords(id){
   if(state.screen==='study'||['cards','quiz','score'].includes(state.screen)){if(!classProfile)throw Error('Chọn lớp và tên trước.');return B.rpc(db,'bw_class_words',{p_code:classProfile.code,p_deck:id});}
@@ -488,6 +492,35 @@ function vocabActivity(event) {
     return {streak,count:words.size};
   } catch {return null;}
 }
+const extraClassId='024004be-7a39-4d7e-a4c2-a9f9a716e343';
+let readingVolume='',readingTest='';
+function readingPath(d){
+  const match=/^(VOL 0[1-9]) · (Test \d+) · Passage ([123]) · /.exec(d?.name||'');
+  return match?match.slice(1):['Bộ từ khác','',''];
+}
+function readingGroups(cards,level){
+  const groups=new Map();
+  for(const c of cards){
+    const label=readingPath(c.d)[level];
+    if(!groups.has(label))groups.set(label,[]);
+    groups.get(label).push(c);
+  }
+  return [...groups].sort(([a],[b])=>a.localeCompare(b,'en',{numeric:true}));
+}
+function readingFolders(cards,level){
+  return '<div class="vc-item-grid">'+readingGroups(cards,level).map(([label,items])=>{
+    const done=items.filter(c=>c.done).length;
+    return `<article class="vc-item vc-deck-item${done===items.length?' is-completed':''}"><div class="vc-item-top"><span>${done}/${items.length} bộ đã đạt</span>${vocabGlyph()}</div>
+      <h3 class="vc-item-name">${esc(label)}</h3><div class="vc-item-actions"><button type="button" class="primary" data-reading-group="${esc(label)}">Mở ${esc(label)}</button></div></article>`;
+  }).join('')+'</div>';
+}
+function manageReading(decks,d){
+  if(teacherClass!==extraClassId||!decks.some(x=>readingPath(x)[1]))return {list:decks,menu:''};
+  const [vol,test]=readingPath(d||decks[0]);
+  const byVol=decks.filter(x=>readingPath(x)[0]===vol);
+  const select=(rows,level,value,label)=>`<label>${label}<select data-reading-select>${readingGroups(rows.map(d=>({d})),level).map(([name,items])=>`<option value="${esc(items[0].d.id)}" ${name===value?'selected':''}>${esc(name)}</option>`).join('')}</select></label>`;
+  return {menu:select(decks,0,vol,'Nhóm bộ từ')+(test?select(byVol,1,test,'Bài đọc'):''),list:byVol.filter(x=>readingPath(x)[1]===test)};
+}
 function renderHome(view='hub',preserveTarget=false){
   ++generation;state.screen='study';navMark('study');
   if(!preserveTarget)setVocabularyTarget();
@@ -511,19 +544,39 @@ function renderHome(view='hub',preserveTarget=false){
     // Keep each set's original chronological number, and put passed sets after the others.
     const cards=published.map((d,i)=>({d,i,done:d.passed===true}));
     const incomplete=cards.filter(c=>!c.done),completed=cards.filter(c=>c.done);
-    const ordered=[...incomplete,...completed];
+    let ordered=[...incomplete,...completed], folders='',heading='Flashcard';
+    if(classProfile.class_id===extraClassId&&cards.some(c=>readingPath(c.d)[1])){
+      if(!cards.some(c=>readingPath(c.d)[0]===readingVolume))readingVolume=readingTest='';
+      const inside=cards.filter(c=>readingPath(c.d)[0]===readingVolume);
+      if(!inside.some(c=>readingPath(c.d)[1]===readingTest))readingTest='';
+      heading=['Flashcard',readingVolume,readingTest].filter(Boolean).map(esc).join(' · ');
+      if(!readingVolume)folders=readingFolders(cards,0);
+      else if(!readingTest&&readingVolume!=='Bộ từ khác')folders=readingFolders(inside,1);
+      else ordered=ordered.filter(c=>inside.includes(c)&&readingPath(c.d)[1]===readingTest);
+    }
     html(vocabHead()+`<section class="vc-catalog" aria-label="Danh sách Flashcard">
-      ${vocabCatalogTitle('Flashcard',`${published.length} bộ từ vựng · ${completed.length} đã đạt`)}
+      ${vocabCatalogTitle(heading,`${published.length} bộ từ vựng · ${completed.length} đã đạt`)}
       ${offlineStatusMarkup()}
       ${savedMarkup}
-      ${published.length?`<div class="vc-item-grid">${ordered.map(({d,i,done})=>`<article class="vc-item vc-deck-item${done?' is-completed':''}">
+      ${folders|| (published.length?`<div class="vc-item-grid">${ordered.map(({d,i,done})=>`<article class="vc-item vc-deck-item${done?' is-completed':''}">
         <div class="vc-item-top"><span class="vc-number">${vocabNumber(i)}</span>${done?'<span class="vc-complete-badge">✓ Đã đạt</span>':vocabGlyph()}</div>
         <h3 class="vc-item-name">${esc(d.name)}</h3>
         ${isOffline()&&!O?.words(classProfile,d.id)?'<small>Chưa lưu bộ này · Cần Internet</small>':''}
         <div class="vc-item-actions"><button type="button" class="primary" data-study-deck="${esc(d.id)}" data-study-mode="cards">Học Flashcard</button><button type="button" data-study-deck="${esc(d.id)}" data-study-mode="quiz">Kiểm tra ngay</button></div>
-      </article>`).join('')}</div>`:'<p class="vc-empty">Chưa có bộ từ nào được mở.</p>'}
+      </article>`).join('')}</div>`:'<p class="vc-empty">Chưa có bộ từ nào được mở.</p>')}
     </section>`);
-    bind('vc-back',()=>renderHome());bind('resume-study',()=>{const p=readProgress();if(p)resumeProgress(p);else renderHome('cards');});
+    const grouped=classProfile.class_id===extraClassId&&cards.some(c=>readingPath(c.d)[1]);
+    if(grouped&&readingVolume)$('vc-back').textContent=readingTest?'← '+readingVolume:'← Chọn VOL';
+    $('app').querySelectorAll('[data-reading-group]').forEach(b=>b.onclick=()=>{
+      if(readingVolume)readingTest=b.dataset.readingGroup;
+      else readingVolume=b.dataset.readingGroup;
+      renderHome('cards');
+    });
+    bind('vc-back',()=>{
+      if(!grouped||!readingVolume)return renderHome();
+      if(readingTest)readingTest='';else readingVolume='';
+      renderHome('cards');
+    });bind('resume-study',()=>{const p=readProgress();if(p)resumeProgress(p);else renderHome('cards');});
     bind('discard-study',()=>{if(confirm('Bỏ tiến độ đã lưu trên thiết bị này? Điểm đã nộp vẫn được giữ.')){clearProgress();renderHome('cards');}});
     $('app').querySelectorAll('[data-study-deck]').forEach(b=>b.onclick=()=>{
       const deck=deckOf(b.dataset.studyDeck);
@@ -830,10 +883,11 @@ function editDeckOK(d){
 function renderManage(){
   state.screen='manage';navMark('manage');
   const d=deckOf(state.deck),words=state.words;
+  const catalog=manageReading(state.decks,d);
   if(d)setVocabularyTarget({kind:'set',id:d.id},teacherClass);
   else replaceVocabUrl(new URL(BWTeacher.links(teacherClass).vocab,new URL('/',location.href)));
   html(`<div class="head"><div><h1>Bộ từ</h1>${teacherClassName?`<small>${esc(teacherClassName)}</small>`:''}</div><div class="row">${button('deck-results','Kết quả')}${button('existing-decks','Giao bộ có sẵn')}${button('new-deck','+ Bộ mới',true)}</div></div>
-  <div class="layout"><div id="deck-list" class="stack">${state.decks.map(x=>`<button class="deckbtn ${d?.id===x.id?'active':''}" data-deck="${esc(x.id)}">${esc(x.name)}<small>${x.published?'Đang mở':'Bản nháp'}</small></button>`).join('')||'<small>Chưa có bộ từ.</small>'}</div>
+  <div class="layout"><div id="deck-list" class="stack">${catalog.menu}${catalog.list.map(x=>`<button class="deckbtn ${d?.id===x.id?'active':''}" data-deck="${esc(x.id)}">${esc(x.name)}<small>${x.published?'Đang mở':'Bản nháp'}</small></button>`).join('')||'<small>Chưa có bộ từ.</small>'}</div>
   <div>${d?`<div class="row between"><div><h2>${esc(d.name)}</h2><small>${words.length} từ · ${d.published?'Đang mở':'Bản nháp'}</small></div><div class="row">${d.published?button('copy-deck-link','Sao chép link'):''}${button('rename-deck',icons.edit,false,'aria-label="Đổi tên"')}${button('publish-deck',d.published?'Ẩn bộ':'Mở bộ',!d.published)}${sharedDecks.has(d.id)?button('unassign-deck','Gỡ khỏi lớp'):button('delete-deck','Xóa bộ',false,'style="color:#b42345;border-color:#efc0cb"')}${button('bulk-add','Nhập hàng loạt')}${button('add-word','+ Thêm từ',true)}</div></div>
   ${sharedDecks.has(d.id)?'<p class="t-shared">Bộ từ dùng chung. Sửa nội dung hoặc đóng/mở bộ sẽ ảnh hưởng các lớp được giao.</p>':''}
   <input id="search-words"  placeholder="Tìm từ hoặc nghĩa..." style="margin-top:18px"><div id="word-list" class="wordlist"></div>`:'<p class="muted">Tạo bộ từ để bắt đầu.</p>'}</div></div>`);
@@ -843,6 +897,11 @@ function renderManage(){
     const name=clean(f.get('name'));if(!name)throw Error('Nhập tên bộ từ.');
     const id=await B.rpc(db,'bw_create_class_vocab',{p_class:teacherClass,p_name:name});state.deck=id;await navigate('manage',false);notice('Đã tạo và giao bộ từ cho lớp. Hãy nhập từ rồi mở bộ.');
   });});
+  document.querySelectorAll('[data-reading-select]').forEach(el=>el.onchange=()=>run(async()=>{
+    const id=el.value; state.deck=id;
+    const rows=await loadWords(id);
+    if(state.deck===id&&state.screen==='manage'){state.words=rows;renderManage();}
+  }));
   document.querySelectorAll('[data-deck]').forEach(b=>b.onclick=()=>run(async()=>{state.deck=b.dataset.deck;state.words=await loadWords(state.deck);renderManage();}));
   if(!d)return;
   bind('copy-deck-link',()=>void copyVocabularyLink({kind:'set',id:d.id},teacherClass));
