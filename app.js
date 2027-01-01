@@ -492,11 +492,11 @@ function vocabActivity(event) {
     return {streak,count:words.size};
   } catch {return null;}
 }
-const extraClassId='024004be-7a39-4d7e-a4c2-a9f9a716e343';
-let readingVolume='',readingTest='';
+const classSets='Bài của lớp';
+let readingCategory='',readingVolume='',readingTest='',catalogOwner='';
 function readingPath(d){
-  const match=/^(VOL 0[1-9]) · (Test \d+) · Passage ([123]) · /.exec(d?.name||'');
-  return match?match.slice(1):['Bộ từ khác','',''];
+  const match=/^(VOL 0[1-9]|CAM (?:1[5-9]|2[01])) · (Test \d+) · (Passage [123]|Part [13]–[24]) · /.exec(d?.name||'');
+  return match?[match[1],match[2],match[3],match[1].startsWith('VOL')?'Reading VOL':match[3].startsWith('Part')?'Listening CAM':'Reading CAM']:['','','',classSets];
 }
 function readingGroups(cards,level){
   const groups=new Map();
@@ -504,6 +504,10 @@ function readingGroups(cards,level){
     const label=readingPath(c.d)[level];
     if(!groups.has(label))groups.set(label,[]);
     groups.get(label).push(c);
+  }
+  if(level===3){
+    const order=[classSets,'Reading VOL','Reading CAM','Listening CAM'];
+    return [...groups].sort(([a],[b])=>order.indexOf(a)-order.indexOf(b));
   }
   return [...groups].sort(([a],[b])=>a.localeCompare(b,'en',{numeric:true}));
 }
@@ -526,22 +530,24 @@ function readingFolders(cards,level){
   return '<div class="rv-grid">'+readingGroups(cards,level).map(([label,items],i)=>{
     const done=items.filter(c=>c.done).length,total=items.length;
     const tests=new Set(items.map(c=>readingPath(c.d)[1])).size;
+    const prefix=level===3?(label===classSets?'Giáo viên giao':label==='Reading VOL'?'VOL 01–09':'CAM 15–21'):level===0?tests+' Test':'';
     const tint=['#85cfef','#85e2cc','#c2baff'][i%3];
 
     return `<button type="button" class="rv-tile" style="--tint:${tint}" data-reading-group="${esc(label)}">
       ${level?'':readingLandscape(i)}
       <span class="rv-line"><strong>${esc(label)}</strong><span class="rv-go" aria-hidden="true">→</span></span>
-      <span class="rv-meta">${!level&&readingPath(items[0].d)[1]?tests+' Test · ':''}${done===total?'✓ ':''}${done}/${total} bộ đã đạt</span>
+      <span class="rv-meta">${prefix?prefix+' · ':''}${done===total?'✓ ':''}${done}/${total} bộ đã đạt</span>
       <span class="rv-track" aria-hidden="true"><span style="width:${100*done/total}%"></span></span>
     </button>`;
   }).join('')+'</div>';
 }
 function manageReading(decks,d){
-  if(teacherClass!==extraClassId||!decks.some(x=>readingPath(x)[1]))return {list:decks,menu:''};
-  const [vol,test]=readingPath(d||decks[0]);
-  const byVol=decks.filter(x=>readingPath(x)[0]===vol);
+  if(!decks.some(x=>readingPath(x)[1]))return {list:decks,menu:''};
+  const [vol,test,,category]=readingPath(d||decks[0]);
+  const section=decks.filter(x=>readingPath(x)[3]===category);
+  const byVol=section.filter(x=>readingPath(x)[0]===vol);
   const select=(rows,level,value,label)=>`<label>${label}<select data-reading-select>${readingGroups(rows.map(d=>({d})),level).map(([name,items])=>`<option value="${esc(items[0].d.id)}" ${name===value?'selected':''}>${esc(name)}</option>`).join('')}</select></label>`;
-  return {menu:select(decks,0,vol,'Nhóm bộ từ')+(test?select(byVol,1,test,'Bài đọc'):''),list:byVol.filter(x=>readingPath(x)[1]===test)};
+  return {menu:select(decks,3,category,'Nhóm bộ từ')+(test?select(section,0,vol,'Quyển')+select(byVol,1,test,'Test'):''),list:byVol.filter(x=>readingPath(x)[1]===test)};
 }
 function renderHome(view='hub',preserveTarget=false){
   ++generation;state.screen='study';navMark('study');
@@ -567,39 +573,49 @@ function renderHome(view='hub',preserveTarget=false){
     const cards=published.map((d,i)=>({d,i,done:d.passed===true}));
     const incomplete=cards.filter(c=>!c.done),completed=cards.filter(c=>c.done);
     let ordered=[...incomplete,...completed], folders='',heading='Flashcard';
-    const grouped=classProfile.class_id===extraClassId&&cards.some(c=>readingPath(c.d)[1]);
+    const grouped=cards.some(c=>readingPath(c.d)[1]);
+    let visible=cards;
     if(grouped){
-      if(!cards.some(c=>readingPath(c.d)[0]===readingVolume))readingVolume=readingTest='';
-      const inside=cards.filter(c=>readingPath(c.d)[0]===readingVolume);
-      if(!inside.some(c=>readingPath(c.d)[1]===readingTest))readingTest='';
-      heading=['Flashcard',readingVolume,readingTest].filter(Boolean).map(esc).join(' · ');
-      if(!readingVolume)folders=readingFolders(cards,0);
-      else if(!readingTest&&readingVolume!=='Bộ từ khác')folders=readingFolders(inside,1);
-      else ordered=ordered.filter(c=>inside.includes(c)&&readingPath(c.d)[1]===readingTest);
+      if(catalogOwner!==classProfile.class_id||!cards.some(c=>readingPath(c.d)[3]===readingCategory)){
+        catalogOwner=classProfile.class_id;
+        readingCategory=readingVolume=readingTest='';
+      }
+      if(readingCategory)visible=cards.filter(c=>readingPath(c.d)[3]===readingCategory);
+      if(!visible.some(c=>readingPath(c.d)[0]===readingVolume))readingVolume=readingTest='';
+      if(readingVolume)visible=visible.filter(c=>readingPath(c.d)[0]===readingVolume);
+      if(!visible.some(c=>readingPath(c.d)[1]===readingTest))readingTest='';
+      if(readingTest)visible=visible.filter(c=>readingPath(c.d)[1]===readingTest);
+      heading=[readingCategory||'Flashcard',readingVolume,readingTest].filter(Boolean).map(esc).join(' · ');
+      if(!readingCategory)folders=readingFolders(cards,3);
+      else if(readingCategory!==classSets&&!readingVolume)folders=readingFolders(visible,0);
+      else if(readingVolume&&!readingTest)folders=readingFolders(visible,1);
+      else {
+        ordered=visible.map((c,i)=>({...c,i})).sort((a,b)=>Number(a.done)-Number(b.done)||readingPath(a.d)[2].localeCompare(readingPath(b.d)[2]));
+      }
     }
-    const visible=grouped&&readingVolume?cards.filter(c=>readingPath(c.d)[0]===readingVolume&&(!readingTest||readingPath(c.d)[1]===readingTest)):cards;
     const summary=visible.filter(c=>c.done).length+'/'+visible.length+' bộ đã đạt';
-    const header=grouped?`<div class="rv-bar"><div><h2>${heading==='Flashcard'?'Reading · Flashcard':heading}</h2><small>${summary}</small>${offlineStatusMarkup()}</div>${button('vc-back','← Học từ')}</div>`
+    const header=grouped?`<div class="rv-bar"><div><h2>${heading}</h2><small>${summary}</small>${offlineStatusMarkup()}</div>${button('vc-back','← Học từ')}</div>`
       :vocabCatalogTitle(heading,`${published.length} bộ từ vựng · ${completed.length} đã đạt`)+offlineStatusMarkup();
     html(vocabHead()+`<section class="vc-catalog${grouped?' rv-shelf':''}" aria-label="Danh sách Flashcard">
       ${header}
       ${savedMarkup}
       ${folders|| (published.length?`<div class="${grouped?'rv-grid':'vc-item-grid'}">${ordered.map(({d,i,done})=>`<article class="vc-item vc-deck-item${grouped?' rv-deck':''}${done?' is-completed':''}">
-        <div class="vc-item-top"><span class="${grouped?'rv-passage':'vc-number'}">${grouped&&readingTest?'Passage '+readingPath(d)[2]:vocabNumber(i)}</span>${done?'<span class="vc-complete-badge">✓ Đã đạt</span>':grouped?'':vocabGlyph()}</div>
+        <div class="vc-item-top"><span class="${grouped?'rv-passage':'vc-number'}">${grouped&&readingTest?readingPath(d)[2]:vocabNumber(i)}</span>${done?'<span class="vc-complete-badge">✓ Đã đạt</span>':grouped?'':vocabGlyph()}</div>
         <h3 class="vc-item-name">${esc(grouped&&readingTest?d.name.split(' · ').slice(3).join(' · '):d.name)}</h3>
         ${isOffline()&&!O?.words(classProfile,d.id)?'<small>Chưa lưu bộ này · Cần Internet</small>':''}
         <div class="vc-item-actions"><button type="button" class="primary" data-study-deck="${esc(d.id)}" data-study-mode="cards">Học Flashcard</button><button type="button" data-study-deck="${esc(d.id)}" data-study-mode="quiz">Kiểm tra ngay</button></div>
       </article>`).join('')}</div>`:'<p class="vc-empty">Chưa có bộ từ nào được mở.</p>')}
     </section>`);
-    if(grouped&&readingVolume)$('vc-back').textContent=readingTest?'← '+readingVolume:'← Chọn VOL';
+    if(grouped&&readingCategory)$('vc-back').textContent='← '+(readingTest?readingVolume:readingVolume?readingCategory:'Flashcard');
     $('app').querySelectorAll('[data-reading-group]').forEach(b=>b.onclick=()=>{
-      if(readingVolume)readingTest=b.dataset.readingGroup;
+      if(!readingCategory)readingCategory=b.dataset.readingGroup;
+      else if(readingVolume)readingTest=b.dataset.readingGroup;
       else readingVolume=b.dataset.readingGroup;
       renderHome('cards');
     });
     bind('vc-back',()=>{
-      if(!grouped||!readingVolume)return renderHome();
-      if(readingTest)readingTest='';else readingVolume='';
+      if(!grouped||!readingCategory)return renderHome();
+      if(readingTest)readingTest='';else if(readingVolume)readingVolume='';else readingCategory='';
       renderHome('cards');
     });bind('resume-study',()=>{const p=readProgress();if(p)resumeProgress(p);else renderHome('cards');});
     bind('discard-study',()=>{if(confirm('Bỏ tiến độ đã lưu trên thiết bị này? Điểm đã nộp vẫn được giữ.')){clearProgress();renderHome('cards');}});
