@@ -251,7 +251,7 @@ button.primary,.nav button.active,.w-nav-link.active{font-weight:700}
 #app .rv-bar .offline-card-status{color:#98ead6}
 #app .rv-bar #vc-back,#app .rv-deck .vc-item-actions button{background:#112e47;color:#e0efff;border:1px solid #779dbb;box-shadow:none;padding:8px 14px;font-size:14px;border-radius:0}
 #app .rv-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(12px,1.4vw,22px)}
-#app .rv-grid button.rv-tile,#app .rv-shelf .rv-deck{position:relative;isolation:isolate;overflow:hidden;display:flex;flex-direction:column;align-items:stretch;justify-content:center;gap:10px;min-width:0;width:100%;height:auto;padding:clamp(17px,1.6vw,26px);text-align:left;color:#edf7ff;background:rgba(9,31,53,.96);border:1px solid #638aa8;border-radius:0;box-shadow:3px 3px 0 #9cc8df55;transition:transform .18s,border-color .18s,background-color .18s}
+#app .rv-grid button.rv-tile,body[data-page] main #app .rv-shelf .rv-grid > article.rv-deck{position:relative;isolation:isolate;overflow:hidden;display:flex;flex-direction:column;align-items:stretch;justify-content:center;gap:10px;min-width:0;width:100%;height:auto;padding:clamp(17px,1.6vw,26px);text-align:left;color:#edf7ff;background:rgba(9,31,53,.96);border:1px solid #638aa8;border-radius:0;box-shadow:3px 3px 0 #9cc8df55;transition:transform .18s,border-color .18s,background-color .18s}
 #app .rv-tile .rv-land{color:var(--tint);position:absolute;right:0;bottom:35%;width:42%;height:63%;z-index:-1;pointer-events:none}
 #app .rv-line strong{font-size:clamp(24px,2.3vw,36px);font-weight:650;line-height:1.16;letter-spacing:.025em;color:#fff1ce}
 #app .rv-go{font:400 22px/1 sans-serif;color:#ffdf96;align-self:flex-start}
@@ -260,7 +260,17 @@ button.primary,.nav button.active,.w-nav-link.active{font-weight:700}
 #app .rv-track span{display:block;height:100%;background:var(--tint)}
 #app .rv-grid .rv-tile:is(:hover,:focus-visible){border-color:var(--tint);background:#133451;transform:translateY(-3px)}
 #app .rv-grid .rv-tile:focus-visible{outline:2px solid #ffe2a0;outline-offset:3px}
-#app .rv-shelf .rv-deck{justify-content:flex-start;gap:16px}
+/* Keep the passage surface and its text together above the shared ice theme. */
+body[data-page] main #app .rv-shelf .rv-grid > article.rv-deck{
+  justify-content:flex-start;gap:16px;background:#0b2139;color:#f3f8ff;border:1px solid #7198b7;
+  box-shadow:3px 3px 0 #729abc66;--night-paper:3px 3px 0 #729abc66;
+}
+body[data-page] main #app .rv-shelf .rv-grid > article.rv-deck:is(:hover,:focus-within){background:#102e49;border-color:#aedbfa}
+body[data-page] main #app .rv-shelf .rv-grid > article.rv-deck.is-completed{background:#0c303b;border-color:#7cd8c5}
+#app .rv-shelf .rv-deck .rv-passage{color:#9ce9e1;font-weight:650;font-size:16px}
+#app .rv-shelf .rv-deck .vc-complete-badge{background:#c5f6e7;color:#103b34;border:0}
+#app .rv-shelf .rv-deck .vc-item-actions button:focus-visible{outline:3px solid #f7fbff;outline-offset:3px}
+#app .rv-shelf .rv-deck .vc-item-actions button:disabled{opacity:1;background:#223c54;color:#cfdeeb;border-color:#688199}
 #app .rv-shelf .rv-deck .vc-item-name{color:#f3f8ff;line-height:1.4;font-size:19px;text-transform:none}
 #app .rv-deck .vc-item-top,#app .rv-deck small{color:#98e6da;font-size:14px}
 #app .rv-deck .vc-item-actions button.primary,#app .rv-bar #vc-back:hover,#app .rv-deck .vc-item-actions button:hover{background:#ffe3a1;color:#092038;border-color:#ffe3a1}
