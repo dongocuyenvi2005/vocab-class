@@ -554,7 +554,7 @@ const recapAudio = new Map();
 let recapDispose = null;
 function recapDB(id, take){
   return new Promise((resolve,reject)=>{
-    const req=indexedDB.open('bandwing-history-10-video-recap-'+account+'-'+lessonNo,1);
+    const req=indexedDB.open('bandwing-history-10-video-recap-'+(lesson.enhanced?'plus-':'')+account+'-'+lessonNo,1);
     req.onupgradeneeded=()=>req.result.createObjectStore('takes');
     req.onerror=req.onblocked=()=>reject(new Error('Unavailable'));
     req.onsuccess=()=>{
@@ -742,7 +742,8 @@ function popup(title,html,menu=false){
  modal.className=menu?'menu':'';
  modal.innerHTML=`<div class="dialoghead row between"><h2 id="modalTitle">${title}</h2><button class="box" data-act="close" aria-label="Đóng">${ic('X')}</button></div><div class="${menu?'navin':'content'}">${html}</div>`;modal.scrollTop=0;modal.setAttribute('aria-labelledby','modalTitle');if(!modal.open)modal.showModal()
 }
-const key='bandwing.history.l10.b'+lessonNo+'.staff.v1.'+account,modal=$('#modal'),stage=$('#stage');
+// Keep the original answers, highlights and quiz attempts bound to the passages they refer to.
+const key='bandwing.history.l10.b'+lessonNo+(lesson.enhanced?'.staff.plus1.':'.staff.v1.')+account,modal=$('#modal'),stage=$('#stage');
 modal.onclick=e=>{if(e.target===modal){const r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)modal.close()}}
 
 
@@ -775,7 +776,7 @@ function home(){
  <div class="routeText"><h2>${label}</h2><p>${sub}</p>
  <div class="row between routeBottom"><span class="progress">${progress}</span><span class="btn primary">${cta}</span></div></div>
  </button>`
- stage.innerHTML=`<div class="routes">${route('reading',meta.art[0],'BookOpen','Reading','Đọc bản dịch các đoạn trích từ SGK và làm bài theo dạng IELTS Reading.','6 đoạn · 9 câu',r.graded?ic('CircleCheck')+' Đúng '+score()+'/9 câu':complete()?complete()+'/9 câu đã làm':'True / False / Not Given · Điền từ',r.graded?'Xem bài chữa':complete()||r.seconds?'Đọc tiếp':'Làm bài')}
+ stage.innerHTML=`<div class="routes">${route('reading',meta.art[0],'BookOpen','Reading',(lesson.enhanced?'Đọc trích đoạn SGK và tìm cách diễn đạt tương đương trong câu hỏi IELTS.':'Đọc bản dịch các đoạn trích từ SGK và làm bài theo dạng IELTS Reading.'),'6 đoạn · 9 câu',r.graded?ic('CircleCheck')+' Đúng '+score()+'/9 câu':complete()?complete()+'/9 câu đã làm':'True / False / Not Given · Điền từ',r.graded?'Xem bài chữa':complete()||r.seconds?'Đọc tiếp':'Làm bài')}
  ${route('video',meta.art[1],'Play','Học qua video','Nghe thuyết minh tiếng Anh với phụ đề song ngữ. Video sẽ dừng để hỏi sau mỗi phần.',clock(cues[11].end)+' · 3 câu',v.done?ic('CircleCheck')+' Đúng lần đầu '+v.score+'/3':v.frontier||v.popup?(v.passed||0)+'/3 câu đã qua':meta.subtitle,v.done?'Xem lại':v.frontier||v.popup?'Xem tiếp':'Xem video')}</div>
  <div class="row between note"><span>Kết nối tri thức với cuộc sống · Trang ${meta.pages}</span><button class="noteLink" data-act="source">${ic('BookMarked')} Đối chiếu SGK</button></div>`
 }
@@ -788,6 +789,7 @@ function go(to,link=true){
  if(!['reading','video','home'].includes(to))to='home';
  if(modal.open)modal.close();clearInterval(tickId);leaveClips();syncScroll();save();cited='';pen='';
  page=to;
+ document.querySelectorAll('.history-levels a').forEach(a=>a.hash=page==='video'?'#video':'');
  if(link&&(location.hash.slice(1)||'home')!==to){try{history.pushState(null,'','#'+to)}catch{}}
  document.body.dataset.view=page;
  $('#main').className=to==='reading'?'workbench':'wrap';
@@ -839,7 +841,7 @@ function setPane(n,remember=true){
  ['#passage','#questions'].forEach((sel,i)=>{const e=$(sel);if(e?.clientHeight)e.scrollTop=r.scroll[i]});save()
 }
 function passage(){
- return `<h2 class="passTitle">${meta.heading}</h2><div class="readingSupport">${button('words',ic('Layers3')+'12 thẻ từ vựng','rExtra')}${button('hist',ic('ListChecks')+'Kiểm tra Sử','rExtra')}</div>${P.map((p,i)=>`${p.name?`<h3 class="civil">${p.name}</h3>`:''}
+ return `<h2 class="passTitle">${meta.heading}</h2><div class="readingSupport">${button('words',ic('Layers3')+(lesson.enhanced?'12 từ và cụm từ':'12 thẻ từ vựng'),'rExtra')}${button('hist',ic('ListChecks')+'Kiểm tra Sử','rExtra')}</div>${P.map((p,i)=>`${p.name?`<h3 class="civil">${p.name}</h3>`:''}
  <article class="para"><div class="pmark"><b>${i+1}</b><span>tr. ${p.page}</span></div><p lang="en">${p.lines.map((line,j)=>ink('p'+i+'l'+j,line)).join(' ')}</p></article>`).join('')}<p class="bookline">Bản dịch trích đoạn · Lịch sử 10, Kết nối tri thức với cuộc sống, Bài ${lessonNo}.</p>`
 }
 function qNav(){
@@ -942,11 +944,29 @@ go(route(),false);
 
 
 document.body.dataset.lesson=lessonNo;
+const levels=document.createElement('nav');
+levels.className='history-levels';
+levels.setAttribute('aria-label','Chọn phiên bản bài học');
+for(const advanced of [true,false]){
+ const a=document.createElement('a');
+ a.textContent=advanced?'Nâng cao':'Bản trước';
+ a.href='?bai='+lessonNo+(advanced?'':'&ban=cu');
+ if(advanced===lesson.enhanced)a.setAttribute('aria-current','page');
+ a.onclick=()=>{if(page==='video')stage.querySelector('video')?.pause()};
+ levels.append(a);
+}
+document.querySelector('.staff-nav').after(levels);
+const syncLevels=()=>{
+ for(const a of levels.children)a.hash=location.hash==='#video'?'#video':'';
+};
+levels.addEventListener('pointerdown',syncLevels);
+levels.addEventListener('focusin',syncLevels);
+syncLevels();
 if(Object.keys(lesson.titles).length>1){
   const picker=document.createElement('nav');
   picker.className='lesson-picker';picker.setAttribute('aria-label','Chọn bài Lịch sử 10');
   for(const n of Object.keys(lesson.titles)){
-    const a=document.createElement('a');a.setAttribute('href','?bai='+n);
+    const a=document.createElement('a');a.setAttribute('href','?bai='+n+(lesson.enhanced?'':'&ban=cu'));
     a.title=lesson.titles[n];a.textContent='Bài '+n;
     if(Number(n)===lessonNo)a.setAttribute('aria-current','page');
     picker.appendChild(a)

@@ -25,8 +25,8 @@ async function access(){
   const raw=Uint8Array.from(response.data.material.match(/../g),b=>parseInt(b,16));
   return crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt']);
 }
-async function unpack(name,signal){
-  const key=await access();
+async function unpack(name,signal,permission){
+  const key=permission||await access();
   const response=await fetch('/history-v1/'+name+'.bin',{signal});
   if(!response.ok)throw Error('Failed to load material');
   const bytes=new Uint8Array(await response.arrayBuffer());
@@ -51,8 +51,13 @@ try{
   db.auth.onAuthStateChange((event,session)=>{
     if(event==='SIGNED_OUT'||(account&&session?.user?.id!==account))exit();
   });
-  const lesson=JSON.parse(new TextDecoder().decode(await unpack(String(number))));
-  const {start}=await import('./study.js');
+  const enhanced=new URLSearchParams(location.search).get('ban')!=='cu';
+  const permission=await access();
+  const read=async name=>JSON.parse(new TextDecoder().decode(await unpack(name,undefined,permission)));
+  // Both encrypted files use one permission check. Keep video lazy and re-check before playback.
+  const [original,changes]=await Promise.all([read(String(number)),enhanced?read(number+'-plus'):null]);
+  const lesson={...original,...changes,enhanced};
+  const {start}=await import('./study.js?v=5705ca7808d1');
   if(!disposed){
     document.body.append(document.getElementById('lesson-shell').content.cloneNode(true));
     start(number,lesson,account,signal=>unpack(number+'v',signal));
