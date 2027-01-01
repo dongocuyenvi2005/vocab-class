@@ -841,9 +841,17 @@ function source(){
  <p><a href="https://filethpt.hcm.edu.vn/data/doc/2023/thptnguyenvanlinh/2023_12/10/su10-mt-dacta-nd-ontap-hk-i-2023-2024_1012202317.pdf#page=3" rel="noopener" target="_blank">Đặc tả THPT Nguyễn Văn Linh</a> · <a href="https://filethpt.hcm.edu.vn/data/doc/2025/thptbinhchieu/2025_6/10/hk2-su-10_10620258.pdf" target="_blank" rel="noopener">Đề THPT Bình Chiểu</a> · <a href="https://thpt-ngogiatu-daklak.edu.vn/wp-content/uploads/2026/04/SU-10-Ma-tran-dac-ta-de-Ktra-cuoi-HK2-2025-2026.pdf" target="_blank" rel="noopener">Ma trận THPT số 1 Ngô Gia Tự</a></p>
  <p class="muted">Video dùng kịch bản dựa trên SGK, giọng đọc tiếng Anh tổng hợp, ảnh thực tế, sơ đồ động và tranh minh họa bằng AI.</p>${listCredits()}`);
 }
+function historyCatalog(){
+ return '/beyond#'+(page==='video'?'watch-and-catch/':page==='reading'?'reading/':'')+'history';
+}
+function syncNavigation(){
+ const hash=page==='reading'||page==='video'?'#'+page:'';
+ for(const a of $$('.history-levels a, .lesson-picker a'))a.hash=hash;
+ for(const a of $$('.discovery, .staff-nav a[href^="/beyond#"]'))a.href=historyCatalog();
+}
 function menu(){
  if(page==='video')stage.querySelector('video')?.pause();
- popup('History',`<div class="mini-nav"><a class="btn flat" href="/beyond">← Beyond IELTS</a><a class="btn flat" href="/beyond#history">History · Chọn bài</a>${button('home',ic('Landmark')+'Lịch sử 10 · Bài '+lessonNo)+button('reading',ic('BookOpen')+'Reading')+button('video',ic('Clapperboard')+'Học qua video')+button('words',ic('Layers3')+'Thẻ từ vựng')+button('hist',ic('ListChecks')+'Kiểm tra Sử')+button('exam',ic('ListChecks')+'Luyện giữa kỳ II')+button('source',ic('BookMarked')+'Nguồn bài học')}</div>`,true)
+ popup('History',`<div class="mini-nav"><a class="btn flat" href="/beyond">← Beyond IELTS</a><a class="btn flat" href="${historyCatalog()}">History · Chọn bài</a>${button('home',ic('Landmark')+'Lịch sử 10 · Bài '+lessonNo)+button('reading',ic('BookOpen')+'Reading')+button('video',ic('Clapperboard')+'Watch and Catch')+button('words',ic('Layers3')+'Thẻ từ vựng')+button('hist',ic('ListChecks')+'Kiểm tra Sử')+button('exam',ic('ListChecks')+'Luyện giữa kỳ II')+button('source',ic('BookMarked')+'Nguồn bài học')}</div>`,true)
 }
 function home(){
  const v=s.video;
@@ -855,7 +863,7 @@ function home(){
  <div class="row between routeBottom"><span class="progress">${progress}</span><span class="btn primary">${cta}</span></div></div>
  </button>`
  stage.innerHTML=`<div class="routes">${route('reading',meta.art[0],'BookOpen','Reading',(lesson.enhanced?'Đọc trích đoạn SGK và tìm cách diễn đạt tương đương trong câu hỏi IELTS.':'Đọc bản dịch các đoạn trích từ SGK và làm bài theo dạng IELTS Reading.'),'6 đoạn · 9 câu',r.graded?ic('CircleCheck')+' Đúng '+score()+'/9 câu':complete()?complete()+'/9 câu đã làm':'True / False / Not Given · Điền từ',r.graded?'Xem bài chữa':complete()||r.seconds?'Đọc tiếp':'Làm bài')}
- ${route('video',meta.art[1],'Play','Học qua video','Quan sát ảnh thực tế và sơ đồ động, nghe thuyết minh tiếng Anh với phụ đề Anh – Việt. Video tự dừng ở 8 điểm để kiểm tra kiến thức.',clock(cues.at(-1).end)+' · 7 câu + 4 ý',v.done?ic('CircleCheck')+' Đúng lần đầu '+v.score+'/'+lesson.quiz.length:v.frontier||v.popup?(v.passed||0)+'/'+lesson.quiz.length+' đã qua':meta.subtitle,v.done?'Xem lại':v.frontier||v.popup?'Xem tiếp':'Xem video')}</div>
+ ${route('video',meta.art[1],'Play','Watch and Catch','Quan sát ảnh thực tế và sơ đồ động, nghe thuyết minh tiếng Anh với phụ đề Anh – Việt. Video tự dừng ở 8 điểm để kiểm tra kiến thức.',clock(cues.at(-1).end)+' · 7 câu + 4 ý',v.done?ic('CircleCheck')+' Đúng lần đầu '+v.score+'/'+lesson.quiz.length:v.frontier||v.popup?(v.passed||0)+'/'+lesson.quiz.length+' đã qua':meta.subtitle,v.done?'Xem lại':v.frontier||v.popup?'Xem tiếp':'Xem video')}</div>
  <button type="button" class="mid-route" data-act="exam">${ic('ListChecks')}<span><strong>Đề luyện giữa kỳ II · 45 phút</strong>Bài 8, 10 và 11 · Trắc nghiệm, đúng/sai và tự luận</span></button>
  ${!updated||retained.video?.done||retained.video?.time||retained.video?.frontier||retained.video?.popup?'<a class="mid-archive" href="?bai='+lessonNo+(lesson.enhanced?'':'&ban=cu')+(updated?'&video=original':'')+'#video">'+(updated?'Xem tiến độ video bản trước':'Sang video bản mới')+'</a>':''}
  <div class="row between note"><span>Kết nối tri thức với cuộc sống · Trang ${meta.pages}</span><button class="noteLink" data-act="source">${ic('BookMarked')} Đối chiếu SGK</button></div>`
@@ -870,14 +878,14 @@ function go(to,link=true){
  if(!['reading','video','home'].includes(to))to='home';
  if(modal.open)modal.close();clearInterval(tickId);leaveClips();syncScroll();save();cited='';pen='';
  page=to;
- document.querySelectorAll('.history-levels a').forEach(a=>a.hash=page==='video'?'#video':'');
+ syncNavigation();
  if(link&&(location.hash.slice(1)||'home')!==to){try{history.pushState(null,'','#'+to)}catch{}}
  document.body.dataset.view=page;
  $('#main').className=to==='reading'?'workbench':'wrap';
  $('#intro').innerHTML='';stage.innerHTML='';
  if(to==='home')home();
  if(to==='video'){
-  $('#intro').innerHTML=`<div><div class="kicker">${ic('Clapperboard')} Lịch sử 10 <span>/</span> Bài ${lessonNo}</div><h1>Học qua video</h1><div class="chapters" lang="en">${esc(meta.heading)}</div></div>${button('home',ic('Landmark')+'Bài '+lessonNo,'returnHome')}`
+  $('#intro').innerHTML=`<div><div class="kicker">${ic('Clapperboard')} Lịch sử 10 <span>/</span> Bài ${lessonNo}</div><h1 lang="en">Watch and Catch</h1><div class="chapters" lang="en">${esc(meta.heading)}</div></div>${button('home',ic('Landmark')+'Bài '+lessonNo,'returnHome')}`
   renderClips()
  }
  if(to==='reading'){renderReading();lastTick=Date.now();tickId=setInterval(clockTick,500)}
@@ -946,17 +954,17 @@ function qHtml(i){
  ${done?feedback(i):''}</div>`
 }
 function questions(){
- return `${r.graded?`<div class="gradecard"><b>Đúng ${score()}/${Q.length}</b><span>Sai ${complete()-score()} · Bỏ trống ${Q.length-complete()}</span><p>Chạm vào dẫn chứng để xem câu tương ứng trong bài đọc.</p><div class="reviewMore">${button('hist',ic('ListChecks')+'Kiểm tra Sử','btn flat')}${button('video',ic('Play')+'Học qua video','btn primary')}</div>${r.runs.length>1?`<small>Lần đầu ${r.runs[0].score}/9 · Lần gần nhất ${score()}/9</small>`:''}</div>`:''}
+ return `${r.graded?`<div class="gradecard"><b>Đúng ${score()}/${Q.length}</b><span>Sai ${complete()-score()} · Bỏ trống ${Q.length-complete()}</span><p>Chạm vào dẫn chứng để xem câu tương ứng trong bài đọc.</p><div class="reviewMore">${button('hist',ic('ListChecks')+'Kiểm tra Sử','btn flat')}${button('video',ic('Play')+'Watch and Catch','btn primary')}</div>${r.runs.length>1?`<small>Lần đầu ${r.runs[0].score}/9 · Lần gần nhất ${score()}/9</small>`:''}</div>`:''}
  <div class="instructions" lang="en"><b>Questions 1–5</b>Do the following statements agree with the information given in the passage?
  <dl><dt>TRUE</dt><dd>if the statement agrees with the information</dd><dt>FALSE</dt><dd>if the statement contradicts the information</dd><dt>NOT GIVEN</dt><dd>if there is no information on this</dd></dl></div>
  ${[0,1,2,3,4].map(qHtml).join('')}
  <div class="instructions" lang="en"><b>Questions 6–9</b>Complete the sentences below. Choose <strong>NO MORE THAN TWO WORDS</strong> from the passage for each answer.</div>
  ${[5,6,7,8].map(qHtml).join('')}
- <div class="row between endQ">${button('home','Về Bài '+lessonNo,'subtle')}${r.graded?button('video','Học qua video','btn primary'):button('submit','Nộp bài','btn primary')}</div>`
+ <div class="row between endQ">${button('home','Về Bài '+lessonNo,'subtle')}${r.graded?button('video','Watch and Catch','btn primary'):button('submit','Nộp bài','btn primary')}</div>`
 }
 function renderReading(){
  stage.innerHTML=`<section class="readTop">
- <div class="meta row"><a class="tohome" style="text-decoration:none" href="/beyond#history">${ic('ChevronLeft')} History</a><span>Reading <i>/</i> Sử 10 · Bài ${lessonNo}</span></div>
+ <div class="meta row"><a class="tohome" style="text-decoration:none" href="${historyCatalog()}">${ic('ChevronLeft')} History</a><span>Reading <i>/</i> Sử 10 · Bài ${lessonNo}</span></div>
  <nav id="qnav" aria-label="Chọn câu">${qNav()}</nav>
  <div class="actions row"><span id="howmany"></span><span class="row timer">${ic('Clock3')}<span id="rtimer">${clock(r.seconds)}</span></span>${r.graded?button('retry','Làm lại','btn primary'):button('submit','Nộp bài','btn primary')}</div></section>
  <div class="tools"><span class="toolLabel">${ic('Highlighter')} Bút tô</span>${colors.map((c,i)=>`<button data-act="pen" data-i="${i+1}" class="pen" aria-label="Bút ${['vàng','xanh','hồng'][i]}" style="--swatch:${c}"><i></i></button>`).join('')}
@@ -1037,12 +1045,6 @@ for(const advanced of [true,false]){
  levels.append(a);
 }
 document.querySelector('.staff-nav').after(levels);
-const syncLevels=()=>{
- for(const a of levels.children)a.hash=location.hash==='#video'?'#video':'';
-};
-levels.addEventListener('pointerdown',syncLevels);
-levels.addEventListener('focusin',syncLevels);
-syncLevels();
 if(Object.keys(lesson.titles).length>1){
   const picker=document.createElement('nav');
   picker.className='lesson-picker';picker.setAttribute('aria-label','Chọn bài Lịch sử 10');
@@ -1054,5 +1056,6 @@ if(Object.keys(lesson.titles).length>1){
   }
   document.querySelector('.branding').after(picker)
 }
+syncNavigation();
 
 }

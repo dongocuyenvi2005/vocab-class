@@ -59,7 +59,7 @@ try{
   const examKey=await access(packEdition);
   const extras=JSON.parse(new TextDecoder().decode(await unpack('exam10-a1',undefined,examKey,packEdition)));
   const lesson={...original,...changes,...film,enhanced,extras};
-  const {start}=await import('./study.js?v=5ca58bba91bf');
+  const {start}=await import('./study.js?v=f57a5d1ceb9b');
   if(!disposed){
     document.body.append(document.getElementById('lesson-shell').content.cloneNode(true));
     start(number,lesson,account,async (signal,useNew=false)=>{

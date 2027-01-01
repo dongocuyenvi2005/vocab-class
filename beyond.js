@@ -12,7 +12,8 @@ async function verify(){
   if(error)throw error;
   if(!session){
     if(localStorage.getItem('bandwing-writing-identity-v1'))return leave();
-    return leave('/?role=teacher#beyond'+(location.hash==='#history'?'-history':''));
+    const target=/^#(?:history|(?:reading|watch-and-catch)(?:\/history)?)$/.test(location.hash)?'-'+location.hash.slice(1):'';
+    return leave('/?role=teacher#beyond'+target);
   }
   if(id&&session.user.id!==id)return leave();
   id=session.user.id;
@@ -40,7 +41,7 @@ try{
     if(event==='SIGNED_OUT'||(id&&session?.user?.id!==id))leave();
   });
   if(await verify()){
-    const {mount}=await import('/beyond-catalog.js?v=28557c1584bd');
+    const {mount}=await import('/beyond-catalog.js?v=1bd820f6237b');
     if(!closed){
       document.body.append(document.getElementById('catalog').content.cloneNode(true));
       mount();

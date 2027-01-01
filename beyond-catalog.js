@@ -22,25 +22,37 @@ const temple=`<svg class="temple" viewBox="0 0 156 130" aria-hidden="true">
 ${[32,59,86,113].map(x=>`<path d="M${x} 62h11v42h-11z"/><path d="M${x-2} 62h15v6h-15zM${x-2} 98h15v6h-15z" fill="#91c7da"/>`).join('')}
 <path d="M25 104h106v8H25zM17 112h122v8H17z"/></g>
 </svg>`;
-function overview(){
- return `<a href="#history" class="history-card">
-  ${temple}<span class="subject-copy"><strong lang="en">History</strong><span>Lịch sử · Lớp 10 · ${lessons.length} bài</span>
-  <small>Reading &amp; Video Learning</small></span>
+const modes=[
+ {slug:'reading',view:'reading',name:'Reading',label:'Đọc hiểu',detail:'Đọc bài và trả lời câu hỏi theo dạng IELTS.',action:'Làm bài'},
+ {slug:'watch-and-catch',view:'video',name:'Watch and Catch',label:'Học qua video',detail:'Xem video có phụ đề Anh – Việt và trả lời câu hỏi trong lúc xem.',action:'Xem video'}
+];
+function chooseMode(historyOnly){
+ return `<div class="mode-grid">${modes.map(mode=>`
+ <a class="mode-card ${mode.view}" href="#${mode.slug}${historyOnly?'/history':''}">
+   <img width="128" height="128" src="/mascots/${mode.view}.webp" alt="">
+   <div class="mode-copy"><span>${mode.label}</span>
+   <h2 lang="en">${mode.name}</h2></div>
+   <p>${mode.detail}</p>
+   <span class="go">${historyOnly?'Chọn bài':'Chọn môn'} ${arrow}</span>
+ </a>`).join('')}</div>`;
+}
+function overview(mode){
+ return `<a href="#${mode.slug}/history" class="history-card">
+  ${temple}<span class="subject-copy"><strong lang="en">History</strong><span>Lịch sử · Lớp 10 · ${lessons.length} bài</span></span>
   <span class="go">Chọn bài ${arrow}</span>
  </a>
  <h2 class="planned">Môn dự kiến <span>Chưa có bài học</span></h2>
  <ul class="future">${planned.map(([name,vi,color])=>`<li><span class="symbol" style="background:${color}">${icon(icons[name],28)}</span><span><strong lang="en">${name}</strong><small>${vi}</small></span></li>`).join('')}</ul>`;
 }
-function historyList(){
+function historyList(mode){
  return `<div class="grades"><span aria-current="true">Grade 10</span><span>Grade 11 <small>Chưa có bài</small></span><span>Grade 12 <small>Chưa có bài</small></span></div>
- <div class="lessons">${lessons.map(([n,name,vi,pages])=>`<article>
+ <div class="lessons">${lessons.map(([n,name,vi,pages])=>`
+ <a class="lesson-card ${mode.view}" href="/history?bai=${n}#${mode.view}">
  <div class="lesson-copy">
  <div class="reference">Bài ${n} <span>SGK tr. ${pages}</span></div>
- <h2><a href="/history?bai=${n}" lang="en">${name}</a></h2><p>${vi}</p></div>
- <div class="methods">
- <a class="btn flat" href="/history?bai=${n}#reading" aria-label="Reading · Bài ${n}">${icon(icons.Literature,19)} Reading</a>
- <a class="btn primary" href="/history?bai=${n}#video" aria-label="Video Learning · Bài ${n}">${icon('M6 4 20 12 6 20Z',19)} Video Learning</a>
- </div></article>`).join('')}</div>`;
+ <h2 lang="en">${name}</h2><p>${vi}</p></div>
+ <span class="go">${mode.action} ${arrow}</span>
+ </a>`).join('')}</div>`;
 }
 export function mount(){
  const main=document.getElementById('subjects');
@@ -48,16 +60,23 @@ export function mount(){
   document.getElementById('flakes').innerHTML=Array.from({length:26},()=>`<i style="width:3px;height:3px;left:${Math.random()*100}%;opacity:${.2+Math.random()*.54};animation-duration:${16+Math.random()*15}s;animation-delay:${-Math.random()*24}s"></i>`).join('');
  }
  function render(event){
-   const hist=location.hash==='#history';
-   const heading=hist?'History':'Beyond IELTS';
-   document.title=(hist?'History · ':'')+'Beyond IELTS | Bandwing IELTS';
-   main.innerHTML=`<nav aria-label="Điều hướng môn học"><a class="staff-back" href="${hist?'/beyond':'/classes'}">← ${hist?'Beyond IELTS':'Quản lý lớp'}</a></nav>
+   // Old subject bookmarks already specified History, but no activity.
+   const legacy=location.hash==='#history';
+   const mode=modes.find(m=>location.hash==='#'+m.slug||location.hash==='#'+m.slug+'/history');
+   const hist=mode&&location.hash.endsWith('/history');
+   const heading=hist||legacy?'History':mode?mode.name:'Beyond IELTS';
+   const description=hist?'Lịch sử 10 · Kết nối tri thức với cuộc sống':legacy?'Lịch sử 10 · Chọn cách học':mode?'Chọn môn học':'Học các môn trên trường bằng tiếng Anh';
+   const trail=['<a class="staff-back" href="/beyond">Beyond IELTS</a>'];
+   if(hist)trail.push(`<a class="staff-back" href="#${mode.slug}">${mode.name}</a>`);
+   trail.push(`<span aria-current="page">${heading}</span>`);
+   document.title=[hist||legacy?'History':'',mode?.name,'Beyond IELTS'].filter(Boolean).join(' · ')+' | Bandwing IELTS';
+   main.innerHTML=`<nav aria-label="Điều hướng">${mode||legacy?trail.join('<span aria-hidden="true">/</span>'):'<a class="staff-back" href="/classes">← Quản lý lớp</a>'}</nav>
     <div class="banner">
       <div><h1 tabindex="-1" lang="en">${heading}</h1>
-      <p>${hist?'Lịch sử · Kết nối tri thức với cuộc sống':'Học các môn trên trường bằng tiếng Anh'}</p></div>
+      <p>${description}</p></div>
       <img src="/home/assets/scarf-dc594bc27ed5.webp" alt="">
     </div>
-    ${hist?historyList():overview()}`;
+    ${hist?historyList(mode):mode?overview(mode):chooseMode(legacy)}`;
    if(event){window.scrollTo(0,0);main.querySelector('h1').focus({preventScroll:true})}
  }
  window.addEventListener('hashchange',render);

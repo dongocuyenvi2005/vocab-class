@@ -58,8 +58,9 @@
     user=p;
     $('staff-beyond')?.remove();
     if(p.teacher){
-      if(location.hash==='#beyond'||location.hash==='#beyond-history'){
-        location.replace('/beyond'+(location.hash==='#beyond-history'?'#history':''));return;
+      const beyond=/^#beyond(?:-(history|(?:reading|watch-and-catch)(?:\/history)?))?$/.exec(location.hash);
+      if(beyond){
+        location.replace('/beyond'+(beyond[1]?'#'+beyond[1]:''));return;
       }
       const jump=/^#history-(8|10|11)(?:-(video|reading))?$/.exec(location.hash);
       if(jump){location.replace('/history?bai='+jump[1]+(jump[2]?'#'+jump[2]:''));return}
