@@ -121,7 +121,7 @@ test('partial shadowing saved locally, restored after reload and synced without 
 
 // Exercise the real player callbacks with a deterministic clock, video and
 // recognition output. Media decoding and actual voice matching are separate.
-function harness(initial={}){
+function harness(initial={},video){
  let data={played:0,finished:false,passed:0,tries:0,...initial},timer,frame,heardText='',work;
  const passes=[],streams=[];
  const nodes=new Map(),track={stop(){this.stopped=true}};
@@ -140,11 +140,17 @@ function harness(initial={}){
   innerWidth:1200,matchMedia:()=>({matches:true}),requestAnimationFrame:f=>frame=f,cancelAnimationFrame:()=>{frame=null},
   setTimeout:f=>timer=f,clearTimeout:()=>{timer=null},navigator:{mediaDevices:{getUserMedia:async()=>({getTracks:()=>[track]})}},
   BWASR:{listen(rate,vocab,emit){const mic={emit,push(){},stop(){this.closed=true}};streams.push(mic);return mic},transcribe:async(audio,rate,phrases)=>{passes.push({audio,rate,phrases});return typeof heardText==='function'?heardText(phrases):heardText}}};
+ if(video){
+   w.location={pathname:'/ie9/shadowing/'+video.id,search:''};
+   w.BWMcRaven=video;
+   env.lessonData=video;
+ }
  vm.runInNewContext(access,env);
  const v=get('v');v.pause=()=>v.paused=true;v.play=async()=>{v.paused=false};get('rate').value='1';
  const storage={read:()=>data,write:x=>{data={...x}},restart:()=>data={played:0,finished:false,passed:0,tries:0}};
  env.storageStub=storage;
  const inject=`
+  if(window.BWMcRaven)showLesson(lessonData);
   storage=storageStub;mediaReady=true;mediaURL='test';voicePromise=Promise.resolve()
   window.test={openSpeech,back,prepare,toggle,suspend,evaluateVoice,sample,
    state:()=>({mode:state,idx:part.index,turn:localTurn(),lesson})}
@@ -378,4 +384,68 @@ test('teacher tracking loads one class on demand, filters without refetching and
  get('dismiss').onclick();assert.equal(get('table').children.length,0);
  for(const f of ['speaking.html','shadowing.html'])assert.match(file(f),/id="staff" hidden/);
  assert.match(access,/if\(teacher\)bindStaff/);
+});
+
+function makeYourBed(){
+ const env={window:{}};
+ vm.runInNewContext(file('shadow-assets/v1/mcraven.js'),env);
+ return {...env.window.BWMcRaven,id:'mcraven',number:2};
+}
+test('McRaven speech, sections, recognition vocabulary and database checkpoints agree',()=>{
+ const video=makeYourBed(),xs=video.rows;
+ const diff=vm.runInNewContext(player.slice(player.indexOf('const dict='),player.indexOf('function actions('))+';compareText');
+ assert.equal(video.total,100);
+ assert.equal(xs.length,video.total);
+ const hash=crypto.createHash('sha256');
+ video.sizes.forEach((size,i)=>{
+   const bin=file('shadow-assets/v1/mcraven-part-'+i+'.bin',null);
+   assert.equal(bin.length,size);hash.update(bin);
+ });
+ assert.equal(hash.digest('hex'),'3b157cf61b89be88653a03c769de679ac1ed0bd6711411b303e033244533c8f8');
+ const sql=file('shadowing.sql').split("when 'mcraven' then")[1];
+ assert.deepEqual(sql.split('(array[')[1].split(']::numeric[]')[0].split(',').map(Number),Array.from(xs,r=>r.b));
+ assert.equal(xs.at(-1).b,video.end);
+ let stop=0;
+ for(const line of xs){
+   assert(line.en&&line.vi&&line.a>=stop&&line.b>line.a);
+   stop=line.b;
+   assert(diff(line,line.en).match);
+   if(line.alt)assert(diff(line,line.alt).match);
+   assert(!diff(line,'').match);
+ }
+ assert(diff(xs[40],'they out paddled out ran and out swam all the other boat crews').match);
+ assert(diff(xs[87],'and even a young girl from pakistan ma la la').match);
+ for(const [to,n] of video.breaks)assert(xs[n-1].b<=to&&to<=xs[n].a);
+ assert.match(file('_redirects'),/^\/:class\/shadowing\/mcraven \/shadowing 200$/m);
+});
+test('McRaven runs all six sections with bilingual captions, passes and resumes independently',async()=>{
+ const video=makeYourBed(),h=harness({},video);
+ assert.equal(h.get('lessonNumber').textContent,'Bài 02');
+ assert.equal(h.state().mode,'paused');
+ await h.action('resume').onclick();await settle();
+ let chapter=0;
+ for(let i=0;i<video.total;i++){
+   const r=video.rows[i];
+   assert.equal(h.state().idx,chapter);assert.equal(h.state().mode,'sample');
+   assert.equal(h.v.currentTime,r.a);h.tick(r.b);h.step();
+   assert.equal(h.state().mode,'rec');
+   assert.equal(h.get('english').textContent,r.en);
+   assert.equal(h.get('vietnamese').textContent,r.vi);
+   assert.equal(h.get('vietnamese').hidden,false);
+   h.streams.at(-1).emit(r.en);
+   assert.equal(h.data().passed,i);
+   await h.record(r.alt||r.en);
+   assert.equal(h.data().passed,i+1);
+   if(i+1===video.breaks[chapter]?.[1]){
+     chapter++;
+     const resumed=harness(h.data(),video);
+     assert.equal(resumed.state().idx,chapter);
+     assert.equal(resumed.v.currentTime,video.rows[i+1].a);
+   }else if(i+1<video.total)h.step();
+   await settle();
+ }
+ assert.equal(chapter,5);assert.equal(h.state().mode,'done');
+ assert.equal(h.data().played,video.end);assert.equal(h.data().finished,true);
+ h.back();await settle();h.tick(video.end);assert.equal(h.state().mode,'done');
+ h.openSpeech(true);assert.equal(h.state().idx,0);assert.equal(h.v.currentTime,video.rows[0].a);
 });

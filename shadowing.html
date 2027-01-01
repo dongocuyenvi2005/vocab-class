@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<title>HeForShe · Video Shadowing | Bandwing IELTS</title>
+<title>Video Shadowing | Bandwing IELTS</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#041725">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self' 'wasm-unsafe-eval'; media-src 'self' blob: data:; img-src 'self' data:; worker-src 'self'; font-src 'self' data:; connect-src 'self' blob: https://szjlglfofuqpapoqapmw.supabase.co; base-uri 'none'; form-action 'none'">
@@ -16,7 +16,7 @@
 <script defer src="/short-links.js?v=8b54aeb2545b"></script>
 <script defer src="/classroom.js?v=e71a127b69fa"></script>
 <script defer src="/teacher-nav.js?v=f0f008c644a4"></script>
-<link rel="stylesheet" href="/shadowing-report.css?v=d2e340e08917">
+<link rel="stylesheet" href="/shadowing-report.css?v=e23fc38a15e9">
 </head>
 <body data-page="shadowing">
 <button type="button" id="menu-toggle" hidden aria-label="Mở menu" title="Mở menu" aria-haspopup="dialog" aria-controls="site-menu" aria-expanded="false"></button>
@@ -35,10 +35,10 @@
 <div class="sidebottom"><button data-side="logout" id="switch-person" type="button">Đổi học sinh / Đăng xuất</button></div>
 </dialog>
 <header><div class="wrap"><a class="brand" href="/" aria-label="Về trang chủ"><img src="/bandwing-icon.webp?v=17aa367e22d7" alt="">Bandwing <b>IELTS</b></a><div class="tools"><button hidden id="snowbtn" class="snow" title="Tuyết rơi" aria-label="Tuyết rơi"></button><span class="divider" hidden></span><button id="guide" hidden aria-label="Cách luyện"></button></div></div></header>
-<section class="hero"><div class="art"></div><canvas id="snow" aria-hidden="true"></canvas><div class="wrap">
-<div class="eyebrow"><span data-ic="wave"></span>Video Shadowing<i></i><span>Bài 01</span></div>
-<h1 lang="en">He<em>For</em>She</h1>
-<div class="meta"><span>Emma Watson</span><i class="dot"></i><span>United Nations</span><i class="dot"></i><span>11 phút 24 giây</span></div>
+<section class="hero"><div class="art"></div><canvas id="snow" aria-hidden="true"></canvas><div class="wrap" id="lessonHeading" style="visibility:hidden">
+<div class="eyebrow"><span data-ic="wave"></span>Video Shadowing<i></i><span id="lessonNumber"></span></div>
+<h1 lang="en" id="lessonTitle">He<em>For</em>She</h1>
+<div class="meta"><span id="lessonAuthor"></span><i class="dot"></i><span id="lessonSource"></span><i class="dot"></i><span id="lessonDuration"></span></div>
 </div></section>
 <section class="wrap" id="gate" aria-label="Vào bài Shadowing">
 <div id="signin"><h2>Đang xác nhận lớp…</h2></div>
@@ -50,7 +50,7 @@
 <div id="identity"><a id="catalogBack" href="/speaking/shadowing">← Danh sách video</a><span id="room"></span><span id="sync" role="status"></span>
 <div id="staff" hidden><button class="outline" id="reportBtn">Theo dõi Shadowing</button><button id="copyLink" class="outline">Sao chép link lớp</button></div></div>
 <div id="partMeter" aria-label="Tiến độ cả bài">
-<strong id="partNumber">Đoạn 1 / 8</strong><span id="marks" aria-hidden="true"></span><span id="totalPass">Đã đạt 0 / 146 câu</span>
+<strong id="partNumber"></strong><span id="marks" aria-hidden="true"></span><span id="totalPass"></span>
 </div>
 <div id="panel">
 <div class="left">
@@ -84,10 +84,10 @@
 </section>
 <div class="action"><div id="controls">Đang chuẩn bị video…</div><p id="hint"></p><p id="status" role="status" hidden></p></div>
 </aside></div>
-<footer><span><span data-ic="headphones"></span> Nên dùng tai nghe để mic thu rõ giọng em.</span><a href="https://www.youtube.com/watch?v=gkjW9PZBRfk&amp;t=68s" id="playerAlt" target="_blank" rel="noopener noreferrer">Video gốc</a><button id="reset">Làm lại cả bài</button></footer>
+<footer><span><span data-ic="headphones"></span> Nên dùng tai nghe để mic thu rõ giọng em.</span><a id="playerAlt" target="_blank" rel="noopener noreferrer">Video gốc</a><button id="reset">Làm lại cả bài</button></footer>
 </main>
 <dialog id="help"><div class="line"><h3>Cách luyện theo đoạn</h3><button aria-label="Đóng" id="close" data-ic="close"></button></div>
-<p>Bài phát biểu được chia thành <b>8 đoạn</b>. Mỗi đoạn kéo dài khoảng 1–2 phút.</p>
+<p>Bài phát biểu được chia thành <b id="sectionCount"></b>. Em sẽ tự chuyển sang đoạn tiếp theo khi đạt câu cuối mỗi đoạn.</p>
 <p><b>Luyện từng câu.</b> Bấm bắt đầu để nghe câu mẫu đầu tiên. Nếu trình duyệt hỏi, hãy cho phép dùng mic. Khi thấy “Mời em nói”, em đọc trọn câu tiếng Anh. <b>Phụ đề Anh–Việt vẫn hiện trong lúc thu âm</b> để em vừa đọc vừa hiểu nghĩa. Từ máy nhận ra sẽ chuyển xanh và có gạch dưới. Từ còn trắng là từ máy chưa nhận ra. Màu có thể thay đổi khi máy nghe thêm. Máy tự dừng khi em nói xong. Khi em đọc đủ từ, máy tự phát câu tiếp theo, kể cả khi sang đoạn mới.</p>
 <p><b>Học tiếp khi rảnh.</b> Em có thể tạm dừng hoặc đóng trang. Khi quay lại đúng lớp và tên, bấm tiếp tục để luyện tiếp từ câu chưa đạt.</p>
 <p>Nếu máy chỉ nghe thiếu hoặc nhầm một từ, bấm <b>Nói lại</b> kèm từ đó để đọc riêng từ này. Em cũng có thể nói lại cả câu. Ô trống chỉ từ chưa nghe được, gạch dưới chỉ chỗ máy nghe khác mẫu.</p>
@@ -96,12 +96,14 @@
 </dialog>
 <dialog id="report" aria-labelledby="reportTitle">
 <header><h2 id="reportTitle">Theo dõi Shadowing</h2><button id="dismiss">Đóng</button></header>
+<div class="tools-row"><label for="reportLesson">Video</label><select id="reportLesson"></select></div>
 <div id="filters" role="group" aria-label="Tình trạng luyện nói"></div>
 <div class="tools-row"><input type="search" id="findStudent" placeholder="Tìm tên học sinh" aria-label="Tìm tên học sinh"><button id="reloadReport">Cập nhật</button></div>
 <p id="summary" role="status"></p>
 <div id="table"></div>
 <p>Đã xong gồm cả học sinh đã hoàn thành và đang ôn lại. Số lần nói chỉ tính các lần máy nhận được lời nói trong lượt học hiện tại.</p>
 </dialog>
-<script defer src="/shadowing-access.js?v=ee4e0c5178fd"></script>
-<script defer src="/shadowing.js?v=31b0e6e23987"></script>
+<script defer src="/shadow-assets/v1/mcraven.js?v=0cc76c238ee6"></script>
+<script defer src="/shadowing-access.js?v=a75601dcaa1d"></script>
+<script defer src="/shadowing.js?v=575f6eff19ea"></script>
 </body></html>
