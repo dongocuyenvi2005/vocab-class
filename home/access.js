@@ -56,6 +56,15 @@
   dialog.addEventListener('close',()=>{version++;if(!user&&!dialog.open)dialog.showModal()});
   function enter(p){
     user=p;
+    $('staff-history')?.remove();
+    if(p.teacher){
+      const jump=/^#history-(8|10|11)(?:-(video|reading))?$/.exec(location.hash);
+      if(jump){location.replace('/history?bai='+jump[1]+(jump[2]?'#'+jump[2]:''));return}
+      const link=document.createElement('a');
+      link.id='staff-history';link.href='/history';
+      link.innerHTML='<svg class="ico" aria-hidden="true"><use href="#book"/></svg> History';
+      $('submenu').appendChild(link);
+    }
     staffForm.reset();
     student.replaceChildren();
     $('account-info').querySelector('a').hidden=$('manage').hidden=!p.teacher;
@@ -93,6 +102,7 @@
     }
   }
   function signIn(teacher){
+    $('staff-history')?.remove();
     user=null;
     campus.inert=true;
     show('sign-in','Đăng nhập Bandwing');

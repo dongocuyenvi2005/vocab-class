@@ -1,0 +1,69 @@
+// Only the signed-in teacher account can read the edition key, via Supabase RLS.
+// Decrypted assets are held in memory. Never put the key or material in web storage.
+const storageKey='vocab-class-auth-v1', edition='grade10-v1';
+const gate=document.getElementById('gate');
+const n=Number(new URLSearchParams(location.search).get('bai'));
+const number=[8,10,11].includes(n)?n:8;
+let account, disposed=false, lastCheck=0, db;
+function exit(path='/'){
+  if(disposed)return;
+  disposed=true;
+  document.querySelectorAll('video,audio').forEach(x=>x.pause());
+  document.documentElement.style.visibility='hidden';
+  location.replace(path);
+}
+function deny(){if(localStorage.getItem('bandwing-writing-identity-v1'))return exit();exit('/?role=teacher#history-'+number+(['#video','#reading'].includes(location.hash)?'-'+location.hash.slice(1):''))}
+async function access(){
+  const {data:{session},error}=await db.auth.getSession();
+  if(error)throw error;
+  if(!session||account&&account!==session.user.id){deny();throw Error('Session ended')}
+  account=session.user.id;
+  const response=await db.from('bw_staff_history').select('material').eq('edition',edition).maybeSingle();
+  if(response.error)throw response.error;
+  if(!response.data||disposed){exit();throw Error('No access')}
+  lastCheck=Date.now();
+  const raw=Uint8Array.from(response.data.material.match(/../g),b=>parseInt(b,16));
+  return crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt']);
+}
+async function unpack(name,signal){
+  const key=await access();
+  const response=await fetch('/history-v1/'+name+'.bin',{signal});
+  if(!response.ok)throw Error('Failed to load material');
+  const bytes=new Uint8Array(await response.arrayBuffer());
+  const additionalData=new TextEncoder().encode(edition+'/'+name);
+  return crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.subarray(0,12),additionalData},key,bytes.subarray(12));
+}
+window.addEventListener('pagehide',()=>{document.documentElement.style.visibility='hidden'});
+window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
+window.addEventListener('storage',e=>{
+  if(e.key===null||e.key===storageKey){
+    try{if(!e.newValue||JSON.parse(e.newValue)?.user?.id!==account)exit()}
+    catch{exit()}
+  }
+});
+async function check(){
+  if(disposed||document.hidden||!account||Date.now()-lastCheck<60000)return;
+  try{await access()}catch{if(!disposed)location.reload()}
+}
+try{
+  const cfg=window.VOCAB_CONFIG;
+  db=window.supabase.createClient(cfg.url,cfg.key,{auth:{storageKey,detectSessionInUrl:false,persistSession:true,autoRefreshToken:true}});
+  db.auth.onAuthStateChange((event,session)=>{
+    if(event==='SIGNED_OUT'||(account&&session?.user?.id!==account))exit();
+  });
+  const lesson=JSON.parse(new TextDecoder().decode(await unpack(String(number))));
+  const {start}=await import('./study.js');
+  if(!disposed){
+    document.body.append(document.getElementById('lesson-shell').content.cloneNode(true));
+    start(number,lesson,account,signal=>unpack(number+'v',signal));
+    gate.remove();
+    setInterval(check,90000);
+    document.addEventListener('visibilitychange',check);
+  }
+}catch{
+  if(!disposed){
+    gate.querySelector('p').textContent='Chưa mở được học liệu. Vui lòng kiểm tra kết nối và tài khoản giáo viên.';
+    gate.querySelector('button').hidden=false;
+    gate.querySelector('button').onclick=()=>location.reload();
+  }
+}
