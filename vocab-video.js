@@ -644,5 +644,15 @@ window.BWVocabVideo=(()=>{
       host.removeEventListener('click',click);document.removeEventListener('visibilitychange',visibility);
       window.removeEventListener('online',online);};
   }
-  return Object.freeze({mount,isCompleted,hasLocalResult,hasPendingQuiz,hasPendingReview});
+  // The catalogue only needs a read-only summary, never answers or sync data.
+  function resumeInfo(lesson,roster){
+    const raw=readJSON(cacheKey(lesson,roster)),n=lesson.words.length;
+    if(!validSaved(raw,n)||raw.phase==='score'||raw.reviewFinished)return null;
+    if(raw.phase==='quiz')return {quiz:true,ratio:raw.answers.length/n};
+    if(!raw.at&&!raw.seen.length&&!raw.reviewing)return null;
+    const end=lesson.cues?.[lesson.cues.length-1]?.end||raw.tracking?.duration;
+    const ratio=Number.isFinite(end)&&end>0?raw.at/end:raw.seen.length/(n||1);
+    return {quiz:false,ratio:Math.min(1,ratio)};
+  }
+  return Object.freeze({mount,resumeInfo,isCompleted,hasLocalResult,hasPendingQuiz,hasPendingReview});
 })();

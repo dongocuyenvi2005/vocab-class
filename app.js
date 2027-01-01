@@ -348,18 +348,12 @@ function renderVocabVideoCatalog(lessons,profile,token,completedKeys=new Set(),p
   });
   const incomplete=cards.filter(c=>!c.done&&!c.previous),previouslyCompleted=cards.filter(c=>c.previous),completed=cards.filter(c=>c.done);
   const ordered=[...incomplete,...previouslyCompleted,...completed];
-  html(vocabHead()+`<section class="vc-catalog" aria-label="Danh sách video">
-    ${vocabCatalogTitle('Học qua video',`${lessons.length} video · ${completed.length} đã hoàn thành${previouslyCompleted.length?` · ${previouslyCompleted.length} đã nộp bản trước`:''}`)}
-    ${lessons.length?`<div class="vc-item-grid">${ordered.map(({lesson,i,done,previous,pending,reviewing})=>`<button type="button" class="vc-item vc-video-item${done||previous?' is-completed':''}" data-video-index="${i}" data-video-review="${done&&!pending?'true':'false'}">
-      <span class="vc-item-top"><span class="vc-number">${vocabNumber(i)}</span>${done?'<span class="vc-complete-badge">✓ Đã hoàn thành</span>':previous?'<span class="vc-complete-badge">✓ Đã nộp bản trước</span>':vocabGlyph(true)}</span>
-      <span class="vc-item-name">${esc(lesson.title)}</span><span class="vc-meta">${lesson.words.length} từ vựng · Phụ đề song ngữ</span>
-      <span class="vc-video-cta">${pending?'Tiếp tục quiz':reviewing?'Tiếp tục xem lại':done?'Xem lại video':previous?'Học bản mới':'Xem video'} <span aria-hidden="true">→</span></span></button>`).join('')}</div>`:'<p class="vc-empty">Chưa có video nào được giao.</p>'}
-  </section>`);
-  bind('vc-back',()=>renderHome());bind('change-class-profile',switchVocabStudent);
-  $('app').querySelectorAll('[data-video-index]').forEach(b=>b.onclick=()=>{
-    const lesson=lessons[Number(b.dataset.videoIndex)];
-    if(lesson&&currentVocabVideo(profile,token))openVocabVideoLesson(lesson,lessons,profile,token,completedKeys,b.dataset.videoReview==='true',previousKeys);
+  html('<section id="wingflix" aria-label="WingFlix"></section>');
+  window.BWWingFlix.render($('wingflix'),ordered,profile,vocabNumber,card=>{
+    if(!currentVocabVideo(profile,token))return;
+    openVocabVideoLesson(card.lesson,lessons,profile,token,completedKeys,card.done&&!card.pending,previousKeys);
   });
+  bind('vc-back',()=>renderHome());bind('change-class-profile',switchVocabStudent);
   window.scrollTo(0,0);
 }
 function openVocabVideoLesson(lesson,lessons,profile,token,completedKeys=new Set(),review=false,previousKeys=new Set()){
@@ -371,6 +365,7 @@ function openVocabVideoLesson(lesson,lessons,profile,token,completedKeys=new Set
   bind('vv-back-list',()=>renderVocabVideoCatalog(lessons,profile,token,completedKeys,previousKeys));
   bind('change-class-profile',switchVocabStudent);
   const completed=completedKeys.has(vocabVideoCompletionKey(lesson.id,lesson.version));
+  window.BWWingFlix.remember(profile,lesson);
   closeVocabVideo=window.BWVocabVideo.mount($('vv-lesson'),lesson,profile.roster_id,payload=>B.rpc(db,'bw_vocab_video_save',{p_code:profile.code,...payload}),{review,completed});
   window.scrollTo(0,0);
 }
@@ -539,7 +534,7 @@ function renderHome(view='hub',preserveTarget=false){
   }else{
     html(vocabHead()+`<section class="vc-catalog vc-hub" aria-label="Chọn cách học từ">${offlineStatusMarkup()}<div class="vc-hub-grid">
       <button type="button" id="vv-cards" class="vc-mode vc-mode-cards">${vocabGlyph()}<span class="vc-mode-copy"><strong>Flashcard</strong><small>${published.length} bộ từ vựng${saved?'<br>Có lượt học đã lưu':''}</small></span><span class="vc-mode-arrow" aria-hidden="true">→</span></button>
-      ${canVideo?`<button type="button" id="vv-video" class="vc-mode vc-mode-video">${vocabGlyph(true)}<span class="vc-mode-copy"><strong>Học qua video</strong><small>Luyện từ vựng với phụ đề song ngữ</small></span><span class="vc-mode-arrow" aria-hidden="true">→</span></button>`:''}
+      ${canVideo?`<button type="button" id="vv-video" class="vc-mode vc-mode-video">${vocabGlyph(true)}<span class="vc-mode-copy"><strong>WingFlix</strong><small>Học từ vựng qua video · Phụ đề song ngữ</small></span><span class="vc-mode-arrow" aria-hidden="true">→</span></button>`:''}
     </div></section>${stats}`);
     bind('vv-cards',()=>renderHome('cards'));bind('vv-video',()=>run(openVocabVideo));
   }
