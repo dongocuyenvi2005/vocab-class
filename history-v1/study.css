@@ -381,3 +381,16 @@ body[data-view=home] #intro .mascot{margin:0;position:absolute;top:0;right:0;hei
 .bw-coin.bw-wide img{object-fit:contain;background:#081f36}
 .bw-coin.bw-wide .bw-label{display:none}
 .bw-wide img[src*="robotics0"]{object-position:50% 45%}
+
+#modal:has(.midterm){width:min(780px,95vw)}
+.midterm .mid-binary{grid-template-columns:1fr 1fr}
+.midterm textarea{display:block;width:100%;resize:vertical;margin-top:10px;padding:12px;font:inherit;line-height:1.5;color:var(--ink);background:#fff;border:1px solid #82aabe}
+.mid-source{background:#fff8e1;border-left:4px solid #d99a24;line-height:1.55;margin-top:18px;padding:14px}
+.mid-source p{margin:5px 0}
+.midterm a,.mid-archive{color:#14567d;text-decoration:underline}
+.mid-archive{display:block;margin-top:12px}
+.mid-route{background:#103950;color:#fff;width:100%;text-align:left;display:flex;align-items:center;gap:16px;padding:18px 20px;margin:20px 0 0;border:1px solid #46718b;font-size:16px}
+.mid-route strong{display:block;color:#ffe18e;font-size:19px;margin-bottom:4px}
+.mid-route .ico{flex:none}
+.mid-route:hover{background:#154a63}
+.hp-silent{color:#ffe394;font-size:14px;font-weight:bold}

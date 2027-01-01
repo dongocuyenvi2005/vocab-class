@@ -1,6 +1,6 @@
 // Only the signed-in teacher account can read the edition key, via Supabase RLS.
 // Decrypted assets are held in memory. Never put the key or material in web storage.
-const storageKey='vocab-class-auth-v1', edition='grade10-v1';
+const storageKey='vocab-class-auth-v1', edition='grade10-v1',packEdition='history-exam10-v1';
 const gate=document.getElementById('gate');
 const n=Number(new URLSearchParams(location.search).get('bai'));
 const number=[8,10,11].includes(n)?n:8;
@@ -13,24 +13,24 @@ function exit(path='/'){
   location.replace(path);
 }
 function deny(){if(localStorage.getItem('bandwing-writing-identity-v1'))return exit();exit('/?role=teacher#history-'+number+(['#video','#reading'].includes(location.hash)?'-'+location.hash.slice(1):''))}
-async function access(){
+async function access(id=edition){
   const {data:{session},error}=await db.auth.getSession();
   if(error)throw error;
   if(!session||account&&account!==session.user.id){deny();throw Error('Session ended')}
   account=session.user.id;
-  const response=await db.from('bw_staff_history').select('material').eq('edition',edition).maybeSingle();
+  const response=await db.from('bw_staff_history').select('material').eq('edition',id).maybeSingle();
   if(response.error)throw response.error;
   if(!response.data||disposed){exit();throw Error('No access')}
   lastCheck=Date.now();
   const raw=Uint8Array.from(response.data.material.match(/../g),b=>parseInt(b,16));
   return crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt']);
 }
-async function unpack(name,signal,permission){
-  const key=permission||await access();
+async function unpack(name,signal,permission,id=edition){
+  const key=permission||await access(id);
   const response=await fetch('/history-v1/'+name+'.bin',{signal});
   if(!response.ok)throw Error('Failed to load material');
   const bytes=new Uint8Array(await response.arrayBuffer());
-  const additionalData=new TextEncoder().encode(edition+'/'+name);
+  const additionalData=new TextEncoder().encode(id+'/'+name);
   return crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.subarray(0,12),additionalData},key,bytes.subarray(12));
 }
 window.addEventListener('pagehide',()=>{document.documentElement.style.visibility='hidden'});
@@ -56,13 +56,16 @@ try{
   const read=async name=>JSON.parse(new TextDecoder().decode(await unpack(name,undefined,permission)));
   // Encrypted lesson files use one permission check. Keep video lazy and re-check before playback.
   const [original,changes,film]=await Promise.all([read(String(number)),enhanced?read(number+'-plus'):null,read(number+'-film-r3')]);
-  const lesson={...original,...changes,...film,enhanced};
-  const {start}=await import('./study.js?v=64d91b35ab23');
+  const examKey=await access(packEdition);
+  const extras=JSON.parse(new TextDecoder().decode(await unpack('exam10-a1',undefined,examKey,packEdition)));
+  const lesson={...original,...changes,...film,enhanced,extras};
+  const {start}=await import('./study.js?v=5ca58bba91bf');
   if(!disposed){
     document.body.append(document.getElementById('lesson-shell').content.cloneNode(true));
-    start(number,lesson,account,async signal=>{
-      const key=await access();
-      const chunks=await Promise.all(film.parts.map(name=>unpack(name,signal,key)));
+    start(number,lesson,account,async (signal,useNew=false)=>{
+      const id=useNew?packEdition:edition;
+      const key=await access(id);
+      const chunks=await Promise.all((useNew?extras['8'].parts:film.parts).map(name=>unpack(name,signal,key,id)));
       return new Blob(chunks,{type:'video/mp4'});
     });
     gate.remove();

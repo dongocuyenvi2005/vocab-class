@@ -96,6 +96,17 @@ installCursorLight();
 })();
 
 export function start(lessonNo,lesson,account,videoBytes){
+const updated=new URLSearchParams(location.search).get('video')!=='original';
+if(updated){
+ const extra=lesson.extras[lessonNo];
+ lesson.quiz=lesson.quiz.map((q,i)=>({...q,...extra.quiz[i]}));
+ if(lessonNo===8){
+   lesson.cues.splice(20,8,...extra.cues);
+   lesson.extract=extra.extract;
+   lesson.chapters[3].label='Work and Society';
+   lesson.quiz.slice(6).forEach(q=>q.label='Work and Society');
+ }
+}
 const {P,Q,cues,images,SGK,meta}=lesson;
 for(const item of lesson.bank)item.ref=item.ref?.replace(/ · Video .*/,'');
 for(const card of lesson.cards)if(card[5]?.startsWith('Video')){
@@ -173,7 +184,7 @@ const reel={
  [31,'chamt0',2.35,'Champa · Central Vietnam'],[31,'delta0',4.4,'Funan · The lower Mekong',2.35]
 ]
 };
-const shots=reel[lessonNo];
+const shots=updated&&lessonNo===8?reel[8].filter(([i])=>i<20||i>27).concat([[24,'worker0',3.4,'How did the demand for skills change?']]):reel[lessonNo];
 const credits=[...new Set(shots.map(r=>r[1]))];
 function listCredits(){
  return '<h3>Ảnh trong video</h3><p>Ảnh được thu nhỏ, cắt khung và chú thích khi trình chiếu. Ảnh phong cảnh và sản xuất hiện đại giúp hình dung bối cảnh. Sơ đồ và tranh tái hiện chỉ dùng để minh họa.</p>'+
@@ -186,6 +197,10 @@ const breaks={
 10:{12:4.37,14:3.87,15:3.99,16:5.55,17:7.07,18:6.88,20:3.15,21:5.15,23:5.49,25:5.69,26:4.24,27:6.01,28:[3.24,7.27],29:4.91,35:2.49},
 11:{0:3.86,4:6.29,6:4.35,7:5.3,9:3.56,10:3.84,11:4.9,12:3.84,14:4.5,16:5.32,18:3.99,19:5.66,20:7.01,21:3.75,22:6.17,23:6.29,25:5.12,26:4.26,27:6.5,28:3.62,29:5.26,30:5.46,31:4.17}
 }[lessonNo];
+if(updated&&lessonNo===8){
+ for(let j=20;j<=27;j++)delete breaks[j];
+ Object.assign(breaks,{24:7.52,25:5.45,26:2.82,27:3.67});
+}
 const captionRows=cues.map(({en,vi,start},i)=>{
  const whole=[{en,vi,start}];
  if(!breaks[i])return whole;
@@ -261,7 +276,7 @@ function renderClips() {
           <video playsinline preload="auto" disablepictureinpicture disableremoteplayback controlslist="nofullscreen noremoteplayback" aria-label="${meta.heading}"></video>
           <button type="button" class="vid-big" aria-label="Phát video">${ic('Play')}</button>
         </div>
-        <div class="vid-captions" lang="en"><b></b><span lang="vi"></span></div>
+        <div class="vid-captions" lang="en"><small class="hp-silent" lang="vi" hidden>Đọc tư liệu · SGK tr. 70–74 · Không có lời đọc</small><b></b><span lang="vi"></span></div>
         <div class="vid-bar">
           <input class="vid-range" type="range" min="0" max="${total}" step=".1" value="${d.time}" aria-label="Vị trí video">
           <div class="vid-controls">
@@ -318,6 +333,12 @@ function renderClips() {
     seek.value=d.time;
     el('time').textContent=clock(d.time)+' / '+clock(total);
     const index=cues.findIndex(c=>c.end>d.time+.0001), i=index<0?cues.length-1:index;
+    if(cue!==i||captionNow===null){
+      const readingNow=updated&&lessonNo===8&&i>=20&&i<=23,cap=el('captions');
+      cap.hidden=!readingNow&&d.sub==='none';
+      cap.querySelector('span').hidden=!readingNow&&d.sub!=='both';
+      cap.querySelector('.hp-silent').hidden=!readingNow;
+    }
     cue=i;
     showPhotos(i,d.time-cues[i].start);
     const current=captionRows[i].reduce((last,c)=>c.start<=d.time?c:last,captionRows[i][0]);
@@ -351,13 +372,13 @@ function renderClips() {
         <p>Đúng ngay lần đầu <b>${d.score}/${quiz.length}</b> · Lượt học ${d.attempts.length}</p>
 
 
-        <div class="row"><button type="button" class="btn primary" data-video-action="read">Reading</button>
+        <div class="row"><button type="button" class="btn primary" data-video-action="read">Reading</button><button type="button" class="btn flat" data-video-action="practice">Luyện giữa kỳ II</button>
         <button type="button" class="btn flat" data-video-action="reset">${ic('RotateCcw')} Xem lại từ đầu</button></div>`;
     } else {
       const i=d.at,q=quiz[i], answered=d.choice!==null, yes=d.choice===q.key, hint=!!dialog.querySelector('details[open]');
       const passage=q.tf?lesson.extract:null;
       dialog.innerHTML=`<div class="vid-kicker">${esc(q.label)} · ${passage?'True / False · '+(i-6)+'/4':'Câu '+(i+1)+'/7'}</div>
-        ${passage?`<div class="vid-source" lang="en">${esc(passage.en)}<small lang="vi">Lược dịch theo SGK tr. ${esc(passage.page)}</small></div>`:''}
+        ${passage?`<div class="vid-source" lang="en">${esc(passage.en)}<small lang="vi">${updated&&lessonNo===8?'Biên soạn':'Lược dịch'} theo SGK tr. ${esc(passage.page)}</small></div>`:''}
         <h3 lang="en">${esc(q.q)}</h3>
         <details ${hint?'open':''}><summary>${passage?'Dịch tư liệu và nhận định':'Dịch câu hỏi'}</summary>${passage?`<span>${esc(passage.vi)}</span>`:''}${esc(q.vi)}</details>
         <div class="vid-options">${q.options.map((o,k)=>`<button type="button" data-answer="${k}" lang="en" ${answered?'disabled':''} class="${d.choice===k?(yes?'vid-yes':'vid-no'):''}"><b>${'ABCD'[k]}</b>${esc(o)}</button>`).join('')}</div>
@@ -424,6 +445,7 @@ function renderClips() {
         Object.assign(d,fresh());
         setPosition(0);present();play();break;
 
+      case 'practice': openExam();break;
       case 'read': go('reading');break;
       case 'retry': d.choice=null;present();persist(true);break;
       case 'again':
@@ -449,7 +471,7 @@ function renderClips() {
   el('langs').value=d.sub;
   el('langs').onchange=()=>{
     d.sub=el('langs').value;
-    el('captions').hidden=d.sub==='none';el('captions').querySelector('span').hidden=d.sub!=='both';persist(true);
+    captionNow=null;position();persist(true);
   };
   el('langs').onchange();
   v.onloadedmetadata=()=>{if(alive){v.playbackRate=d.speed;setPosition(d.time);}};
@@ -509,7 +531,7 @@ function renderClips() {
     el('big').hidden=true;
     el('time').textContent='Đang tải video…';
     try{
-      const buffer=await videoBytes(controller.signal);
+      const buffer=await videoBytes(controller.signal,updated&&lessonNo===8);
       if(!alive)return;
       clipUrl=URL.createObjectURL(buffer);
       v.src=clipUrl;
@@ -631,6 +653,78 @@ function openWords(){
   draw();card.focus({preventScroll:true});modal.scrollTop=0;if(auto.checked)say();
 }
 
+const examSource='<a target="_blank" rel="noopener noreferrer" href="https://thpthoavang.edu.vn/wp-content/uploads/2026/03/De_tham_khao_GK2_Lich-su_10_HV.pdf">Đề tham khảo THPT Hòa Vang · 2025–2026</a>';
+function openExam(){
+  stage.querySelector('video')?.pause();
+  const {mc,tf,essay}=lesson.extras.exam, all=[...mc,...tf.flatMap(g=>g.items)];
+  const id='bandwing.history.l10.midterm2.v1.'+account;
+  const fresh=runs=>({runs,a:Array(all.length).fill(null),writing:['',''],started:Date.now(),done:false});
+  let h=fresh([]), reliable=true, timer;
+  try{
+    const old=JSON.parse(localStorage.getItem(id));
+    if(old?.a?.length===all.length&&Array.isArray(old.writing)&&Array.isArray(old.runs))h=old;
+  }catch{reliable=false}
+  const store=()=>{try{localStorage.setItem(id,JSON.stringify(h))}catch{reliable=false}};
+  const tally=()=>all.reduce((sum,q,i)=>sum+(h.a[i]===q.key),0);
+  const missing=()=>h.a.filter(a=>a===null).length+h.writing.filter(t=>!t.trim()).length;
+  const points=n=>String(n/4).replace('.',',');
+  function item(q,i,label){
+    const a=h.a[i], ok=a===q.key, binary=q.choices.length===2;
+    const name=k=>binary?q.choices[k]:'ABCD'[k];
+    const choices=q.choices.map((text,k)=>
+      '<label class="hp-option '+(h.done?(k===q.key?'hp-good':a===k?'hp-bad':''):'')+'"><input type="radio" name="mid'+i+'" data-mid="'+i+'" value="'+k+'" '+(a===k?'checked ':'')+(h.done?'disabled':'')+'>'+
+      '<b>'+'ABCD'[k]+'</b><span>'+esc(text)+'</span></label>').join('');
+    const reason=h.done?'<div class="hp-reason '+(ok?'hp-correct':'hp-incorrect')+'"><b>'+
+      (ok?'Chính xác · '+name(q.key):(a===null?'Bỏ trống':'Em chọn '+name(a))+' · Đáp án '+name(q.key))+
+      '</b><p>'+esc(q.why)+'</p><small>SGK · Bài '+esc(q.ref)+'</small></div>':'';
+    return '<fieldset><legend><span>'+label+'</span> '+esc(q.ask)+'</legend><div class="hp-options '+(binary?'mid-binary':'')+'">'+choices+'</div>'+reason+'</fieldset>';
+  }
+  function paint(){
+    clearInterval(timer);
+    const lead=h.done?
+      '<div class="hp-summary"><strong>'+points(tally())+'/7 điểm · '+tally()+'/28 ý đúng</strong><span>Lần '+h.runs.length+' · Lần đầu '+points(h.runs[0].score)+'/7</span></div><p>Đối chiếu phần tự luận với hướng dẫn chấm ở mục III (3 điểm).</p>':
+      '<div class="hp-intro"><b>Lịch sử 10 · Bài 8, 10 và 11</b><p>Đề luyện do Bandwing biên soạn theo SGK Kết nối tri thức. Cấu trúc dựa trên '+examSource+'.</p><p>Mỗi câu chọn đáp án và mỗi ý đúng/sai được 0,25 điểm. Phần tự luận có hướng dẫn tự chấm sau khi nộp. Đồng hồ gợi ý 45 phút, hết giờ vẫn có thể làm tiếp.</p></div>';
+    const part1='<h3>I. Chọn một đáp án · 3 điểm</h3>'+mc.map((q,i)=>item(q,i,(i+1)+'.')).join('');
+    const part2='<h3>II. Đọc tư liệu và đánh giá từng nhận định · 4 điểm</h3>'+tf.map((g,j)=>
+      '<div class="mid-source"><b>Tư liệu '+(j+1)+'</b><p>'+esc(g.passage)+'</p><small>Biên soạn theo SGK · Bài '+esc(g.ref)+'</small></div>'+
+      g.items.map((q,k)=>item(q,mc.length+4*j+k,'abcd'[k]+')')).join('')).join('');
+    const part3='<h3>III. Tự luận · 3 điểm</h3>'+essay.map(([ask,p,ref,guide],i)=>
+      '<fieldset><legend><span>Câu '+(i+1)+' ('+p+' điểm).</span> '+esc(ask)+'</legend><textarea aria-label="Tự luận '+(i+1)+'" rows="5" data-writing="'+i+'" '+(h.done?'readonly':'')+'>'+esc(h.writing[i])+'</textarea>'+
+      (h.done?'<div class="hp-reason"><b>'+(h.writing[i].trim()?'':'Bỏ trống · ')+'Hướng dẫn chấm</b>'+guide.map(t=>'<p>'+esc(t)+'</p>').join('')+'<small>SGK · Bài '+esc(ref)+'</small></div>':'')+'</fieldset>').join('');
+    const foot=h.done?'<button type="button" class="btn flat" data-act="close">Đóng</button><button type="button" class="btn primary" data-new-mid>Làm lại</button>':
+      '<span class="hp-meter"></span><button class="btn primary" type="submit">Nộp bài</button>';
+    popup('Luyện giữa kỳ II','<form class="hp-quiz midterm" autocomplete="off">'+lead+part1+part2+part3+'<div class="hp-bottom">'+foot+'</div></form>');
+    const form=modal.querySelector('.midterm');
+    modal.scrollTop=0;
+    if(h.done){
+      form.querySelector('[data-new-mid]').onclick=()=>{h=fresh(h.runs);store();paint()};
+      return;
+    }
+    const meter=form.querySelector('.hp-meter');
+    function update(){
+      const left=Math.ceil(2700-(Date.now()-h.started)/1000);
+      meter.textContent=(30-missing())+'/30 · '+(left>0?clock(left):'Hết 45 phút')+(reliable?'':' · Chưa lưu được');
+    }
+    store();update();timer=setInterval(update,1000);
+    form.oninput=e=>{
+      const t=e.target;
+      if(t.hasAttribute('data-mid'))h.a[+t.dataset.mid]=+t.value;
+      if(t.hasAttribute('data-writing'))h.writing[+t.dataset.writing]=t.value;
+      store();update();
+    };
+    form.onsubmit=e=>{
+      e.preventDefault();
+      if(h.done||!confirm(missing()?'Còn '+missing()+' mục bỏ trống. Vẫn muốn nộp bài?':'Nộp bài để xem đáp án và hướng dẫn chấm?'))return;
+      h.done=true;h.runs.push({score:tally(),at:Date.now()});store();paint();
+    };
+  }
+  paint();
+  modal.addEventListener('close',()=>{
+    clearInterval(timer);
+    if(location.hash==='#exam')history.replaceState(null,'',location.pathname+location.search);
+  },{once:true});
+}
+
 function openHistoryQuiz(){
   const groups=meta.labels,bank=lesson.bank;
   const total=bank.length, letters='ABCD';
@@ -710,7 +804,7 @@ const ic=name=>`<svg class="ico" aria-hidden="true" width="20" height="20" viewB
 const esc=x=>String(x??'').replace(/[&<>"']/g,a=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[a]));
 const clock=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
 function save(){
- try{localStorage.setItem(key,JSON.stringify(s))}catch{persistent=false}
+ try{localStorage.setItem(key,JSON.stringify({...s,...retained,[updated?"examVideo":"video"]:s.video}))}catch{persistent=false}
  if($('#saveinfo').dataset.mode!==String(persistent)){
   $('#saveinfo').dataset.mode=String(persistent);$('#saveinfo').innerHTML=persistent?ic('CheckCheck')+'Đã lưu trên máy':ic('Info')+'Chỉ lưu trong phiên';
  }
@@ -727,7 +821,8 @@ modal.onclick=e=>{if(e.target===modal){const r=modal.getBoundingClientRect();if(
 
 const blank=()=>({answers:{},flags:[],high:{},scroll:[0,0],pane:0,seconds:0,graded:false,focus:0,runs:[],zoom:0});
 let s={video:{},r:blank()},persistent=true,noticeId,page='',tickId,lastTick,pen='',undos=[],cited='';
-try{const restored=JSON.parse(localStorage.getItem(key)||'{}');s={words:restored.words||{},speak:restored.speak||{},hist:restored.hist||null,video:restored.video||{},r:{...blank(),...restored.r}}}catch{persistent=false}
+let retained={};
+try{const restored=JSON.parse(localStorage.getItem(key)||'{}');retained={video:restored.video,examVideo:restored.examVideo};s={words:restored.words||{},speak:restored.speak||{},hist:restored.hist||null,video:(updated?restored.examVideo:restored.video)||{},r:{...blank(),...restored.r}}}catch{persistent=false}
 // The new film has different timings and questions. Keep the old attempt history intact.
 if(s.video.revision!==2)s.video={revision:2,previous:s.video,sub:s.video.sub||'both'};
 const r=s.r, answered=i=>!!r.answers[i]?.trim(), complete=()=>Q.filter((q,i)=>answered(i)).length;
@@ -741,13 +836,14 @@ function source(){
  <p>Phần Reading dịch sáu trích đoạn trong bài. Mỗi đoạn có số trang để em tra lại sách. Câu hỏi luyện thi và phần giải thích do Bandwing biên soạn.</p>
  <ul class="refs">${P.map((p,i)=>`<li><b>Đoạn ${i+1}</b><span>${p.topic}</span><span>tr. ${p.page}</span></li>`).join('')}</ul>
  <a href="${SGK}" target="_blank" rel="noopener">Mở Bài ${lessonNo} trên SGKVN</a> · <a href="https://sach-online.com/wp-content/uploads/SGK-Lich-su-10.pdf" target="_blank" rel="noopener">Xem sách PDF</a>
+ <p>Đề luyện giữa kỳ II tham khảo cấu trúc của ${examSource}.</p>
  <p>Bài luyện video do Bandwing biên soạn theo SGK và tham khảo dạng câu hỏi của các trường. Mỗi bài có 7 câu chọn đáp án và 1 tư liệu kèm 4 nhận định đúng/sai.</p>
  <p><a href="https://filethpt.hcm.edu.vn/data/doc/2023/thptnguyenvanlinh/2023_12/10/su10-mt-dacta-nd-ontap-hk-i-2023-2024_1012202317.pdf#page=3" rel="noopener" target="_blank">Đặc tả THPT Nguyễn Văn Linh</a> · <a href="https://filethpt.hcm.edu.vn/data/doc/2025/thptbinhchieu/2025_6/10/hk2-su-10_10620258.pdf" target="_blank" rel="noopener">Đề THPT Bình Chiểu</a> · <a href="https://thpt-ngogiatu-daklak.edu.vn/wp-content/uploads/2026/04/SU-10-Ma-tran-dac-ta-de-Ktra-cuoi-HK2-2025-2026.pdf" target="_blank" rel="noopener">Ma trận THPT số 1 Ngô Gia Tự</a></p>
  <p class="muted">Video dùng kịch bản dựa trên SGK, giọng đọc tiếng Anh tổng hợp, ảnh thực tế, sơ đồ động và tranh minh họa bằng AI.</p>${listCredits()}`);
 }
 function menu(){
  if(page==='video')stage.querySelector('video')?.pause();
- popup('History',`<div class="mini-nav"><a class="btn flat" href="/beyond">← Beyond IELTS</a><a class="btn flat" href="/beyond#history">History · Chọn bài</a>${button('home',ic('Landmark')+'Lịch sử 10 · Bài '+lessonNo)+button('reading',ic('BookOpen')+'Reading')+button('video',ic('Clapperboard')+'Học qua video')+button('words',ic('Layers3')+'Thẻ từ vựng')+button('hist',ic('ListChecks')+'Kiểm tra Sử')+button('source',ic('BookMarked')+'Nguồn bài học')}</div>`,true)
+ popup('History',`<div class="mini-nav"><a class="btn flat" href="/beyond">← Beyond IELTS</a><a class="btn flat" href="/beyond#history">History · Chọn bài</a>${button('home',ic('Landmark')+'Lịch sử 10 · Bài '+lessonNo)+button('reading',ic('BookOpen')+'Reading')+button('video',ic('Clapperboard')+'Học qua video')+button('words',ic('Layers3')+'Thẻ từ vựng')+button('hist',ic('ListChecks')+'Kiểm tra Sử')+button('exam',ic('ListChecks')+'Luyện giữa kỳ II')+button('source',ic('BookMarked')+'Nguồn bài học')}</div>`,true)
 }
 function home(){
  const v=s.video;
@@ -760,6 +856,8 @@ function home(){
  </button>`
  stage.innerHTML=`<div class="routes">${route('reading',meta.art[0],'BookOpen','Reading',(lesson.enhanced?'Đọc trích đoạn SGK và tìm cách diễn đạt tương đương trong câu hỏi IELTS.':'Đọc bản dịch các đoạn trích từ SGK và làm bài theo dạng IELTS Reading.'),'6 đoạn · 9 câu',r.graded?ic('CircleCheck')+' Đúng '+score()+'/9 câu':complete()?complete()+'/9 câu đã làm':'True / False / Not Given · Điền từ',r.graded?'Xem bài chữa':complete()||r.seconds?'Đọc tiếp':'Làm bài')}
  ${route('video',meta.art[1],'Play','Học qua video','Quan sát ảnh thực tế và sơ đồ động, nghe thuyết minh tiếng Anh với phụ đề Anh – Việt. Video tự dừng ở 8 điểm để kiểm tra kiến thức.',clock(cues.at(-1).end)+' · 7 câu + 4 ý',v.done?ic('CircleCheck')+' Đúng lần đầu '+v.score+'/'+lesson.quiz.length:v.frontier||v.popup?(v.passed||0)+'/'+lesson.quiz.length+' đã qua':meta.subtitle,v.done?'Xem lại':v.frontier||v.popup?'Xem tiếp':'Xem video')}</div>
+ <button type="button" class="mid-route" data-act="exam">${ic('ListChecks')}<span><strong>Đề luyện giữa kỳ II · 45 phút</strong>Bài 8, 10 và 11 · Trắc nghiệm, đúng/sai và tự luận</span></button>
+ ${!updated||retained.video?.done||retained.video?.time||retained.video?.frontier||retained.video?.popup?'<a class="mid-archive" href="?bai='+lessonNo+(lesson.enhanced?'':'&ban=cu')+(updated?'&video=original':'')+'#video">'+(updated?'Xem tiến độ video bản trước':'Sang video bản mới')+'</a>':''}
  <div class="row between note"><span>Kết nối tri thức với cuộc sống · Trang ${meta.pages}</span><button class="noteLink" data-act="source">${ic('BookMarked')} Đối chiếu SGK</button></div>`
 }
 function syncScroll(){if(page!=='reading')return;['#passage','#questions'].forEach((q,i)=>{const e=$(q);if(e?.clientHeight)r.scroll[i]=e.scrollTop})}
@@ -768,6 +866,7 @@ function clockTick(){
  const delta=Math.floor((n-lastTick)/1000);if(delta>0){r.seconds+=delta;lastTick+=delta*1000;if($('#rtimer'))$('#rtimer').textContent=clock(r.seconds);if(r.seconds%3===0)save()}
 }
 function go(to,link=true){
+ if(to==='exam'){if(modal.open&&modal.querySelector('.midterm'))return;go('home',false);openExam();return}
  if(!['reading','video','home'].includes(to))to='home';
  if(modal.open)modal.close();clearInterval(tickId);leaveClips();syncScroll();save();cited='';pen='';
  page=to;
@@ -895,7 +994,7 @@ function retry(){if(page!=='reading'||!r.graded)return;
  const {runs,zoom}=r;Object.assign(r,blank(),{runs,zoom});undos=[];pen='';cited='';save();renderReading();lastTick=Date.now();clearInterval(tickId);tickId=setInterval(clockTick,500)
 }
 const actions={
- words:()=>openWords(),hist:()=>openHistoryQuiz(),home:()=>go('home'),reading:()=>go('reading'),video:()=>go('video'),menu,source,close:()=>modal.close(),pane:i=>setPane(+i),jump:i=>jump(+i),
+ words:()=>openWords(),hist:()=>openHistoryQuiz(),exam:openExam,home:()=>go('home'),reading:()=>go('reading'),video:()=>go('video'),menu,source,close:()=>modal.close(),pane:i=>setPane(+i),jump:i=>jump(+i),
  flag:(i,b)=>{i=+i;if(r.flags.includes(i))r.flags=r.flags.filter(x=>x!==i);else r.flags.push(i);b.setAttribute('aria-pressed',r.flags.includes(i));qUpdate();save()},
  font:()=>{r.zoom=r.zoom===2?0:r.zoom+1;fontSize()},pen:setPen,
  undo:()=>{if(undos.length){r.high=JSON.parse(undos.pop());repaint()}},clear:()=>{backup();r.high={};repaint()},
@@ -917,7 +1016,7 @@ document.addEventListener('pointerup',e=>{if(e.target.closest('.scroller')&&pen)
 document.addEventListener('pointerdown',e=>{if(e.target.closest('[data-act="pen"]')&&!window.getSelection().isCollapsed)e.preventDefault()})
 window.addEventListener('pagehide',()=>{syncScroll();save()});
 document.addEventListener('visibilitychange',()=>{lastTick=Date.now();save()})
-const route=()=>['reading','video'].includes(location.hash.slice(1))?location.hash.slice(1):'home';
+const route=()=>['reading','video','exam'].includes(location.hash.slice(1))?location.hash.slice(1):'home';
 window.addEventListener('popstate',()=>{if(route()!==page)go(route(),false)});
 window.addEventListener('hashchange',()=>{if(route()!==page)go(route(),false)});
 $('#hamb').innerHTML=ic('Menu');$('.source').innerHTML=ic('BookMarked')+'<span>Nguồn SGK</span>';
