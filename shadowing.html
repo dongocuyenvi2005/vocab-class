@@ -53,7 +53,6 @@
 <div id="partMeter" aria-label="Tiến độ cả bài">
 <strong id="partNumber">Đoạn 1 / 8</strong><span id="marks" aria-hidden="true"></span><span id="totalPass">Đã đạt 0 / 146 câu</span>
 </div>
-<nav id="steps" aria-label="Tiến trình"><div id="one" class="now"><i>1</i><span id="listenLabel">Nghe đoạn</span></div><div id="two"><i>2</i>Luyện từng câu</div></nav>
 <div id="panel">
 <div class="left">
 <div class="screen">
@@ -66,21 +65,16 @@
 <button id="play" aria-label="Phát video"></button><input id="seek" aria-label="Vị trí phát" type="range" min="0" max="100" step="0.01" value="0">
 <span id="clock"></span>
 <label><span data-ic="speed"></span><select id="rate" aria-label="Tốc độ phát"><option value=".75">0.75×</option><option value=".85">0.85×</option><option value="1" selected>1.0×</option></select></label>
-<button id="cc" aria-controls="vietnamese" aria-pressed="true" title="Bật hoặc tắt bản dịch tiếng Việt khi nghe đoạn">EN / VI</button>
+<button id="cc" aria-controls="vietnamese" aria-pressed="true" title="Bật hoặc tắt bản dịch tiếng Việt khi nghe lại cả bài">EN / VI</button>
 </div>
 <div id="captions" role="group" aria-label="Phụ đề"><p id="english" lang="en"></p><p id="vietnamese" lang="vi"></p></div>
 </div>
 <aside class="right">
-<section id="setup">
+<section id="setup" hidden>
 <div class="listenInfo">
-<h2 id="listenTitle">Bài phát biểu</h2>
-<p class="sub" id="intro">Nghe Emma Watson nói về chiến dịch HeForShe và theo dõi phụ đề Anh–Việt.</p>
-<div id="listenMeter">
-<div class="line"><span><span id="heardLabel">Đã nghe trong đoạn</span></span><strong id="percent">0%</strong></div>
-<div class="track"><span id="watched"></span></div>
-</div>
-<div class="upnext"><span data-ic="mic"></span><div><h3 id="upTitle">Tiếp theo · Luyện từng câu</h3>
-<p class="sub" id="nextHint">Hết đoạn, máy sẽ phát lại từng câu. Khi thấy “Mời em nói”, em đọc theo dòng tiếng Anh. Bản dịch vẫn hiện bên dưới.</p></div></div>
+<h2 id="listenTitle"></h2><p class="sub" id="intro"></p>
+<div id="listenMeter"><div class="line"><span id="heardLabel"></span><strong id="percent"></strong></div>
+<div class="track"><span id="watched"></span></div></div>
 </div>
 </section>
 <section id="practice" hidden>
@@ -95,12 +89,11 @@
 </main>
 <dialog id="help"><div class="line"><h3>Cách luyện theo đoạn</h3><button aria-label="Đóng" id="close" data-ic="close"></button></div>
 <p>Bài phát biểu được chia thành <b>8 đoạn</b>. Mỗi đoạn kéo dài khoảng 1–2 phút.</p>
-<ol><li><b>Nghe trọn một đoạn.</b> Em có thể tua lại phần đã nghe. Nút EN / VI bật hoặc tắt nghĩa tiếng Việt.</li>
-<li><b>Luyện từng câu.</b> Hết đoạn, máy sẽ tự phát lại từng câu. Nếu trình duyệt hỏi, hãy cho phép dùng mic. Khi thấy “Mời em nói”, em đọc trọn câu tiếng Anh. <b>Phụ đề Anh–Việt vẫn hiện trong lúc thu âm</b> để em vừa đọc vừa hiểu nghĩa. Từ máy nhận ra sẽ chuyển xanh và có gạch dưới. Từ còn trắng là từ máy chưa nhận ra. Màu có thể thay đổi khi máy nghe thêm. Máy tự dừng khi em nói xong. Qua câu cuối, em sẽ tự chuyển sang nghe đoạn tiếp theo.</li></ol>
-<p><b>Học tiếp khi rảnh.</b> Em có thể tạm dừng hoặc đóng trang. Khi quay lại đúng lớp và tên, bấm tiếp tục để nghe từ vị trí đã lưu hoặc luyện câu chưa đạt.</p>
+<p><b>Luyện từng câu.</b> Bấm bắt đầu để nghe câu mẫu đầu tiên. Nếu trình duyệt hỏi, hãy cho phép dùng mic. Khi thấy “Mời em nói”, em đọc trọn câu tiếng Anh. <b>Phụ đề Anh–Việt vẫn hiện trong lúc thu âm</b> để em vừa đọc vừa hiểu nghĩa. Từ máy nhận ra sẽ chuyển xanh và có gạch dưới. Từ còn trắng là từ máy chưa nhận ra. Màu có thể thay đổi khi máy nghe thêm. Máy tự dừng khi em nói xong. Khi em đọc đủ từ, máy tự phát câu tiếp theo, kể cả khi sang đoạn mới.</p>
+<p><b>Học tiếp khi rảnh.</b> Em có thể tạm dừng hoặc đóng trang. Khi quay lại đúng lớp và tên, bấm tiếp tục để luyện tiếp từ câu chưa đạt.</p>
 <p>Nếu máy chỉ nghe thiếu hoặc nhầm một từ, bấm <b>Nói lại</b> kèm từ đó để đọc riêng từ này. Em cũng có thể nói lại cả câu. Ô trống chỉ từ chưa nghe được, gạch dưới chỉ chỗ máy nghe khác mẫu.</p>
 <p>Máy tự nghe lại theo ngữ cảnh khi cần và chấp nhận một số âm gần giống nhau. Kết quả chỉ phản ánh từ máy nghe được, không chấm điểm phát âm. Câu dài được ngắt theo ý. Dạng viết tắt như “I’m” được tính như “I am”. Với chỗ người nói tự sửa lời, em có thể nói luôn bản đã sửa. Phần luyện bỏ qua tiếng vỗ tay và những chỗ người nói mới bắt đầu rồi ngắt lời.</p>
-<p>Nhận diện ngay trên thiết bị. Mic chỉ thu ở lượt nói. Máy sẽ chuẩn bị bộ nhận diện khi gần nghe hết đoạn đầu. Giọng của em không được lưu lại hay gửi qua mạng. Bandwing lưu tiến độ của học sinh theo lớp. Khi mất kết nối, tiến độ được giữ trên máy và đồng bộ khi em mở lại bài có mạng. Lượt giáo viên luyện thử chỉ lưu trên máy.</p>
+<p>Nhận diện ngay trên thiết bị. Mic chỉ thu ở lượt nói. Máy sẽ chuẩn bị bộ nhận diện khi em bắt đầu luyện. Giọng của em không được lưu lại hay gửi qua mạng. Bandwing lưu tiến độ của học sinh theo lớp. Khi mất kết nối, tiến độ được giữ trên máy và đồng bộ khi em mở lại bài có mạng. Lượt giáo viên luyện thử chỉ lưu trên máy.</p>
 </dialog>
 <dialog id="report" aria-labelledby="reportTitle">
 <div class="line"><h2 id="reportTitle">Tiến độ lớp</h2><button id="dismiss" data-ic="close" aria-label="Đóng"></button></div>
@@ -108,6 +101,6 @@
 <div id="table"></div>
 <button class="outline" id="reloadReport">Cập nhật</button>
 </dialog>
-<script defer src="/shadowing-access.js?v=c5186871c475"></script>
-<script defer src="/shadowing.js?v=3b6c0d446a0b"></script>
+<script defer src="/shadowing-access.js?v=88057513a51d"></script>
+<script defer src="/shadowing.js?v=31b0e6e23987"></script>
 </body></html>

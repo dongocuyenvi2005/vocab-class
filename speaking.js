@@ -12,7 +12,7 @@
   function videoState({passed,played,tries},sections,findSection){
     const total=sections.at(-1).until, part=findSection(passed);
     const completed=passed===total, started=!!(played||passed||tries);
-    const step=played>=part.to?'Câu '+(passed-part.first+1)+'/'+part.size:'Nghe từ '+time(Math.floor(Math.max(0,played-part.from)));
+    const step='Câu '+(passed-part.first+1)+'/'+part.size;
     return {
       completed,total,part,
       position:completed?'Đã hoàn thành':started?'Đoạn '+(part.index+1)+' · '+step:'Chưa học',

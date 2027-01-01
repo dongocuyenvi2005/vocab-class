@@ -46,10 +46,9 @@ window.BWShadow=(()=>{
   }
   function normal(x,attempt){
     const finished=x.finished===true;
-    const played=finished?end:Math.max(0,Math.min(end-.001,Math.floor((+x.played||0)*1000)/1000));
-    const unlocked=parts.find(p=>played<p.to)?.first??total;
-    const passed=Math.max(0,Math.min(unlocked,Math.floor(+x.passed||0)));
-    const tries=unlocked?Math.max(passed,Math.min(1000000,Math.floor(+x.tries||0))):0;
+    const played=finished?end:Math.max(0,Math.min(end-.001,Math.round((+x.played||0)*1000)/1000));
+    const passed=Math.max(0,Math.min(total,Math.floor(+x.passed||0)));
+    const tries=Math.max(passed,Math.min(1000000,Math.floor(+x.tries||0)));
     return {attempt,played,finished,passed,tries};
   }
   const same=(a,b)=>a&&b&&a.attempt===b.attempt&&a.played===b.played&&a.passed===b.passed&&a.tries===b.tries&&a.finished===b.finished;
@@ -177,16 +176,16 @@ window.BWShadow=(()=>{
         if(!rows.length)return;
         const table=document.createElement('table');
         const header=table.createTHead().insertRow();
-        for(const label of ['Học sinh','Đang học','Đã nghe','Lượt','Câu đã đạt','Tốt nhất']){
+        for(const label of ['Học sinh','Đang học','Tiến độ','Lượt','Câu đã đạt','Tốt nhất']){
           const th=document.createElement('th');th.scope='col';th.textContent=label;header.append(th);
         }
         const body=table.createTBody();
         for(const x of rows){
           const tr=body.insertRow();
-          const heard=x.finished?'100%':x.played>0?Math.min(99,Math.floor(x.played/end*100))+'%':'Chưa nghe';
+          const heard=Math.floor(x.passed/total*100)+'%';
           const part=partFor(x.passed);
           const where=x.passed===total?'Hoàn thành':!x.played?'Chưa học':
-            'Đoạn '+(part.index+1)+' · '+(x.played>=part.to?'Câu '+(x.passed-part.first+1):'Nghe');
+            'Đoạn '+(part.index+1)+' · '+'Câu '+(x.passed-part.first+1);
           for(const value of [x.name,where,heard,(x.played||x.attempt>1)?x.attempt:'—',x.played?x.passed+' / '+total:'—',x.best?x.best+' / '+total:'—']){
             tr.insertCell().textContent=value;
           }

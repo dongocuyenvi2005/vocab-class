@@ -29,7 +29,6 @@ const c={title:'Bài phát biểu',from:0,to:rows.at(-1).b,first:0,list:rows.fil
 const {parts,partFor}=window.BWShadow
 let part=parts[0]
 const heard=()=>prog.played>=part.to
-const position=()=>heard()?part.from:Math.max(part.from,prog.played)
 const localTurn=()=>prog.passed-part.first+1
 const partName=()=>part===c?'Cả bài':'Đoạn '+(part.index+1)
 const marks=parts.map(()=>{const mark=document.createElement('i');$('marks').append(mark);return mark})
@@ -41,7 +40,7 @@ function updateParts(){
 }
 const vid=$('v'), fmt=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')
 let prog={}, seq=0, state='initial', lesson=false, frame=0, timer=0, lastCaption=null, viet=true
-let stream=null,context=null,work=null,source=null,recordId=0,mediaReady=false,warming=false
+let stream=null,context=null,work=null,source=null,recordId=0,mediaReady=false
 let storage,mediaURL
 const dir='/shadow-assets/v1/'
 function save(urgent=false){storage.write(prog,urgent)}
@@ -85,7 +84,7 @@ async function openVideo(){
 }
 function tryAgain(){
  mediaReady=false;videoBusy=false;stop();lesson=false;state='intro'
- $('stage').hidden=true;$('practice').hidden=true;$('setup').hidden=false
+ $('stage').hidden=true;$('practice').hidden=true;$('setup').hidden=true
  $('cover').disabled=$('play').disabled=false; $('seek').disabled=true
  $('playhint').textContent='Thử mở lại'
  $('cover').hidden=false
@@ -165,7 +164,7 @@ function captionMode(){
  const bilingual=lesson||viet,cc=$('cc')
  cc.disabled=lesson;cc.textContent=bilingual?'EN / VI':'EN'
  cc.setAttribute('aria-pressed',String(bilingual))
- cc.title=lesson?'Luôn hiện song ngữ khi luyện từng câu':'Bật hoặc tắt bản dịch tiếng Việt khi nghe đoạn'
+ cc.title=lesson?'Luôn hiện song ngữ khi luyện từng câu':'Bật hoặc tắt bản dịch tiếng Việt khi nghe lại cả bài'
  $('vietnamese').hidden=!bilingual||!$('vietnamese').textContent
 }
 function caption(en='',vi=''){
@@ -191,9 +190,6 @@ function controls(){
  $('cover').setAttribute('aria-label',label)
  $('seek').disabled=!full;$('rate').disabled=!canPlay
  $('onair').hidden=!$('stage').hidden;$('onair').innerHTML=ic(full?'headphones':'sound')+' '+(full?partName():'Câu '+localTurn())
- $('one').className=full?'now':'done';$('one').querySelector('i').innerHTML=full?'1':ic('tick')
- $('two').className=full?'':state==='done'?'done':'now'
- $('listenLabel').textContent=part===c&&full?'Nghe cả bài':'Nghe đoạn'
  $('setup').hidden=lesson;$('practice').hidden=!lesson
  updateParts()
  if(lesson){
@@ -312,42 +308,33 @@ function voiceLoader(){
 }
 function overview(){
  overlay('')
- const reviewing=heard(),playing=state==='listen',next=localTurn(),whole=part===c
- $('listenTitle').textContent=whole?'Nghe lại bài phát biểu':part.title
- $('intro').textContent=whole?'Em đã hoàn thành cả '+parts.length+' đoạn.':
-  fmt(Math.round(part.to-part.from))+' · '+part.size+' câu luyện nói · Phụ đề Anh–Việt'
- $('heardLabel').textContent=whole?'Đã nghe cả bài':'Đã nghe trong đoạn'
- $('upTitle').textContent=whole?'Đã hoàn thành':reviewing?'Luyện tiếp câu '+next:'Tiếp theo · Luyện từng câu'
- $('nextHint').textContent=whole?'Em có thể nghe lại toàn bộ bài phát biểu.':reviewing?
-  'Em có thể nghe lại đoạn này. Các câu đã đạt vẫn được giữ.':
-  'Hết đoạn, máy sẽ phát lại từng câu. Khi thấy “Mời em nói”, em đọc theo dòng tiếng Anh. Bản dịch vẫn hiện bên dưới.'
- if(reviewing&&!playing){
-  actions(whole?['results','Xem kết quả','done',done]:['resumeTalk','Luyện tiếp câu '+next,'mic',()=>prepare(false)],
-    ['listen','Nghe lại '+(whole?'cả bài':'đoạn này'),'headphones',toggle,'outline'])
- }else{
-  actions(['listen',playing?'Tạm dừng':prog.played>part.from+.1?'Tiếp tục nghe':'Nghe '+partName().toLowerCase(),playing?'pause':'play',toggle])
- }
- hint(whole?'tick':'mic',whole?'Kết quả của em đã được giữ lại.':'Nếu trình duyệt hỏi quyền dùng mic, em chọn “Cho phép”.')
+ $('listenTitle').textContent='Nghe lại bài phát biểu'
+ $('intro').textContent='Em đã hoàn thành cả '+parts.length+' đoạn.'
+ $('heardLabel').textContent='Đã nghe cả bài'
+ actions(['listen',state==='listen'?'Tạm dừng':'Nghe lại cả bài','headphones',toggle],['results','Xem kết quả','done',done,'outline'])
+ hint('tick','Kết quả của em đã được giữ lại.')
  controls()
 }
-function focusPanel(){if(innerWidth<=780||$('steps').getBoundingClientRect().top<0)$('partMeter').scrollIntoView({block:'start'})}
+function focusPanel(){if(innerWidth<=780||$('partMeter').getBoundingClientRect().top<0)$('partMeter').scrollIntoView({block:'start'})}
 function openSpeech(reset=false,review=false){
  stop();lesson=false
  const data=reset?storage.restart():storage.read()
  const finished=data.finished===true,passed=Number.isInteger(data.passed)?Math.min(Math.max(data.passed,0),c.list.length):0
  prog={finished,passed,played:finished?c.to:Math.min(Math.max(0,+data.played||0),c.to),tries:+data.tries||0}
- part=review&&!row()?c:partFor(prog.passed)
+ review=review&&!row()
+ part=review?c:partFor(prog.passed)
  state='intro';lastCaption=null
- const at=position()
+ const at=row()?.a??0
  $('playerAlt').href=mediaURL;$('playerAlt').textContent='Mở riêng video'
- bar(at);overview();showLine(at,true)
+ lesson=!review;bar(at)
+ if(review){overview();showLine(at,true)}else if(row())practiceCaption()
  const id=seq
  const start=()=>{
    if(seq!==id)return
    clearTimeout(timer);videoBusy=false;mediaReady=true;vid.currentTime=at;message()
    $('cover').disabled=false
    if(!review&&!row())return done()
-   if(!review&&heard())return resumePractice()
+   if(!review)return resumePractice()
    overview()
  }
  if(mediaReady)return start()
@@ -362,25 +349,16 @@ function openSpeech(reset=false,review=false){
 }
 function resumePractice(){
  lesson=true;state='paused';practiceCaption();bar(row().a)
- overlay('mic','Luyện tiếp câu '+localTurn(),'Mic chưa bật')
- setPractice(part.title,'Em đã nghe xong đoạn này. Hãy nghe lại câu mẫu rồi nói theo.')
- actions(['resume','Luyện tiếp câu '+localTurn(),'mic',()=>prepare(false)],['exit','Nghe lại đoạn này','headphones',back,'outline'])
- controls();hint('tick','Các câu đã đạt vẫn được giữ.')
+ const label=prog.passed||prog.tries?'Luyện tiếp câu '+localTurn():'Bắt đầu câu 1'
+ overlay('mic',label,'Mic chưa bật')
+ setPractice(part.title,'Nghe câu mẫu rồi nói theo khi thấy “Mời em nói”.')
+ actions(['resume',label,'mic',()=>prepare(false)])
+ controls();hint('mic','Máy tự mở mic sau mỗi câu mẫu.')
 }
-// Move to the next part only after the last correct turn. Existing learners
-// may already have heard several parts in the previous long-video player.
 function nextPart(){
  part=partFor(prog.passed)
- if(heard()){
-  if(document.hidden)return pauseLesson()
-  return sample()
- }
- stop(false)
- if(stream){for(const t of stream.getTracks())t.stop();stream=null}
- lesson=false;state='intro';lastCaption=null
- const at=position()
- vid.currentTime=at;bar(at);overview();showLine(at,true)
- if(!document.hidden)toggle(true)
+ if(document.hidden)return pauseLesson()
+ sample()
 }
 function showLine(t,preview=false){
  const line=rows.find(r=>r.a>=part.from&&r.a<part.to&&t>=r.a&&t<r.b)
@@ -395,9 +373,7 @@ function endOverview(){
  if(lesson||state!=='listen')return
  vid.pause();cancelAnimationFrame(frame);vid.onended=null
  prog.played=Math.max(prog.played,part.to);prog.finished=prog.played===c.to;save(true);bar(part.to)
- if(!row())return done()
- if(document.hidden)return pauseLesson('Đã nghe hết đoạn. Tiếp tục để luyện câu '+localTurn()+'.')
- prepare(false,true)
+ done()
 }
 function primeContext(){
  if(!window.AudioContext)return
@@ -414,6 +390,8 @@ function runVideo(isSample){
   hasEnded=true
   if(isSample){
    vid.pause();cancelAnimationFrame(frame);vid.onended=null;bar(end)
+   // Save only the actual sample endpoint, never credit the entire section.
+   if(end>prog.played){prog.played=end;prog.finished=end===c.to;save()}
    state='wait';overlay('mic','Chuẩn bị nói','Đợi tín hiệu mở mic')
    controls();timer=setTimeout(()=>{if(seq===id)capture()},275)
   }else endOverview()
@@ -423,10 +401,6 @@ function runVideo(isSample){
   const t=vid.currentTime
   if(!vid.seeking&&t>=end-.012&&t>=initial){ended();return}
   if(!isSample&&!vid.seeking){
-   // Prepare locally near the end. No microphone track is requested while listening.
-   if(!warming&&row()&&end-t<=60&&!navigator.connection?.saveData){
-    warming=true;voiceLoader().catch(()=>{})
-   }
    if(t>=prog.played&&t<end){
     const changed=Math.floor(t)>Math.floor(prog.played)
     prog.played=t;if(changed)save()
@@ -465,21 +439,21 @@ function toggle(advance=false){
 function pauseLesson(msg){
  stop();state='paused';lesson=true;practiceCaption();bar(row().a);overlay('pause','Đã tạm dừng','Mic đã tắt')
  setPractice('Tiếp tục luyện',msg||'Khi sẵn sàng, em nghe lại câu này rồi nói theo.')
- actions(['resume','Nghe lại và luyện tiếp','replay',()=>prepare(false)],['exit','Về bước 1','',back,'secondary'])
+ actions(['resume','Nghe lại và luyện tiếp','replay',()=>prepare(false)])
  controls();hint('mic','Câu đã đạt vẫn được giữ.')
 }
-function back(){openSpeech(false,true);focusPanel();if(mediaReady)toggle()}
+function back(){if(row())return;openSpeech(false,true);focusPanel();if(mediaReady)toggle()}
 function denied(text){
  pauseLesson(text)
  $('title').textContent='Chưa thể thu âm'
  overlay('mic','Mic chưa sẵn sàng','Câu này chưa được tính.')
 }
 async function prepare(voiceOnly,fromPlayback=false,focus=''){
- if(!heard()||!row()||prog.passed>=part.until||state==='ask')return
+ if(!row()||prog.passed>=part.until||state==='ask')return
  stop(!fromPlayback);const id=seq;lesson=true;state='ask';practiceCaption();bar(row().a)
  overlay('wave','Đang mở bộ nhận diện','Chuẩn bị dữ liệu · Chưa thu âm')
  setPractice('Chuẩn bị luyện nói','Giọng của em được nhận diện trên thiết bị. Đợi tín hiệu “Mời em nói” rồi bắt đầu.')
- actions(['exit','Về bước 1','',back,'outline']);hint('mic','Chỉ thu lời của em ở lượt nói.');controls();focusPanel()
+ actions(['pause','Tạm dừng','pause',()=>pauseLesson(),'outline']);hint('mic','Chỉ thu lời của em ở lượt nói.');controls();focusPanel()
  if(!navigator.mediaDevices?.getUserMedia||!window.AudioContext)return denied('Mở liên kết bằng Chrome trên máy tính và cho phép dùng mic.')
  try{
   primeContext()
@@ -517,7 +491,7 @@ function sample(){
  prompt('mic','Mic tự mở. Nói lại từ đầu đến cuối câu, theo đúng thứ tự.')
  actions(['pause','Tạm dừng','pause',()=>pauseLesson(),'outline'])
  hint('headphones','Máy sẽ tự phát câu kế tiếp khi nhận đủ từ.')
- controls();if(innerWidth<=780&&$('steps').getBoundingClientRect().top< -20)focusPanel();vid.currentTime=r.a;runVideo(true)
+ controls();if(innerWidth<=780&&$('partMeter').getBoundingClientRect().top< -20)focusPanel();vid.currentTime=r.a;runVideo(true)
 }
 function capture(focus=''){
  if(!stream||!context||context.state!=='running')return denied('Chưa nhận được âm thanh. Em thử kết nối lại mic nhé.')
@@ -584,7 +558,7 @@ function attempt(focus=''){
  const options=[]
  if(focus)options.push(['repair','Nói lại “'+focus+'”','mic',()=>prepare(true,false,focus)])
  options.push(['retry',focus?'Nói lại cả câu':'Nói lại','mic',()=>prepare(true),focus?'outline':'primary'],
-  ['repeat','Nghe lại rồi nói','replay',()=>prepare(false),'outline'],['exit','Về bước 1','',back,'secondary'])
+  ['repeat','Nghe lại rồi nói','replay',()=>prepare(false),'outline'])
  actions(...options)
  hint('mic','Máy có thể nghe nhầm. Em có thể giảm tốc độ mẫu và thử lại.')
  controls()

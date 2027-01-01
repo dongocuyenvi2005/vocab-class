@@ -11,17 +11,25 @@ grant usage on schema bw_shadowing to anon, authenticated;
 create or replace function bw_shadowing.heforshe_allowed(
   heard numeric, turns numeric, tries numeric
 ) returns boolean language sql immutable strict set search_path = '' as $$
-  select case
-    when heard < 86     then turns = 0 and tries = 0
-    when heard < 176    then turns <= 19
-    when heard < 246    then turns <= 37
-    when heard < 312    then turns <= 50
-    when heard < 431    then turns <= 66
-    when heard < 528    then turns <= 88
-    when heard < 599    then turns <= 110
-    when heard < 684.12 then turns <= 128
-    else turns <= 146
-  end;
+  -- The sample for the last passed turn must have played. Earlier releases
+  -- required a whole section, so all previous checkpoints remain valid.
+  select heard between 0 and 684.12 and turns between 0 and 146
+    and turns=trunc(turns) and tries between turns and 1000000
+    and (tries=0 or heard >= (array[
+      5.92,9.92,14.48,19.11,23.55,28.33,30.45,33.16,36.22,42.77,46.04,48.27,
+      50.69,55.16,61.1,65.02,72.27,76.91,84.61,90.52,96.55,101.16,103.32,109.54,
+      115.66,118.24,125.03,129.79,132.96,136.64,140.15,148.1,154.39,157.82,165.03,168.13,
+      175.25,179.03,184.8,191.45,207.55,211.57,216.06,219.32,224.45,228.34,232.73,237.21,
+      240.17,245.59,248.25,252.06,257.1,262.5,267.81,270.79,276.06,278.57,281.01,285.68,
+      288.36,291.09,295.65,300.24,305.75,311.73,319.67,326.3,330.04,336.38,340.69,343.68,
+      347.43,354.18,358.26,374.23,380.54,383.56,388.13,392.22,394.2,400.61,407.23,409.28,
+      414.71,419.67,424.96,430.54,436.12,439.42,442.09,446.38,452.28,455.97,458.94,461.72,
+      466.34,470.68,475.1,479.16,490.91,494.4,496.54,500.6,503.79,507.41,511.85,517.76,
+      521.18,527.23,532.56,536.06,537.92,540.87,545.81,547.96,552.56,557.44,561.28,565.8,
+      570.08,575.18,577.87,581.19,584.64,588.47,594.47,598.06,606.09,609.39,612.25,619.33,
+      626.83,632.64,637.97,643.85,648.76,652.2,656.67,661.39,664.45,669.34,673.94,677.43,
+      681.25,684.12
+    ]::numeric[])[greatest(1,turns::integer)]);
 $$;
 revoke all on function bw_shadowing.heforshe_allowed(numeric,numeric,numeric) from public, anon, authenticated;
 

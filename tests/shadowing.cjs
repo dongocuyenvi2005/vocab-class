@@ -86,9 +86,9 @@ test('short clips stay intact, long clips use pauses and match server limits',()
    assert(!rows.some(r=>r.a<p.to&&r.b>p.to));
    assert.equal(partFor(p.first),p);
    assert.equal(partFor(p.until-1),p);
-   const gate=sql.split('\n').find(line=>line.includes('when heard < '+p.to+' '));
-   assert(gate&&gate.includes(p.first?'turns <= '+p.first:'turns = 0 and tries = 0'));
  }
+ const limits=sql.split('(array[')[1].split(']::numeric[]')[0].split(',').map(Number);
+ assert.deepEqual(limits,speech.map(r=>r.b));
  assert.equal(parts.at(-1).until,speech.length);
  assert.equal(parts.at(-1).to,rows.at(-1).b);
 });
@@ -104,7 +104,7 @@ test('partial shadowing saved locally, restored after reload and synced without 
  vm.runInNewContext(access.replace('return {open,error,parts,partFor};','return {store};'),env);
  const load=()=>w.BWShadow.store({},session,false,()=>{});
  const first=await load();
- first.write({played:86,passed:7,tries:11,finished:false},true);
+ first.write({played:36,passed:7,tries:11,finished:false},true);
  const second=await load();
  assert.equal(second.read().passed,7);
  assert.equal(second.read().tries,11);
@@ -115,7 +115,7 @@ test('partial shadowing saved locally, restored after reload and synced without 
  memory.clear();
  const another=await load();
  assert.equal(another.read().passed,7);
- assert.equal(another.read().played,86);
+ assert.equal(another.read().played,36);
  assert.equal(another.read().tries,11);
 });
 
@@ -131,7 +131,7 @@ function harness(initial={}){
  const get=id=>{if(!nodes.has(id))nodes.set(id,make());return nodes.get(id)};
  const w={addEventListener(){},innerHeight:800,AudioContext:class{
   state='running';sampleRate=16000;close(){return Promise.resolve()}
-  createMediaStreamSource(){return {connect(){},disconnect(){}}}
+  createMediaStreamSource(){track.stopped=false;return {connect(){},disconnect(){}}}
   createScriptProcessor(){return work={connect(){},disconnect(){}}}
  }};
  get('levels').firstChild={style:{}};
@@ -161,19 +161,13 @@ function harness(initial={}){
    },step:()=>timer(),tick:t=>{v.currentTime=t;frame()},say:async text=>{heardText=text;await api.evaluateVoice(new Float32Array(100))}};
 }
 const settle=()=>new Promise(r=>setImmediate(r));
-test('listen, shadow all 146 turns in eight groups, auto-advance and review',async()=>{
+test('direct start, shadow all 146 turns in eight groups, auto-advance and review',async()=>{
  const h=harness();
- h.toggle();await settle();
+ assert.equal(h.state().mode,'paused');assert(h.action('resume'));assert(!h.action('listen'));
+ await h.action('resume').onclick();await settle();
  let passed=0;
  for(const [i,[end,until]] of [[86,19],[176,37],[246,50],[312,66],[431,88],[528,110],[599,128],[684.12,146]].entries()){
-  assert.equal(h.state().mode,'listen');
   assert.equal(h.state().idx,i);
-  h.tick(end-1);
-  assert.equal(h.data().passed,passed);
-  assert.equal(h.data().played,end-1);
-  h.tick(end);await settle();
-  assert.equal(h.data().played,end);
-  assert.equal(h.data().finished,i===7);
   for(;passed<until;passed++){
     assert.equal(h.state().mode,'sample');
     assert.equal(h.get('english').textContent,speech[passed].en);
@@ -197,20 +191,20 @@ test('listen, shadow all 146 turns in eight groups, auto-advance and review',asy
     await settle();
   }
   if(until!==146){
-   assert.equal(h.v.currentTime,end);assert(h.track.stopped);
+   assert.equal(h.v.currentTime,speech[until].a);assert(!h.track.stopped);assert.equal(h.data().played,speech[until-1].b);
   }
  }
  assert.equal(h.state().mode,'done');assert.equal(h.data().passed,146);
  h.back();await settle();assert.equal(h.state().mode,'listen');assert.equal(h.v.currentTime,0);
  h.tick(684.12);assert.equal(h.state().mode,'done');
- h.openSpeech(true);assert.equal(h.state().idx,0);assert.equal(h.v.currentTime,0);
+ h.openSpeech(true);assert.equal(h.state().idx,0);assert.equal(h.v.currentTime,speech[0].a);
 });
 test('reload, resume, rewind limits, legacy listening and old partial practice',async()=>{
  const h=harness({played:154.083,passed:19,tries:22});
- assert.equal(h.state().idx,1);assert.equal(h.v.currentTime,154.083);
- h.get('seek').value=89;h.get('seek').oninput();assert.equal(h.v.currentTime,154.083);
- h.toggle();await settle();h.tick(159.37);h.suspend();h.openSpeech();
- assert.equal(h.v.currentTime,159.37);
+ assert.equal(h.state().idx,1);assert.equal(h.v.currentTime,speech[19].a);
+ assert.equal(h.state().mode,'paused');assert.equal(h.get('seek').disabled,true);
+ h.toggle();await settle();h.suspend();h.openSpeech();
+ assert.equal(h.v.currentTime,speech[19].a);
  assert.equal(h.data().passed,19);
  const practice=harness({played:176,passed:23,tries:30});
  assert.equal(practice.state().mode,'paused');assert.equal(practice.state().turn,5);
@@ -222,7 +216,7 @@ test('reload, resume, rewind limits, legacy listening and old partial practice',
    await old.say(speech[i].en);
    if(i!==18&&i!==36)old.step();
  }
- assert.equal(old.state().mode,'listen');assert.equal(old.v.currentTime,198.25);
+ assert.equal(old.state().mode,'sample');assert.equal(old.v.currentTime,speech[37].a);
  const full=harness({played:684.12,finished:true,passed:69,tries:100});
  assert.equal(full.state().idx,4);assert.equal(full.state().turn,4);
  assert.equal(full.state().mode,'paused');
@@ -253,8 +247,8 @@ test('Video card uses the next unfinished turn, including old full-listening rec
  const {parts,partFor}=window.BWShadow;
  const check=(passed,played)=>state({passed,played,tries:passed},parts,partFor);
  assert.equal(check(0,0).action,'Học ngay');
- assert.equal(check(0,5).position,'Đoạn 1 · Nghe từ 0:05');
- assert.equal(check(19,86).position,'Đoạn 2 · Nghe từ 0:00');
+ assert.equal(check(0,5).position,'Đoạn 1 · Câu 1/19');
+ assert.equal(check(19,86).position,'Đoạn 2 · Câu 1/18');
  assert.equal(check(23,176).position,'Đoạn 2 · Câu 5/18');
  assert.equal(check(0,684.12).completed,false);
  assert.equal(check(0,684.12).position,'Đoạn 1 · Câu 1/19');
@@ -282,10 +276,10 @@ test('small recognition differences, hesitations and repeated words are tolerate
  assert(diff({en:'The right word'},'the write word').match);
  assert(diff(speech[25],"because they didn't want to appear muscle lee").match);
 });
-test('even with English-only listening, the microphone always has both captions. Recheck reuses one recording',async()=>{
+test('during direct practice, the microphone always has both captions. Recheck reuses one recording',async()=>{
  const h=harness();
- h.get('cc').onclick();assert.equal(h.get('vietnamese').hidden,true);
- h.toggle();await settle();h.tick(86);await settle();
+ h.get('cc').onclick();assert.equal(h.get('vietnamese').hidden,false);
+ h.toggle();await settle();
  h.tick(speech[0].b);h.step();assert.equal(h.state().mode,'rec');
  assert.equal(h.get('vietnamese').hidden,false);assert.equal(h.get('cc').textContent,'EN / VI');
  assert.equal(h.track.enabled,true);
@@ -295,7 +289,7 @@ test('even with English-only listening, the microphone always has both captions.
  assert(h.passes[1].phrases.includes('[unk]'));assert(h.passes[1].phrases.includes('we want to end gender inequality'));
  h.step();await settle();assert.equal(h.get('english').textContent,speech[1].en);
  h.suspend();h.back();await settle();
- assert.equal(h.get('cc').textContent,'EN');assert.equal(h.get('vietnamese').hidden,true);
+ assert.equal(h.get('cc').textContent,'EN / VI');assert.equal(h.get('vietnamese').hidden,false);
 });
 test('a missing word stays pending until spoken, with silence, a wrong repair, then a correct one',async()=>{
  const h=harness({played:86});await h.prepare(true);
