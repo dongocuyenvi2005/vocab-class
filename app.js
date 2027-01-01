@@ -507,11 +507,33 @@ function readingGroups(cards,level){
   }
   return [...groups].sort(([a],[b])=>a.localeCompare(b,'en',{numeric:true}));
 }
+function readingLandscape(index){
+  const x=[96,126,76,115,86,132,95,110,78][index%9], y=25+(index*7)%20;
+  const moon=x>103?x-47:x+40;
+  return `<svg class="rv-land" preserveAspectRatio="xMaxYMax meet" aria-hidden="true" viewBox="0 0 180 100" fill="none">
+    <circle cx="${moon}" cy="33" r="17" fill="#ffe2a0" opacity=".09"/>
+    <circle cx="${moon}" cy="33" r="11" fill="#ffe2a0"/>
+    <path d="M41 42h6m-3-3v6m48-32h5m-2.5-2.5v5M149 48h6m-3-3v6" stroke="#d8f6ff" stroke-linecap="round"/>
+    <path d="M0 94 55 48 82 66 128 42 180 75V100H0Z" fill="currentColor" opacity=".24"/>
+    <path d="M10 100 54 74 ${x} ${y} 145 71 180 54V100Z" fill="currentColor" opacity=".65"/>
+    <path d="M${x} ${y} 145 71 180 54V100H${x-13}L${x+6} ${y+28} ${x-2} ${y+19}Z" fill="#163653" opacity=".7"/>
+    <path d="M${x} ${y} ${(x+145)/2} ${(y+71)/2} ${x+5} ${y+12} ${x} ${y+17} ${x-2} ${y+10} ${(54+x)/2} ${(74+y)/2}Z" fill="#e3f5ff"/>
+    <path d="M0 100 55 90 92 76 127 87 180 69V100Z" fill="#0b253d"/>
+    <path d="M0 97 45 93 93 84 134 92 180 83" stroke="currentColor" opacity=".55"/>
+  </svg>`;
+}
 function readingFolders(cards,level){
-  return '<div class="vc-item-grid">'+readingGroups(cards,level).map(([label,items])=>{
-    const done=items.filter(c=>c.done).length;
-    return `<article class="vc-item vc-deck-item${done===items.length?' is-completed':''}"><div class="vc-item-top"><span>${done}/${items.length} bộ đã đạt</span>${vocabGlyph()}</div>
-      <h3 class="vc-item-name">${esc(label)}</h3><div class="vc-item-actions"><button type="button" class="primary" data-reading-group="${esc(label)}">Mở ${esc(label)}</button></div></article>`;
+  return '<div class="rv-grid">'+readingGroups(cards,level).map(([label,items],i)=>{
+    const done=items.filter(c=>c.done).length,total=items.length;
+    const tests=new Set(items.map(c=>readingPath(c.d)[1])).size;
+    const tint=['#85cfef','#85e2cc','#c2baff'][i%3];
+
+    return `<button type="button" class="rv-tile" style="--tint:${tint}" data-reading-group="${esc(label)}">
+      ${level?'':readingLandscape(i)}
+      <span class="rv-line"><strong>${esc(label)}</strong><span class="rv-go" aria-hidden="true">→</span></span>
+      <span class="rv-meta">${!level&&readingPath(items[0].d)[1]?tests+' Test · ':''}${done===total?'✓ ':''}${done}/${total} bộ đã đạt</span>
+      <span class="rv-track" aria-hidden="true"><span style="width:${100*done/total}%"></span></span>
+    </button>`;
   }).join('')+'</div>';
 }
 function manageReading(decks,d){
@@ -545,7 +567,8 @@ function renderHome(view='hub',preserveTarget=false){
     const cards=published.map((d,i)=>({d,i,done:d.passed===true}));
     const incomplete=cards.filter(c=>!c.done),completed=cards.filter(c=>c.done);
     let ordered=[...incomplete,...completed], folders='',heading='Flashcard';
-    if(classProfile.class_id===extraClassId&&cards.some(c=>readingPath(c.d)[1])){
+    const grouped=classProfile.class_id===extraClassId&&cards.some(c=>readingPath(c.d)[1]);
+    if(grouped){
       if(!cards.some(c=>readingPath(c.d)[0]===readingVolume))readingVolume=readingTest='';
       const inside=cards.filter(c=>readingPath(c.d)[0]===readingVolume);
       if(!inside.some(c=>readingPath(c.d)[1]===readingTest))readingTest='';
@@ -554,18 +577,20 @@ function renderHome(view='hub',preserveTarget=false){
       else if(!readingTest&&readingVolume!=='Bộ từ khác')folders=readingFolders(inside,1);
       else ordered=ordered.filter(c=>inside.includes(c)&&readingPath(c.d)[1]===readingTest);
     }
-    html(vocabHead()+`<section class="vc-catalog" aria-label="Danh sách Flashcard">
-      ${vocabCatalogTitle(heading,`${published.length} bộ từ vựng · ${completed.length} đã đạt`)}
-      ${offlineStatusMarkup()}
+    const visible=grouped&&readingVolume?cards.filter(c=>readingPath(c.d)[0]===readingVolume&&(!readingTest||readingPath(c.d)[1]===readingTest)):cards;
+    const summary=visible.filter(c=>c.done).length+'/'+visible.length+' bộ đã đạt';
+    const header=grouped?`<div class="rv-bar"><div><h2>${heading==='Flashcard'?'Reading · Flashcard':heading}</h2><small>${summary}</small>${offlineStatusMarkup()}</div>${button('vc-back','← Học từ')}</div>`
+      :vocabCatalogTitle(heading,`${published.length} bộ từ vựng · ${completed.length} đã đạt`)+offlineStatusMarkup();
+    html(vocabHead()+`<section class="vc-catalog${grouped?' rv-shelf':''}" aria-label="Danh sách Flashcard">
+      ${header}
       ${savedMarkup}
-      ${folders|| (published.length?`<div class="vc-item-grid">${ordered.map(({d,i,done})=>`<article class="vc-item vc-deck-item${done?' is-completed':''}">
-        <div class="vc-item-top"><span class="vc-number">${vocabNumber(i)}</span>${done?'<span class="vc-complete-badge">✓ Đã đạt</span>':vocabGlyph()}</div>
-        <h3 class="vc-item-name">${esc(d.name)}</h3>
+      ${folders|| (published.length?`<div class="${grouped?'rv-grid':'vc-item-grid'}">${ordered.map(({d,i,done})=>`<article class="vc-item vc-deck-item${grouped?' rv-deck':''}${done?' is-completed':''}">
+        <div class="vc-item-top"><span class="${grouped?'rv-passage':'vc-number'}">${grouped&&readingTest?'Passage '+readingPath(d)[2]:vocabNumber(i)}</span>${done?'<span class="vc-complete-badge">✓ Đã đạt</span>':grouped?'':vocabGlyph()}</div>
+        <h3 class="vc-item-name">${esc(grouped&&readingTest?d.name.split(' · ').slice(3).join(' · '):d.name)}</h3>
         ${isOffline()&&!O?.words(classProfile,d.id)?'<small>Chưa lưu bộ này · Cần Internet</small>':''}
         <div class="vc-item-actions"><button type="button" class="primary" data-study-deck="${esc(d.id)}" data-study-mode="cards">Học Flashcard</button><button type="button" data-study-deck="${esc(d.id)}" data-study-mode="quiz">Kiểm tra ngay</button></div>
       </article>`).join('')}</div>`:'<p class="vc-empty">Chưa có bộ từ nào được mở.</p>')}
     </section>`);
-    const grouped=classProfile.class_id===extraClassId&&cards.some(c=>readingPath(c.d)[1]);
     if(grouped&&readingVolume)$('vc-back').textContent=readingTest?'← '+readingVolume:'← Chọn VOL';
     $('app').querySelectorAll('[data-reading-group]').forEach(b=>b.onclick=()=>{
       if(readingVolume)readingTest=b.dataset.readingGroup;
