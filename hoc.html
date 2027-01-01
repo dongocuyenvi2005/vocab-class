@@ -20,7 +20,7 @@
 <script defer src="wingflix.js?v=ce847bae6f7a"></script></template>
 <script defer src="flashcard-speech.js?v=dc6a42cb8f8b"></script>
 <script defer src="flashcard-offline.js?v=828b216e6b26"></script>
-<script defer src="app.js?v=ce85364a019b"></script>
+<script defer src="app.js?v=4a2b88c76c22"></script>
 <style>
 *{box-sizing:border-box} :root{--ink:#111;--muted:#686868;--line:#141414;--soft:#f4f4f4}
 body{margin:0;background:#fff;color:var(--ink);font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
@@ -239,6 +239,35 @@ button.primary,.nav button.active,.w-nav-link.active{font-weight:700}
 <link rel="stylesheet" href="/winter/cards.css?v=e87ad59a65ec">
 <link rel="stylesheet" href="/notifications.css?v=ae10c85b021a">
 <template data-bw-assets="bw-video"><link rel="stylesheet" href="wingflix.css?v=9ef82eef6c16"></template>
+<style id="extra-reading-shelf">
+#app .rv-shelf{gap:clamp(12px,1.2vw,20px);margin:0 auto 28px;max-width:1340px}
+#app:has(.rv-shelf) .vc-head{min-height:0;margin:0 auto 18px;max-width:1340px}
+#app:has(.rv-shelf) .vc-head h1{font-size:clamp(30px,3vw,46px)}
+#app .rv-bar,#app .rv-line{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#app .rv-bar{flex-wrap:wrap;padding:12px 0;border-block:1px solid #b7dfff40;color:#f1f8ff}
+#app .rv-bar h2{margin:0;font-weight:600;line-height:1.4;color:inherit;font-size:clamp(17px,1.6vw,24px)}
+#app .rv-bar>div{display:flex;gap:5px 16px;align-items:center;flex-wrap:wrap}
+#app .rv-bar small,#app .rv-bar .offline-card-status{color:#c2d9ec;font-size:13px;font-weight:400;background:none;border:0;box-shadow:none;margin:0;padding:0}
+#app .rv-bar .offline-card-status{color:#98ead6}
+#app .rv-bar #vc-back,#app .rv-deck .vc-item-actions button{background:#112e47;color:#e0efff;border:1px solid #779dbb;box-shadow:none;padding:8px 14px;font-size:14px;border-radius:0}
+#app .rv-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(12px,1.4vw,22px)}
+#app .rv-grid button.rv-tile,#app .rv-shelf .rv-deck{position:relative;isolation:isolate;overflow:hidden;display:flex;flex-direction:column;align-items:stretch;justify-content:center;gap:10px;min-width:0;width:100%;height:auto;padding:clamp(17px,1.6vw,26px);text-align:left;color:#edf7ff;background:rgba(9,31,53,.96);border:1px solid #638aa8;border-radius:0;box-shadow:3px 3px 0 #9cc8df55;transition:transform .18s,border-color .18s,background-color .18s}
+#app .rv-tile .rv-land{color:var(--tint);position:absolute;right:0;bottom:35%;width:42%;height:63%;z-index:-1;pointer-events:none}
+#app .rv-line strong{font-size:clamp(24px,2.3vw,36px);font-weight:650;line-height:1.16;letter-spacing:.025em;color:#fff1ce}
+#app .rv-go{font:400 22px/1 sans-serif;color:#ffdf96;align-self:flex-start}
+#app .rv-meta{font-size:clamp(13px,1vw,15px);font-weight:400;color:#cddeed;line-height:1.45;text-shadow:0 1px 3px #021428}
+#app .rv-track{margin-top:5px;display:block;height:5px;background:#34516c}
+#app .rv-track span{display:block;height:100%;background:var(--tint)}
+#app .rv-grid .rv-tile:is(:hover,:focus-visible){border-color:var(--tint);background:#133451;transform:translateY(-3px)}
+#app .rv-grid .rv-tile:focus-visible{outline:2px solid #ffe2a0;outline-offset:3px}
+#app .rv-shelf .rv-deck{justify-content:flex-start;gap:16px}
+#app .rv-shelf .rv-deck .vc-item-name{color:#f3f8ff;line-height:1.4;font-size:19px;text-transform:none}
+#app .rv-deck .vc-item-top,#app .rv-deck small{color:#98e6da;font-size:14px}
+#app .rv-deck .vc-item-actions button.primary,#app .rv-bar #vc-back:hover,#app .rv-deck .vc-item-actions button:hover{background:#ffe3a1;color:#092038;border-color:#ffe3a1}
+@media(max-width:950px){#app .rv-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){#app .rv-grid{grid-template-columns:minmax(0,1fr)}#app .rv-bar>div{display:grid}#app .rv-grid button.rv-tile{gap:6px;padding:15px 18px}#app .rv-tile .rv-land{width:40%}}
+@media(prefers-reduced-motion:reduce){#app .rv-grid .rv-tile:is(:hover,:focus-visible){transform:none;transition:none}}
+</style>
 </head>
 <body data-page="study">
 <button type="button" id="menu-toggle" aria-label="Mở menu" title="Mở menu" aria-haspopup="dialog" aria-controls="site-menu" aria-expanded="false"></button>
