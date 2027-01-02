@@ -1,0 +1,33 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex">
+<title>Bandwing IELTS · Vào lớp trải nghiệm</title>
+<link rel="stylesheet" href="/home/home.css?v=58a452cef716">
+<style>body{min-height:100svh;display:grid;place-items:center;text-align:center;padding:24px;background:#031624}main{max-width:560px}img{width:90px}h1{font-size:clamp(32px,7vw,48px);margin:16px 0;color:var(--gold)}p{margin:16px auto}a,button{display:inline-block;padding:12px;color:var(--gold);text-decoration:underline}small{color:var(--grey);display:block}</style></head>
+<body><main><img src="/bandwing-icon.webp" alt=""><h1>Bandwing IELTS</h1>
+<p role="status" id="notice">Đang mở lớp trải nghiệm…</p>
+<small>Hồ sơ khách lưu tiến độ như học viên. Giáo viên có thể xem bài nộp. Vui lòng không nhập thông tin cá nhân.</small>
+<button hidden id="again" onclick="location.reload()">Thử lại</button><a href="/guest">Xem bài mẫu</a><a href="https://dongocuyenvi2005.github.io/#bandwing">Portfolio</a></main>
+<script src="/vendor/supabase-2.121.0.js"></script><script src="/config.js"></script><script src="/classroom.js"></script>
+<script>
+(async()=>{
+const expected='65c364b7-5f47-4ca7-9d22-37b1786f294a',notice=document.getElementById('notice'),B=window.BWClass;
+const occupied=()=>{notice.textContent='Trình duyệt này đã có tài khoản Bandwing khác. Hãy mở liên kết trong cửa sổ riêng tư để thử lớp khách mà vẫn giữ phiên hiện tại.'};
+try{
+const other=()=>localStorage.getItem('vocab-class-auth-v1')|| (B.get()&&B.get().class_id!==expected);
+if(other())return occupied();
+const cfg=window.VOCAB_CONFIG,db=window.supabase.createClient(cfg.url,cfg.key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,storageKey:'portfolio-entry'}});
+async function join(){
+if(other())return occupied();
+const old=B.get(),code=old?.code||B.code();
+const p=await B.rpc(db,'bw_portfolio_join',{p_code:code});
+if(!p?.active||p.class_id!==expected)throw Error('inactive');
+if(other())return occupied();
+if(!B.save({...p,code}))throw Error('storage');
+location.replace('/');
+}
+if(navigator.locks)await navigator.locks.request('bandwing-guest',join);else await join();
+}catch(e){
+notice.textContent=e.message?.includes('Guest limit')?'Đã đủ lượt tạo hồ sơ khách trong 24 giờ qua. Bạn vẫn có thể thử bài mẫu.':e.message==='storage'?'Cần cho phép trình duyệt lưu hồ sơ để vào lớp.':'Chưa mở được lớp trải nghiệm. Vui lòng thử lại hoặc xem bài mẫu.';
+document.getElementById('again').hidden=false
+}
+})();
+</script></body></html>
