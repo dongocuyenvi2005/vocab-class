@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'sha256-hclri1kzi2L9BiEkxhTjtSv0RsN8vpygoNng+1sBLaQ='; connect-src https://szjlglfofuqpapoqapmw.supabase.co; form-action 'none'; base-uri 'none'; object-src 'none'">
+<title>Đổi mật khẩu giáo viên · Bandwing IELTS</title>
+<link rel="icon" href="/bandwing-icon.webp">
+<style>
+@font-face{font-family:Lexend;src:url(/lexend.woff2);font-display:swap}
+*{box-sizing:border-box}
+body{margin:0;background:#071c32;color:#eefaff;font:16px/1.45 Lexend,sans-serif;padding:24px 16px;min-height:100svh;display:grid;place-items:center}
+main{width:min(100%,450px);min-width:0;background:#103150;padding:clamp(18px,5vw,34px);border:1px solid #75b1d4;box-shadow:5px 5px #fff1c0}
+header{display:flex;align-items:center;gap:12px;color:#ffe5a4;font-weight:bold}
+h1{font-size:clamp(22px,5vw,28px);margin:18px 0}
+label{display:block;margin:14px 0;font-size:15px}
+input,button{display:block;width:100%;font:inherit;font-size:16px;padding:11px;margin-top:5px;border:1px solid #97d7ff;border-radius:0;background:#071f37;color:white}
+button{background:#ffe4a0;color:#102640;font-weight:bold;border:0;cursor:pointer;margin-top:22px}
+button:disabled{opacity:.6}
+:focus-visible{outline:3px solid #86ecff;outline-offset:3px}
+a,small{color:#b9e6ff;font-size:14px}
+p{color:#ffe6af;overflow-wrap:anywhere}
+</style>
+<script src="/vendor/supabase-2.121.0.js" defer></script>
+<script src="/config.js" defer></script>
+</head>
+<body>
+<main>
+<header><img src="/bandwing-icon.webp" width="48" height="48" alt="">Bandwing IELTS</header>
+<h1>Đổi mật khẩu giáo viên</h1>
+<form method="post">
+<label>Email giáo viên<input name="email" type="email" autocomplete="username" autocapitalize="none" required></label>
+<label>Mật khẩu hiện tại<input name="current" type="password" autocomplete="current-password" required></label>
+<label>Mật khẩu mới<input name="next" type="password" autocomplete="new-password" minlength="8" required aria-describedby="hint"></label>
+<small id="hint">Dùng ít nhất 8 ký tự và khác mật khẩu hiện tại.</small>
+<label>Nhập lại mật khẩu mới<input name="repeat" type="password" autocomplete="new-password" required></label>
+<button disabled>Lưu mật khẩu mới</button>
+</form>
+<p role="status" aria-live="polite">Đang kết nối…</p>
+<a href="/?role=teacher">Về Bandwing</a>
+</main>
+<script>
+'use strict';
+document.addEventListener('DOMContentLoaded',()=>{
+  const form=document.querySelector('form'), button=form.querySelector('button'), status=document.querySelector('p');
+  const cfg=window.VOCAB_CONFIG;
+  if(window.self!==window.top || !window.supabase || !cfg?.url || !cfg.key){
+    status.textContent='Hãy mở trực tiếp trang này trên Bandwing và tải lại.';return;
+  }
+  status.textContent='';
+  button.disabled=false;
+  window.addEventListener('pagehide',()=>form.reset());
+  let db;
+  form.onsubmit=async event=>{
+    event.preventDefault();
+    if(button.disabled)return;
+    const {email,current,next,repeat}=form.elements;
+    if(next.value===current.value){status.textContent='Hãy chọn mật khẩu khác mật khẩu hiện tại.';next.focus();return}
+    if(next.value!==repeat.value){status.textContent='Hai lần nhập mật khẩu mới chưa khớp.';repeat.focus();return}
+    const password=next.value;
+    button.disabled=true;
+    status.textContent='Đang xác thực…';
+    let signed=false,updating=false;
+    try{
+      db??=window.supabase.createClient(cfg.url,cfg.key,{auth:{
+        storageKey:'bw-password-change',persistSession:false,autoRefreshToken:false,detectSessionInUrl:false
+      }});
+      const login=await db.auth.signInWithPassword({email:email.value.trim(),password:current.value});
+      if(login.error)throw login.error;
+      signed=true;
+      const id=login.data.user.id;
+      const access=await db.from('ev_admins').select('user_id').eq('user_id',id).maybeSingle();
+      if(access.error)throw access.error;
+      if(access.data?.user_id!==id){status.textContent='Tài khoản này chưa có quyền giáo viên.';return}
+      updating=true;
+      status.textContent='Đang lưu…';
+      const result=await db.auth.updateUser({password});
+      if(result.error)throw result.error;
+      if(result.data.user?.id!==id)throw Error();
+      form.reset();
+      form.hidden=true;
+      status.textContent='Đã đổi mật khẩu. Anh/chị hãy dùng mật khẩu mới cho lần đăng nhập tiếp theo.';
+    }catch(err){
+      const messages={
+        invalid_credentials:'Email hoặc mật khẩu hiện tại chưa đúng.',
+        weak_password:'Mật khẩu mới chưa đủ mạnh. Hãy tăng độ dài và kết hợp chữ, số, ký hiệu.',
+        same_password:'Hãy chọn mật khẩu khác mật khẩu hiện tại.'
+      };
+      status.textContent=err.status===429?'Thao tác quá nhanh. Vui lòng đợi rồi thử lại.':
+        messages[err.code]||(updating?'Chưa xác nhận được kết quả. Hãy thử đăng nhập bằng mật khẩu mới trước khi đổi lại.':'Không thể xác thực. Kiểm tra kết nối và thử lại.');
+    }finally{
+      if(signed){try{await db.auth.signOut({scope:'local'})}catch{}}
+      button.disabled=false;
+    }
+  };
+});
+</script>
+</body></html>
