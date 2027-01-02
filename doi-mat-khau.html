@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'sha256-hclri1kzi2L9BiEkxhTjtSv0RsN8vpygoNng+1sBLaQ='; connect-src https://szjlglfofuqpapoqapmw.supabase.co; form-action 'none'; base-uri 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'sha256-et8RvKXA0VRrzZWuzB/R/PJvMxqgvoo7f0QclMi740g='; connect-src https://szjlglfofuqpapoqapmw.supabase.co; form-action 'none'; base-uri 'none'; object-src 'none'">
 <title>Đổi mật khẩu giáo viên · Bandwing IELTS</title>
 <link rel="icon" href="/bandwing-icon.webp">
 <style>
@@ -37,21 +37,69 @@ p{color:#ffe6af;overflow-wrap:anywhere}
 <small id="hint">Dùng ít nhất 8 ký tự và khác mật khẩu hiện tại.</small>
 <label>Nhập lại mật khẩu mới<input name="repeat" type="password" autocomplete="new-password" required></label>
 <button disabled>Lưu mật khẩu mới</button>
+<button id="forgot" type="button" style="background:transparent;color:#b9e6ff;text-decoration:underline;margin-top:4px">Quên mật khẩu? Gửi email khôi phục</button>
 </form>
 <p role="status" aria-live="polite">Đang kết nối…</p>
 <a href="/?role=teacher">Về Bandwing</a>
 </main>
 <script>
 'use strict';
-document.addEventListener('DOMContentLoaded',()=>{
+document.addEventListener('DOMContentLoaded',async()=>{
   const form=document.querySelector('form'), button=form.querySelector('button'), status=document.querySelector('p');
   const cfg=window.VOCAB_CONFIG;
   if(window.self!==window.top || !window.supabase || !cfg?.url || !cfg.key){
     status.textContent='Hãy mở trực tiếp trang này trên Bandwing và tải lại.';return;
   }
   status.textContent='';
+  const forgot=document.getElementById('forgot');
+  const emailField=form.elements.email;
+  const params=new URLSearchParams(location.search);
+  const code=params.get('code');
+  const memory=new Map();
+  const storage={
+    getItem:k=>k.endsWith('-code-verifier')?localStorage.getItem(k):memory.get(k)??null,
+    setItem:(k,v)=>k.endsWith('-code-verifier')?localStorage.setItem(k,v):void memory.set(k,v),
+    removeItem:k=>k.endsWith('-code-verifier')?localStorage.removeItem(k):void memory.delete(k)
+  };
+  const recovery=window.supabase.createClient(cfg.url,cfg.key,{auth:{
+    storageKey:'bw-teacher-recovery',storage,flowType:'pkce',persistSession:true,autoRefreshToken:false,detectSessionInUrl:false
+  }});
+  let verified=null;
+  forgot.onclick=async()=>{
+    if(!emailField.reportValidity()||button.disabled)return;
+    button.disabled=forgot.disabled=true;
+    status.textContent='Đang yêu cầu email khôi phục…';
+    try{
+      const {error}=await recovery.auth.resetPasswordForEmail(emailField.value.trim(),{redirectTo:location.origin+'/doi-mat-khau'});
+      if(error)throw error;
+      status.textContent='Nếu email hợp lệ, hãy kiểm tra cả thư rác. Mở liên kết trong cùng trình duyệt và thiết bị đã yêu cầu.';
+    }catch(err){
+      status.textContent=err.status===429?'Vui lòng đợi trước khi yêu cầu lại.':'Chưa gửi được email. Hãy kiểm tra kết nối hoặc liên hệ quản trị viên.';
+    }finally{button.disabled=forgot.disabled=false}
+  };
+  if(code){
+    form.hidden=true;
+    status.textContent='Đang kiểm tra liên kết…';
+    try{
+      const {data,error}=await recovery.auth.exchangeCodeForSession(code);
+      if(error||data?.redirectType!=='recovery'||!data.user?.email)throw Error();
+      verified=data.user;
+      emailField.value=verified.email;
+      emailField.readOnly=true;
+      form.elements.current.disabled=true;
+      form.elements.current.parentElement.hidden=true;
+      forgot.hidden=true;
+      document.querySelector('h1').textContent='Đặt lại mật khẩu giáo viên';
+      status.textContent='Hãy nhập mật khẩu mới hai lần.';
+    }catch{status.textContent='Liên kết đã hết hạn hoặc khác trình duyệt. Hãy yêu cầu lại email.'}
+    finally{history.replaceState(null,'',location.pathname);form.hidden=false}
+  }else if(params.has('error')||location.hash.includes('error=')){
+    history.replaceState(null,'',location.pathname);
+    status.textContent='Liên kết không còn hiệu lực. Hãy yêu cầu lại email.';
+  }
   button.disabled=false;
   window.addEventListener('pagehide',()=>form.reset());
+  window.addEventListener('pageshow',e=>{if(e.persisted&&verified)location.reload()});
   let db;
   form.onsubmit=async event=>{
     event.preventDefault();
@@ -64,10 +112,11 @@ document.addEventListener('DOMContentLoaded',()=>{
     status.textContent='Đang xác thực…';
     let signed=false,updating=false;
     try{
+      if(verified)db=recovery;
       db??=window.supabase.createClient(cfg.url,cfg.key,{auth:{
         storageKey:'bw-password-change',persistSession:false,autoRefreshToken:false,detectSessionInUrl:false
       }});
-      const login=await db.auth.signInWithPassword({email:email.value.trim(),password:current.value});
+      const login=verified?{data:{user:verified}}:await db.auth.signInWithPassword({email:email.value.trim(),password:current.value});
       if(login.error)throw login.error;
       signed=true;
       const id=login.data.user.id;
@@ -91,7 +140,7 @@ document.addEventListener('DOMContentLoaded',()=>{
       status.textContent=err.status===429?'Thao tác quá nhanh. Vui lòng đợi rồi thử lại.':
         messages[err.code]||(updating?'Chưa xác nhận được kết quả. Hãy thử đăng nhập bằng mật khẩu mới trước khi đổi lại.':'Không thể xác thực. Kiểm tra kết nối và thử lại.');
     }finally{
-      if(signed){try{await db.auth.signOut({scope:'local'})}catch{}}
+      if(signed&&(!verified||form.hidden)){try{await db.auth.signOut({scope:'local'})}catch{}}
       button.disabled=false;
     }
   };
