@@ -1,3 +1,6 @@
+const identity='bandwing-writing-identity-v1';
+function guestCode(){try{return JSON.parse(localStorage.getItem(identity))?.code}catch{return null}}
+const guest=guestCode();
 // Only ask for an edition identifier here. Materials stay behind the lesson gate.
 const auth='vocab-class-auth-v1', gate=document.getElementById('gate');
 let id, db, closed=false, last=0;
@@ -11,7 +14,12 @@ async function verify(){
   const {data:{session},error}=await db.auth.getSession();
   if(error)throw error;
   if(!session){
-    if(localStorage.getItem('bandwing-writing-identity-v1'))return leave();
+    if(guest){
+      const {data,error}=await db.rpc('bw_portfolio_beyond',{p_code:guest});
+      if(error)throw error;
+      if(!data?.id||guest!==guestCode()||(id&&id!=='guest-'+data.id))return leave();
+      id='guest-'+data.id;last=Date.now();return !closed;
+    }
     const target=/^#(?:history|(?:reading|watch-and-catch)(?:\/history)?)$/.test(location.hash)?'-'+location.hash.slice(1):'';
     return leave('/?role=teacher#beyond'+target);
   }
@@ -24,6 +32,7 @@ async function verify(){
   return !closed;
 }
 window.addEventListener('storage',e=>{
+  if(e.key===identity&&guest!==guestCode())return leave();
   if(e.key!==null&&e.key!==auth)return;
   try{if(!e.newValue||JSON.parse(e.newValue)?.user?.id!==id)leave()}catch{leave()}
 });
@@ -41,10 +50,12 @@ try{
     if(event==='SIGNED_OUT'||(id&&session?.user?.id!==id))leave();
   });
   if(await verify()){
-    const {mount}=await import('/beyond-catalog.js?v=1bd820f6237b');
+    const {mount}=await import('/beyond-catalog.js?v=guest270102');
     if(!closed){
       document.body.append(document.getElementById('catalog').content.cloneNode(true));
-      mount();
+      const portfolio=id.startsWith('guest-');
+      if(portfolio)document.querySelector('.staff-only').textContent='Lớp trải nghiệm';
+      mount(portfolio);
       gate.remove();
       setInterval(check,90000);
       document.addEventListener('visibilitychange',check);
@@ -52,7 +63,7 @@ try{
   }
 }catch{
   if(!closed){
-    gate.querySelector('p').textContent='Chưa mở được Beyond IELTS. Anh kiểm tra lại kết nối hoặc phiên đăng nhập nhé.';
+    gate.querySelector('p').textContent='Chưa mở được Beyond IELTS. Vui lòng kiểm tra lại kết nối hoặc phiên đăng nhập nhé.';
     const retry=gate.querySelector('button');
     retry.hidden=false;retry.onclick=()=>location.reload();
   }

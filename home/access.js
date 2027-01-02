@@ -66,6 +66,16 @@
       location.replace('/classes');
       return;
     }
+    document.querySelectorAll('[data-guest-beyond]').forEach(a=>a.remove());
+    if(p.active&&p.class_id==='65c364b7-5f47-4ca7-9d22-37b1786f294a'){
+      const link=document.createElement('a');
+      link.href='/beyond';link.dataset.guestBeyond='';link.textContent='Beyond IELTS';
+      $('submenu').append(link.cloneNode(true));
+      link.className='quiet';
+      link.style.cssText='display:inline-flex;margin-top:14px;min-height:40px;color:var(--gold);gap:10px';
+      link.textContent='Beyond IELTS · Học Lịch sử bằng tiếng Anh →';
+      document.querySelector('.lead .call').after(link);
+    }
     staffForm.reset();
     student.replaceChildren();
     $('account-info').querySelector('a').hidden=$('manage').hidden=!p.teacher;
@@ -120,6 +130,7 @@
       const p=await verify();
       if(!p?.teacher)throw Error('Không xác nhận được tài khoản giáo viên.');
       B.clear();
+      document.querySelectorAll("[data-guest-beyond]").forEach(a=>a.remove());
       enter(p);
     }catch(err){
       say(err.code==='invalid_credentials'?'Email hoặc mật khẩu chưa đúng.':err.message||'Không đăng nhập được. Vui lòng thử lại.');
@@ -137,6 +148,7 @@
     try{
       if(teacher)must(await db.auth.signOut({scope:'local'}));
       B.clear();
+      document.querySelectorAll("[data-guest-beyond]").forEach(a=>a.remove());
       account.querySelector('span').textContent='Đăng nhập';
       account.removeAttribute('title');account.removeAttribute('aria-label');
       account.classList.remove('online');

@@ -54,7 +54,7 @@ function historyList(mode){
  <span class="go">${mode.action} ${arrow}</span>
  </a>`).join('')}</div>`;
 }
-export function mount(){
+export function mount(portfolio=false){
  const main=document.getElementById('subjects');
  if(!matchMedia('(prefers-reduced-motion: reduce)').matches&&!navigator.connection?.saveData){
   document.getElementById('flakes').innerHTML=Array.from({length:26},()=>`<i style="width:3px;height:3px;left:${Math.random()*100}%;opacity:${.2+Math.random()*.54};animation-duration:${16+Math.random()*15}s;animation-delay:${-Math.random()*24}s"></i>`).join('');
@@ -70,7 +70,7 @@ export function mount(){
    if(hist)trail.push(`<a class="staff-back" href="#${mode.slug}">${mode.name}</a>`);
    trail.push(`<span aria-current="page">${heading}</span>`);
    document.title=[hist||legacy?'History':'',mode?.name,'Beyond IELTS'].filter(Boolean).join(' · ')+' | Bandwing IELTS';
-   main.innerHTML=`<nav aria-label="Điều hướng">${mode||legacy?trail.join('<span aria-hidden="true">/</span>'):'<a class="staff-back" href="/classes">← Quản lý lớp</a>'}</nav>
+   main.innerHTML=`<nav aria-label="Điều hướng">${mode||legacy?trail.join('<span aria-hidden="true">/</span>'):portfolio?'<a class="staff-back" href="/">← Trang chủ</a>':'<a class="staff-back" href="/classes">← Quản lý lớp</a>'}</nav>
     <div class="banner">
       <div><h1 tabindex="-1" lang="en">${heading}</h1>
       <p>${description}</p></div>
